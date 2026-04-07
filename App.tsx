@@ -1,0 +1,432 @@
+
+import React, { useState, useEffect, useRef } from 'react';
+import Sidebar from './components/BottomNav';
+import Dashboard from './pages/Dashboard';
+import DailyTracker from './pages/DailyTracker';
+import WeeklyTracker from './pages/WeeklyTracker';
+import MonthlyTracker from './pages/MonthlyTracker';
+import FinanceTracker from './pages/FinanceTracker';
+import BusinessTracker from './pages/BusinessTracker';
+import Wallet from './pages/Wallet';
+import TodoList from './pages/TodoList';
+import Reports from './pages/Reports';
+import AuthPage from './pages/Auth';
+import CreateUser from './pages/CreateUser';
+import Settings from './pages/Settings';
+import DebtTracker from './pages/DebtTracker';
+import { Page, Todo } from './types';
+import { motion, AnimatePresence, Transition } from 'framer-motion';
+import { MenuIcon, XIcon } from './components/icons/Icons';
+import { supabase } from './lib/supabaseClient';
+import { ADMIN_EMAIL, NOTIFICATION_SOUNDS } from './constants';
+import { verifyBiometrics } from './lib/biometrics';
+
+const App: React.FC = () => {
+  const [session, setSession] = useState<any | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [activePage, setActivePage] = useState<Page>(() => {
+      const params = new URLSearchParams(window.location.search);
+      const pageParam = params.get('page') as Page;
+      const validPages: Page[] = ['dashboard', 'daily', 'weekly', 'monthly', 'finance', 'business', 'wallet', 'todolist', 'reports', 'create_user', 'settings', 'debt'];
+      if (pageParam && validPages.includes(pageParam)) {
+          return pageParam;
+      }
+      return 'dashboard';
+  });
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+  const [isWidgetMode, setIsWidgetMode] = useState(() => {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('widget') === 'true';
+  });
+
+  // PIN Lock State
+  const [isPinLocked, setIsPinLocked] = useState(false);
+  const [enteredPin, setEnteredPin] = useState('');
+  const [pinError, setPinError] = useState(false);
+  const [biometricCredId, setBiometricCredId] = useState<string | null>(null);
+
+  // Notification Logic State
+  const notifiedTasksRef = useRef<Set<string>>(new Set());
+  
+  // In-App Notification State (Toast)
+  const [inAppNotif, setInAppNotif] = useState<{title: string, body: string, visible: boolean} | null>(null);
+
+  useEffect(() => {
+    // Check PIN lock
+    const savedPin = localStorage.getItem('app_pin');
+    if (savedPin) {
+        setIsPinLocked(true);
+    }
+    const savedBio = localStorage.getItem('biometric_credential_id');
+    if (savedBio) {
+        setBiometricCredId(savedBio);
+    }
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: any, session: any) => {
+      setSession(session);
+      setLoading(false);
+    });
+
+    // Check for existing session
+    supabase.auth.getSession().then(({ data: { session } }: any) => {
+      setSession(session);
+      setLoading(false);
+    });
+
+    // Request notification permission on mount
+    if (Notification.permission === 'default') {
+        Notification.requestPermission();
+    }
+
+    return () => {
+      subscription?.unsubscribe();
+    };
+  }, []);
+
+  // --- NOTIFICATION ENGINE ---
+  useEffect(() => {
+    if (!session || isPinLocked) return;
+
+    const checkNotifications = async () => {
+        try {
+            const now = new Date();
+            
+            const { data: todos, error: todosError } = await supabase
+                .from('todos')
+                .select('*')
+                .eq('is_completed', false)
+                .not('due_date', 'is', null)
+                .not('reminder_time', 'is', null);
+
+            if (todosError) throw todosError;
+
+            if (todos) {
+                todos.forEach((todo: Todo) => {
+                    if (!todo.due_date || !todo.reminder_time) return;
+                    
+                    const dueDateTime = new Date(`${todo.due_date}T${todo.reminder_time}`);
+                    const diffInMs = dueDateTime.getTime() - now.getTime();
+                    const diffInMinutes = diffInMs / 60000;
+
+                    if (diffInMinutes > 4 && diffInMinutes <= 5.5 && !notifiedTasksRef.current.has(todo.id)) {
+                        triggerNotification(`Segera: ${todo.text}`, 'Tugas akan jatuh tempo dalam 5 menit!');
+                        notifiedTasksRef.current.add(todo.id);
+                    }
+                });
+            }
+
+            const lastReminderStr = localStorage.getItem('last_general_reminder_ts');
+            const lastReminder = lastReminderStr ? parseInt(lastReminderStr) : 0;
+            const twelveHoursInMs = 12 * 60 * 60 * 1000;
+
+            if (now.getTime() - lastReminder > twelveHoursInMs) {
+                const { count, error } = await supabase
+                    .from('todos')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('is_completed', false);
+
+                if (!error && count !== null && count > 0) {
+                    triggerNotification(
+                        'Pengingat Tugas', 
+                        `Anda memiliki ${count} tugas yang belum selesai. Yuk kerjakan sekarang!`
+                    );
+                    localStorage.setItem('last_general_reminder_ts', now.getTime().toString());
+                }
+            }
+
+            // Daily Checklist Reminder
+            const dailyReminderTime = localStorage.getItem('daily_reminder_time') || '20:00';
+            const [remHour, remMin] = dailyReminderTime.split(':').map(Number);
+            
+            const lastDailyReminderStr = localStorage.getItem('last_daily_reminder_ts');
+            const lastDailyReminder = lastDailyReminderStr ? parseInt(lastDailyReminderStr) : 0;
+            
+            if (now.getHours() === remHour && now.getMinutes() >= remMin && now.getMinutes() < remMin + 5) {
+                const lastReminderDate = new Date(lastDailyReminder);
+                if (lastReminderDate.getDate() !== now.getDate() || lastReminderDate.getMonth() !== now.getMonth() || lastReminderDate.getFullYear() !== now.getFullYear()) {
+                    const dateStr = now.toLocaleDateString('en-CA');
+                    const { data: templates } = await supabase.from('daily_task_templates').select('id');
+                    const { data: completedTasks } = await supabase.from('daily_tasks').select('template_id').eq('date', dateStr).eq('is_completed', true);
+                    
+                    const totalTemplates = templates?.length || 0;
+                    const totalCompleted = completedTasks?.length || 0;
+                    
+                    if (totalTemplates > 0 && totalCompleted < totalTemplates) {
+                        triggerNotification(
+                            'Pengingat Daily Checklist',
+                            `Anda masih memiliki ${totalTemplates - totalCompleted} checklist harian yang belum selesai. Yuk selesaikan!`
+                        );
+                        localStorage.setItem('last_daily_reminder_ts', now.getTime().toString());
+                    } else if (totalTemplates > 0 && totalCompleted === totalTemplates) {
+                        localStorage.setItem('last_daily_reminder_ts', now.getTime().toString());
+                    }
+                }
+            }
+
+        } catch (error) {
+            console.error("Notification check failed:", error);
+        }
+    };
+
+    const triggerNotification = (title: string, body: string) => {
+        const soundId = localStorage.getItem('notification_sound_id') || 'default';
+        const soundConfig = NOTIFICATION_SOUNDS.find(s => s.id === soundId) || NOTIFICATION_SOUNDS[0];
+        
+        try {
+            const audio = new Audio(soundConfig.url);
+            audio.play().catch(e => console.warn("Cannot play sound:", e));
+        } catch (e) {
+            console.warn("Audio setup failed");
+        }
+
+        if (Notification.permission === 'granted') {
+            try {
+                if ('serviceWorker' in navigator) {
+                    navigator.serviceWorker.ready.then(registration => {
+                        registration.showNotification(title, {
+                            body,
+                            icon: 'https://i.ibb.co.com/nqYKsJTY/photo-6120477617308765612-x.jpg',
+                            tag: 'zenith-reminder',
+                            requireInteraction: true
+                        });
+                    });
+                } else {
+                    new Notification(title, {
+                        body,
+                        icon: 'https://i.ibb.co.com/nqYKsJTY/photo-6120477617308765612-x.jpg',
+                        tag: 'zenith-reminder'
+                    } as any);
+                }
+            } catch (e) {
+                console.warn("System notification failed", e);
+            }
+        }
+
+        setInAppNotif({ title, body, visible: true });
+        setTimeout(() => setInAppNotif(null), 6000);
+    };
+
+    const intervalId = setInterval(checkNotifications, 60000);
+    checkNotifications();
+    return () => clearInterval(intervalId);
+  }, [session, isPinLocked]);
+
+
+  const handlePinSubmit = (e: React.FormEvent) => {
+      e.preventDefault();
+      const savedPin = localStorage.getItem('app_pin');
+      if (enteredPin === savedPin) {
+          setIsPinLocked(false);
+          setPinError(false);
+      } else {
+          setPinError(true);
+          setEnteredPin('');
+      }
+  };
+
+  const handleBiometricUnlock = async () => {
+      if (!biometricCredId) return;
+      try {
+          const success = await verifyBiometrics(biometricCredId);
+          if (success) {
+              setIsPinLocked(false);
+              setPinError(false);
+          }
+      } catch (error) {
+          console.error("Biometric unlock failed:", error);
+          setPinError(true);
+      }
+  };
+
+  const renderPage = () => {
+    if (activePage === 'create_user') {
+        if (session?.user?.email !== ADMIN_EMAIL) {
+            return <Dashboard setActivePage={setActivePage} />;
+        }
+        return <CreateUser />;
+    }
+
+    switch (activePage) {
+      case 'dashboard':
+        return <Dashboard setActivePage={setActivePage} />;
+      case 'daily':
+        return <DailyTracker isWidgetMode={isWidgetMode} />;
+      case 'weekly':
+        return <WeeklyTracker />;
+      case 'monthly':
+        return <MonthlyTracker />;
+      case 'finance':
+        return <FinanceTracker />;
+      case 'business':
+        return <BusinessTracker />;
+      case 'wallet':
+        return <Wallet />;
+      case 'todolist':
+        return <TodoList />;
+      case 'reports':
+        return <Reports />;
+      case 'settings':
+        return <Settings />;
+      case 'debt':
+        return <DebtTracker />;
+      default:
+        return <Dashboard setActivePage={setActivePage} />;
+    }
+  };
+
+  const pageVariants = {
+    initial: { opacity: 0, y: 20 },
+    in: { opacity: 1, y: 0 },
+    out: { opacity: 0, y: -20 },
+  };
+
+  const pageTransition: Transition = {
+    type: 'tween',
+    ease: 'anticipate',
+    duration: 0.4,
+  };
+  
+  if (loading) {
+    return (
+        <div className="bg-dark text-light-text min-h-screen flex items-center justify-center">
+            <p>Loading...</p>
+        </div>
+    );
+  }
+
+  if (!session) {
+    return <AuthPage />;
+  }
+
+  if (isPinLocked) {
+      return (
+          <div className="bg-dark text-light-text min-h-screen flex items-center justify-center p-4">
+              <motion.div 
+                  initial={{ scale: 0.9, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  className="bg-slate-800 p-8 rounded-2xl shadow-2xl max-w-sm w-full border border-slate-700 text-center"
+              >
+                  <div className="w-16 h-16 bg-primary/20 text-primary rounded-full flex items-center justify-center mx-auto mb-6">
+                      <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                      </svg>
+                  </div>
+                  <h2 className="text-2xl font-bold mb-2">Aplikasi Terkunci</h2>
+                  <p className="text-medium-text text-sm mb-6">Masukkan PIN Keamanan Anda untuk melanjutkan.</p>
+                  
+                  <form onSubmit={handlePinSubmit}>
+                      <input
+                          type="password"
+                          maxLength={6}
+                          autoFocus
+                          value={enteredPin}
+                          onChange={(e) => {
+                              setEnteredPin(e.target.value.replace(/[^0-9]/g, ''));
+                              setPinError(false);
+                          }}
+                          className={`w-full p-4 rounded-xl bg-dark text-light-text border ${pinError ? 'border-red-500 focus:ring-red-500' : 'border-slate-600 focus:border-primary focus:ring-primary'} focus:outline-none focus:ring-1 tracking-[1em] font-mono text-center text-2xl mb-4 transition-colors`}
+                          placeholder="••••"
+                      />
+                      {pinError && <p className="text-red-400 text-sm mb-4">PIN salah. Silakan coba lagi.</p>}
+                      <button 
+                          type="submit"
+                          className="w-full p-3 bg-primary hover:bg-primary-dark text-white rounded-xl font-bold transition-colors mb-3"
+                      >
+                          Buka
+                      </button>
+                      
+                      {biometricCredId && (
+                          <button 
+                              type="button"
+                              onClick={handleBiometricUnlock}
+                              className="w-full p-3 bg-slate-700 hover:bg-slate-600 text-light-text rounded-xl font-bold transition-colors flex items-center justify-center gap-2"
+                          >
+                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4" />
+                              </svg>
+                              Gunakan Sidik Jari / Wajah
+                          </button>
+                      )}
+                  </form>
+              </motion.div>
+          </div>
+      );
+  }
+
+  return (
+    <div className="bg-dark text-light-text min-h-screen flex selection:bg-primary selection:text-white relative">
+      <AnimatePresence>
+        {inAppNotif && (
+            <motion.div
+                initial={{ y: -100, opacity: 0, x: '-50%' }}
+                animate={{ y: 20, opacity: 1, x: '-50%' }}
+                exit={{ y: -100, opacity: 0, x: '-50%' }}
+                transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+                className="fixed top-0 left-1/2 z-[60] w-[90%] max-w-md bg-slate-800/95 backdrop-blur-md border border-primary/50 shadow-2xl shadow-primary/20 rounded-xl p-4 flex items-start gap-4 pointer-events-auto"
+            >
+                <div className="bg-primary/20 p-2 rounded-full text-primary shrink-0">
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                    </svg>
+                </div>
+                <div className="flex-1">
+                    <h4 className="font-bold text-white text-sm">{inAppNotif.title}</h4>
+                    <p className="text-slate-300 text-xs mt-1 leading-relaxed">{inAppNotif.body}</p>
+                </div>
+                <button 
+                    onClick={() => setInAppNotif(null)} 
+                    className="text-slate-400 hover:text-white transition-colors p-1"
+                >
+                    <XIcon />
+                </button>
+            </motion.div>
+        )}
+      </AnimatePresence>
+
+      {!isWidgetMode && (
+          <Sidebar 
+            activePage={activePage} 
+            setActivePage={setActivePage} 
+            isOpen={isSidebarOpen}
+            setIsOpen={setIsSidebarOpen}
+          />
+      )}
+      <main className="flex-1 flex flex-col min-w-0 relative">
+        {!isWidgetMode && (
+            <header className="sticky top-0 z-30 flex items-center justify-between px-4 sm:px-8 py-3 bg-dark/80 backdrop-blur-md border-b border-slate-800 h-16 sm:h-20 transition-all">
+                 <div className="flex items-center gap-4">
+                    <button 
+                      className="md:hidden text-light-text p-2 rounded-md hover:bg-slate-800 transition-colors"
+                      onClick={() => setIsSidebarOpen(true)}
+                      aria-label="Open menu"
+                    >
+                      <MenuIcon />
+                    </button>
+                    <h1 className="text-xl sm:text-2xl font-bold bg-gradient-to-r from-primary-light to-white bg-clip-text text-transparent tracking-tight">
+                        Self Finance Tracker
+                    </h1>
+                 </div>
+            </header>
+        )}
+
+        <div className={`flex-1 ${isWidgetMode ? 'p-2' : 'p-4 sm:p-6'}`}>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activePage}
+              initial="initial"
+              animate="in"
+              exit="out"
+              variants={pageVariants}
+              transition={pageTransition}
+            >
+              {renderPage()}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export default App;

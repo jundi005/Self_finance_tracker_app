@@ -1,0 +1,61 @@
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f172a" />
+    <meta name="description" content="Self Finance Tracker - Manage your daily goals, finance, and business." />
+    <title>Self Finance Tracker</title>
+    
+    <!-- PWA & Favicon Configuration -->
+    <link rel="icon" type="image/jpeg" href="https://i.ibb.co.com/nqYKsJTY/photo-6120477617308765612-x.jpg" />
+    <link rel="apple-touch-icon" href="https://i.ibb.co.com/nqYKsJTY/photo-6120477617308765612-x.jpg" />
+    <link rel="manifest" href="./manifest.json" />
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+            },
+            colors: {
+              primary: '#8b5cf6', // violet-500
+              'primary-dark': '#7c3aed', // violet-600
+              'primary-light': '#a78bfa', // violet-400
+              dark: '#0f172a', // slate-900
+              'dark-accent': '#1e293b', // slate-800
+              'dark-card': 'rgba(30, 41, 59, 0.5)', // slate-800 with opacity
+              'light-text': '#f1f5f9', // slate-100
+              'medium-text': '#94a3b8', // slate-400
+            },
+          },
+        },
+      }
+    </script>
+  <script type="importmap">
+{
+  "imports": {
+    "react/": "https://aistudiocdn.com/react@^19.2.0/",
+    "react": "https://aistudiocdn.com/react@^19.2.0",
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
+    "recharts": "https://aistudiocdn.com/recharts@^3.4.1",
+    "framer-motion": "https://aistudiocdn.com/framer-motion@^12.23.24",
+    "@supabase/supabase-js": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",
+    "jspdf": "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/+esm",
+    "jspdf-autotable": "https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/+esm"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+  <body class="bg-dark font-sans text-light-text">
+    <div id="root"></div>
+  <script type="module" src="/index.tsx"></script>
+</body>
+</html>

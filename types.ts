@@ -1,0 +1,134 @@
+
+export type Page = 'dashboard' | 'daily' | 'weekly' | 'monthly' | 'finance' | 'business' | 'wallet' | 'todolist' | 'reports' | 'create_user' | 'settings' | 'debt';
+
+export interface Task {
+  id: string;
+  user_id: string;
+  task_name: string;
+  is_checked: boolean;
+}
+
+export interface DailyTask extends Task {
+  date: string; 
+}
+
+export interface DailyTaskTemplate {
+  id: string;
+  user_id: string;
+  task_name: string;
+  created_at: string;
+}
+
+export interface WeeklyTask extends Task {
+  week_number: number;
+  year: number;
+}
+
+export interface MonthlyTask extends Task {
+  month: number;
+  year: number;
+}
+
+export interface WalletAccount {
+  id: string;
+  user_id: string;
+  name: string;
+  balance: number;
+  created_at: string;
+}
+
+export interface WalletHistory {
+    user_id: string;
+    date: string; // YYYY-MM-DD
+    total_balance: number;
+}
+
+export type FinanceType = 'income' | 'expense';
+export type FinanceCategory = string;
+
+export interface FinanceCategoryWithBudget {
+    id: string;
+    user_id: string;
+    name: FinanceCategory;
+    budget: number;
+}
+
+export interface FinanceRecord {
+  id: string;
+  user_id: string;
+  date: string;
+  type: FinanceType;
+  category: FinanceCategory;
+  amount: number;
+  notes: string;
+  wallet_account_id: string;
+  created_at: string;
+}
+
+export type BusinessType = 'income' | 'expense';
+export type BusinessName = string;
+
+export interface Business {
+  id: string;
+  user_id: string;
+  name: BusinessName;
+}
+
+export interface BusinessRecord {
+  id: string;
+  user_id: string;
+  date: string;
+  business_name: BusinessName;
+  type: BusinessType;
+  amount: number;
+  notes: string;
+  wallet_account_id: string;
+  created_at: string;
+}
+
+export interface Todo {
+    id: string;
+    user_id: string;
+    text: string;
+    is_completed: boolean;
+    due_date?: string;
+    reminder_time?: string;
+    created_at: string;
+}
+
+export interface UnifiedTransaction {
+    id: string;
+    date: string;
+    type: 'income' | 'expense';
+    category: string;
+    amount: number;
+    notes: string;
+    source: 'personal' | 'business';
+    wallet_account_id: string;
+    wallet_name: string;
+    created_at: string;
+}
+
+export type DebtType = 'payable' | 'receivable';
+
+export interface Debt {
+    id: string;
+    user_id: string;
+    person_name: string;
+    type: DebtType;
+    amount: number;
+    remaining_amount: number;
+    due_date: string | null;
+    notes: string;
+    status: 'active' | 'paid';
+    created_at: string;
+}
+
+export interface DebtPayment {
+    id: string;
+    debt_id: string;
+    amount: number;
+    date: string;
+    wallet_account_id: string | null;
+    created_at: string;
+}

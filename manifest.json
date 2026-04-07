@@ -1,0 +1,45 @@
+
+{
+  "short_name": "Self",
+  "name": "Self Finance Tracker",
+  "icons": [
+    {
+      "src": "https://i.ibb.co.com/nqYKsJTY/photo-6120477617308765612-x.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "https://i.ibb.co.com/nqYKsJTY/photo-6120477617308765612-x.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "https://i.ibb.co.com/nqYKsJTY/photo-6120477617308765612-x.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "maskable"
+    }
+  ],
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#0f172a",
+  "background_color": "#0f172a",
+  "shortcuts": [
+    {
+      "name": "Daily Checklist",
+      "short_name": "Daily",
+      "description": "Buka Daily Checklist",
+      "url": "/?page=daily&widget=true",
+      "icons": [
+        {
+          "src": "https://i.ibb.co.com/nqYKsJTY/photo-6120477617308765612-x.jpg",
+          "sizes": "192x192",
+          "type": "image/jpeg"
+        }
+      ]
+    }
+  ]
+}
