@@ -50,7 +50,18 @@ export interface FinanceCategoryWithBudget {
     id: string;
     user_id: string;
     name: FinanceCategory;
-    budget: number;
+    budget: number; // Legacy budget (default)
+}
+
+export interface MonthlyBudget {
+    id: string;
+    user_id: string;
+    category_id: string;
+    month: number;
+    year: number;
+    amount: number;
+    calendar_type: 'gregorian' | 'hijri';
+    created_at?: string;
 }
 
 export interface FinanceRecord {

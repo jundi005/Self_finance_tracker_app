@@ -81,8 +81,50 @@ const FinanceTracker: React.FC = () => {
                 }
 
                 if (categoriesData && categoriesData.length > 0) {
-                    setCategories(categoriesData);
-                    setCategory(categoriesData[0].name);
+                    // Fetch monthly budgets
+                    let monthlyBudgetsMap: Record<string, number> = {};
+                    try {
+                        const now = new Date();
+                        const pref = localStorage.getItem('date_preference') || 'gregorian';
+                        
+                        let currentMonthQuery = now.getMonth() + 1;
+                        let currentYearQuery = now.getFullYear();
+                        
+                        if (pref === 'hijri') {
+                            const hDate = getHijriDate(now);
+                            currentMonthQuery = hDate.monthIdx + 1;
+                            currentYearQuery = hDate.year;
+                        }
+
+                        const { data: mbData, error: mbError } = await supabase
+                            .from('monthly_budgets')
+                            .select('*')
+                            .eq('user_id', user?.id)
+                            .eq('month', currentMonthQuery)
+                            .eq('year', currentYearQuery)
+                            .eq('calendar_type', pref);
+                        
+                        if (!mbError && mbData) {
+                            mbData.forEach(b => {
+                                monthlyBudgetsMap[b.category_id] = b.amount;
+                            });
+                        }
+                    } catch (e) {
+                        console.error("Error fetching monthly budgets", e);
+                    }
+
+                    const categoriesWithMonthlyBudget = categoriesData.map(cat => ({
+                        ...cat,
+                        budget: monthlyBudgetsMap[cat.id] !== undefined ? monthlyBudgetsMap[cat.id] : 0
+                    }));
+
+                    setCategories(categoriesWithMonthlyBudget);
+                    const activeCats = categoriesWithMonthlyBudget.filter(c => c.budget > 0);
+                    if (activeCats.length > 0) {
+                        setCategory(activeCats[0].name);
+                    } else if (categoriesWithMonthlyBudget.length > 0) {
+                        setCategory(categoriesWithMonthlyBudget[0].name);
+                    }
                 } else if (user) {
                     // Insert default categories if none exist
                     const defaultCats = DEFAULT_FINANCE_CATEGORIES.map(c => ({ ...c, user_id: user.id }));
@@ -165,45 +207,6 @@ const FinanceTracker: React.FC = () => {
         setRecords(prev => prev.filter(r => r.id !== record.id));
     };
 
-    // Category CRUD
-    const handleAddCategory = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!newCategoryName.trim()) return;
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return;
-
-        const newCat = {
-            name: newCategoryName,
-            budget: Number(newCategoryBudget) || 0,
-            user_id: user.id
-        };
-
-        const { data, error } = await supabase.from('finance_categories').insert(newCat).select().single();
-        if (error) {
-            alert('Gagal menambahkan kategori.');
-        } else {
-            setCategories(prev => [...prev, data]);
-            setNewCategoryName('');
-            setNewCategoryBudget('');
-        }
-    };
-
-    const handleUpdateCategory = async () => {
-        if (!editingCategory || !editingCategory.name.trim()) return;
-        const { error } = await supabase.from('finance_categories').update({ name: editingCategory.name, budget: editingCategory.budget }).eq('id', editingCategory.id);
-        if (error) alert('Gagal update kategori');
-        else {
-            setCategories(prev => prev.map(c => c.id === editingCategory.id ? editingCategory : c));
-            setEditingCategory(null);
-        }
-    };
-
-    const handleDeleteCategory = async (id: string) => {
-        const { error } = await supabase.from('finance_categories').delete().eq('id', id);
-        if (error) alert('Gagal hapus kategori. Pastikan tidak ada transaksi terkait.');
-        else setCategories(prev => prev.filter(c => c.id !== id));
-    };
-
     if (loading) return <p>Loading finance data...</p>;
 
     return (
@@ -232,7 +235,7 @@ const FinanceTracker: React.FC = () => {
                             disabled={type === 'income'}
                         >
                             <option value="" disabled>Pilih Kategori</option>
-                            {categories.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
+                            {categories.filter(c => c.budget > 0).map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
                         </select>
 
                         <div className="grid grid-cols-2 gap-4">
@@ -279,7 +282,12 @@ const FinanceTracker: React.FC = () => {
              <Card>
                 <h2 className="text-lg font-semibold mb-4 text-light-text">Monitoring Budget ({currentMonthLabel})</h2>
                 <div className="space-y-5">
-                    {categories.map(c => {
+                    {categories.filter(c => {
+                        const spent = records
+                            .filter(r => r.type === 'expense' && r.category === c.name && isSameMonth(r.date))
+                            .reduce((sum, r) => sum + r.amount, 0);
+                        return c.budget > 0 || spent > 0;
+                    }).map(c => {
                         // Hitung pengeluaran kategori ini dengan fungsi isSameMonth yang sadar kalender (Masehi/Hijri)
                         const spent = records
                             .filter(r => r.type === 'expense' && r.category === c.name && isSameMonth(r.date))
@@ -312,70 +320,6 @@ const FinanceTracker: React.FC = () => {
                     })}
                     {categories.length === 0 && <p className="text-medium-text text-center text-sm">Belum ada kategori budget.</p>}
                 </div>
-            </Card>
-
-            <Card>
-                <h2 className="text-lg font-semibold mb-4 text-light-text">Kelola Kategori</h2>
-                <form onSubmit={handleAddCategory} className="flex flex-col sm:flex-row gap-2 mb-4">
-                    <input
-                        type="text"
-                        value={newCategoryName}
-                        onChange={(e) => setNewCategoryName(e.target.value)}
-                        placeholder="Nama Kategori Baru..."
-                        className="flex-grow p-2 rounded bg-dark-accent text-light-text focus:outline-none focus:ring-2 focus:ring-primary"
-                    />
-                    <input
-                        type="number"
-                        value={newCategoryBudget}
-                        onChange={(e) => setNewCategoryBudget(e.target.value)}
-                        placeholder="Budget (Rp)"
-                        className="sm:w-32 p-2 rounded bg-dark-accent text-light-text focus:outline-none focus:ring-2 focus:ring-primary"
-                    />
-                    <button type="submit" className="p-2 bg-primary rounded hover:bg-primary-dark text-white transition-colors flex items-center justify-center gap-2">
-                        <PlusIcon /> <span className="sm:hidden md:inline">Tambah</span>
-                    </button>
-                </form>
-                <ul className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar">
-                    {categories.map(c => (
-                        <li key={c.id} className="flex items-center justify-between p-2 rounded-lg bg-slate-700/50">
-                            {editingCategory?.id === c.id ? (
-                                <div className="flex flex-col sm:flex-row flex-1 gap-2 w-full">
-                                    <input 
-                                        value={editingCategory.name} 
-                                        onChange={e => setEditingCategory({...editingCategory, name: e.target.value})}
-                                        className="flex-1 bg-slate-600 p-1 rounded text-light-text focus:ring-1 focus:ring-primary focus:outline-none"
-                                        placeholder="Nama Kategori"
-                                    />
-                                    <div className="flex gap-2">
-                                        <input 
-                                            type="number"
-                                            value={editingCategory.budget} 
-                                            onChange={e => setEditingCategory({...editingCategory, budget: Number(e.target.value)})}
-                                            className="flex-1 sm:w-32 bg-slate-600 p-1 rounded text-light-text focus:ring-1 focus:ring-primary focus:outline-none"
-                                            placeholder="Budget"
-                                        />
-                                        <button onClick={handleUpdateCategory} className="text-green-400 hover:text-green-300 text-sm font-medium">Save</button>
-                                        <button onClick={() => setEditingCategory(null)} className="text-red-400 hover:text-red-300 text-sm font-medium">Cancel</button>
-                                    </div>
-                                </div>
-                            ) : (
-                                <>
-                                    <div className="flex-1 min-w-0">
-                                        <p className="truncate text-light-text font-medium">{c.name}</p>
-                                        <p className="text-xs text-medium-text block sm:hidden">Budget: {formatCurrency(c.budget)}</p>
-                                    </div>
-                                    <div className="flex items-center gap-4">
-                                        <span className="text-sm text-medium-text hidden sm:block">{formatCurrency(c.budget)}</span>
-                                        <div className="flex gap-2 flex-shrink-0">
-                                            <button onClick={() => setEditingCategory(c)} className="text-medium-text hover:text-primary-light"><EditIcon /></button>
-                                            <button onClick={() => handleDeleteCategory(c.id)} className="text-medium-text hover:text-red-500"><TrashIcon /></button>
-                                        </div>
-                                    </div>
-                                </>
-                            )}
-                        </li>
-                    ))}
-                </ul>
             </Card>
 
             <Card>

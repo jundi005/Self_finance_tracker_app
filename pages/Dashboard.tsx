@@ -161,6 +161,45 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
 
                 const financeCategories: FinanceCategoryWithBudget[] = financeCategoriesRes.data || [];
                 setFinanceCategories(financeCategories);
+
+                // Fetch monthly budgets
+                let monthlyBudgetsMap: Record<string, number> = {};
+                try {
+                    const now = new Date();
+                    let currentMonthQuery = currentMonth + 1;
+                    let currentYearQuery = currentYear;
+                    
+                    if (calendarType === 'islamic-umalqura') {
+                        const hDate = getHijriDate(now);
+                        currentMonthQuery = hDate.monthIdx + 1;
+                        currentYearQuery = hDate.year;
+                    }
+
+                    const { data: mbData, error: mbError } = await supabase
+                        .from('monthly_budgets')
+                        .select('*')
+                        .eq('user_id', user?.id)
+                        .eq('month', currentMonthQuery)
+                        .eq('year', currentYearQuery)
+                        .eq('calendar_type', calendarType === 'islamic-umalqura' ? 'hijri' : 'gregorian');
+                    
+                    if (!mbError && mbData) {
+                        mbData.forEach(b => {
+                            monthlyBudgetsMap[b.category_id] = b.amount;
+                        });
+                    }
+                } catch (e) {
+                    console.error("Error fetching monthly budgets", e);
+                }
+
+                // Update financeCategories with monthly budgets if available
+                const categoriesWithMonthlyBudget = financeCategories.map(cat => ({
+                    ...cat,
+                    budget: monthlyBudgetsMap[cat.id] !== undefined ? monthlyBudgetsMap[cat.id] : 0
+                }));
+
+                setFinanceCategories(categoriesWithMonthlyBudget);
+
                 if (accountsRes.data && accountsRes.data.length > 0) {
                     setFinanceAccounts(accountsRes.data);
                     setFinanceWalletId(accountsRes.data[0].id);
@@ -170,7 +209,7 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
                 const thisMonthFinanceRecords = financeRecords.filter(r => isSameMonth(r.date, calendarType));
                 const thisMonthBusinessRecords = businessRecords.filter(r => isSameMonth(r.date, calendarType));
 
-                const totalBudget = financeCategories.reduce((sum, c) => sum + c.budget, 0);
+                const totalBudget = categoriesWithMonthlyBudget.reduce((sum, c) => sum + c.budget, 0);
                 const spending = thisMonthFinanceRecords.filter(r => r.type === 'expense').reduce((sum, r) => sum + r.amount, 0);
                 const budgetRemaining = totalBudget - spending;
 
@@ -178,12 +217,17 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
                 const bExpense = thisMonthBusinessRecords.filter(r => r.type === 'expense').reduce((s, r) => s + r.amount, 0);
                 const profitThisMonth = bIncome - bExpense;
 
-                const financeCategoryData = financeCategories.map(cat => ({
+                const monitoredCategories = categoriesWithMonthlyBudget.filter(cat => {
+                    const spent = thisMonthFinanceRecords.filter(r => r.type === 'expense' && r.category === cat.name).reduce((s, r) => s + r.amount, 0);
+                    return cat.budget > 0 || spent > 0;
+                });
+
+                const financeCategoryData = monitoredCategories.map(cat => ({
                     name: cat.name,
                     value: thisMonthFinanceRecords.filter(r => r.type === 'expense' && r.category === cat.name).reduce((s, r) => s + r.amount, 0)
                 }));
 
-                const budgetVsSpendingData = financeCategories.map(cat => ({
+                const budgetVsSpendingData = monitoredCategories.map(cat => ({
                     name: cat.name,
                     spending: thisMonthFinanceRecords.filter(r => r.type === 'expense' && r.category === cat.name).reduce((s, r) => s + r.amount, 0),
                     budget: cat.budget
@@ -715,7 +759,7 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
                                         required
                                     >
                                         <option value="" disabled>Pilih Kategori</option>
-                                        {financeCategories.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
+                                        {financeCategories.filter(c => c.budget > 0).map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
                                     </select>
                                 )}
 

@@ -5,7 +5,7 @@ import Card from '../components/Card';
 import { UploadIcon, UserPlusIcon, TrashIcon, EditIcon } from '../components/icons/Icons';
 import { motion, AnimatePresence } from 'framer-motion';
 import { NOTIFICATION_SOUNDS } from '../constants';
-import { getFormattedDate } from '../lib/dateUtils';
+import { getFormattedDate, ISLAMIC_MONTHS, getHijriDate } from '../lib/dateUtils';
 import { FinanceCategoryWithBudget } from '../types';
 import { isBiometricsAvailable, registerBiometrics } from '../lib/biometrics';
 
@@ -25,15 +25,15 @@ const Settings: React.FC = () => {
   const [message, setMessage] = useState<{type: 'success'|'error', text: string} | null>(null);
 
   // Tabs
-  const [activeTab, setActiveTab] = useState('profil');
+  const [activeTab, setActiveTab] = useState('main');
 
   const tabs = [
-    { id: 'profil', label: 'Profil' },
-    { id: 'tanggal', label: 'Tanggal' },
-    { id: 'notifikasi', label: 'Notifikasi' },
-    { id: 'budgeting', label: 'Budgeting (Kategori & Budget)' },
-    { id: 'list_settings', label: 'List Settings (Daily)' },
-    { id: 'keamanan', label: 'Keamanan & PIN' },
+    { id: 'profil', label: 'Profil', icon: <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg> },
+    { id: 'tanggal', label: 'Pengaturan Tanggal', icon: <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg> },
+    { id: 'notifikasi', label: 'Notifikasi', icon: <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg> },
+    { id: 'budgeting', label: 'Budgeting (Kategori & Budget)', icon: <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg> },
+    { id: 'list_settings', label: 'List Settings (Daily)', icon: <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg> },
+    { id: 'keamanan', label: 'Keamanan & PIN', icon: <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg> },
   ];
 
   // Helper untuk preview tanggal dinamis
@@ -43,8 +43,18 @@ const Settings: React.FC = () => {
   // Budgeting State
   const [categories, setCategories] = useState<FinanceCategoryWithBudget[]>([]);
   const [newCategoryName, setNewCategoryName] = useState('');
-  const [newCategoryBudget, setNewCategoryBudget] = useState<number | ''>('');
   const [editingCategory, setEditingCategory] = useState<FinanceCategoryWithBudget | null>(null);
+
+  // Monthly Budgeting State
+  const initialPref = localStorage.getItem('date_preference') || 'gregorian';
+  const now = new Date();
+  const initialHijri = getHijriDate(now);
+  
+  const [budgetCalendarType, setBudgetCalendarType] = useState<'gregorian' | 'hijri'>(initialPref as any);
+  const [selectedMonth, setSelectedMonth] = useState(initialPref === 'hijri' ? initialHijri.monthIdx + 1 : now.getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState(initialPref === 'hijri' ? initialHijri.year : now.getFullYear());
+  const [monthlyBudgets, setMonthlyBudgets] = useState<Record<string, number>>({});
+  const [dbError, setDbError] = useState(false);
 
   // Security PIN State
   const [pinEnabled, setPinEnabled] = useState(false);
@@ -79,6 +89,39 @@ const Settings: React.FC = () => {
       if (data) setCategories(data);
   };
 
+  const fetchMonthlyBudgets = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      
+      const { data, error } = await supabase
+          .from('monthly_budgets')
+          .select('*')
+          .eq('user_id', user.id)
+          .eq('month', selectedMonth)
+          .eq('year', selectedYear)
+          .eq('calendar_type', budgetCalendarType);
+          
+      if (error) {
+          if (error.code === '42P01' || error.message.includes('does not exist') || error.message.includes('calendar_type')) {
+              setDbError(true);
+          }
+          return;
+      }
+      
+      if (data) {
+          setDbError(false);
+          const budgetMap: Record<string, number> = {};
+          data.forEach(b => {
+              budgetMap[b.category_id] = b.amount;
+          });
+          setMonthlyBudgets(budgetMap);
+      }
+  };
+
+  useEffect(() => {
+      fetchMonthlyBudgets();
+  }, [selectedMonth, selectedYear, budgetCalendarType]);
+
   const fetchDailyTemplates = async () => {
       const { data, error } = await supabase.from('daily_task_templates').select('*').order('created_at');
       if (data) setDailyTemplates(data);
@@ -111,6 +154,7 @@ const Settings: React.FC = () => {
         isBiometricsAvailable().then(setBiometricSupported);
         updatePreviews();
         fetchCategories();
+        fetchMonthlyBudgets();
         fetchDailyTemplates();
         setLoading(false);
     };
@@ -192,33 +236,81 @@ const Settings: React.FC = () => {
       const newCat = {
           user_id: user.id,
           name: newCategoryName.trim(),
-          budget: Number(newCategoryBudget) || 0
+          budget: 0 // Default legacy budget
       };
 
       const { data, error } = await supabase.from('finance_categories').insert(newCat).select().single();
       if (!error && data) {
           setCategories([...categories, data]);
           setNewCategoryName('');
-          setNewCategoryBudget('');
       }
   };
 
-  const handleUpdateCategory = async () => {
+  const handleUpdateCategoryName = async () => {
       if (!editingCategory || !editingCategory.name.trim()) return;
       const { error } = await supabase.from('finance_categories')
-          .update({ name: editingCategory.name.trim(), budget: editingCategory.budget })
+          .update({ name: editingCategory.name.trim() })
           .eq('id', editingCategory.id);
       
       if (!error) {
-          setCategories(categories.map(c => c.id === editingCategory.id ? editingCategory : c));
+          setCategories(categories.map(c => c.id === editingCategory.id ? { ...c, name: editingCategory.name } : c));
           setEditingCategory(null);
       }
+  };
+
+  const handleSaveMonthlyBudget = async (categoryId: string, amount: number) => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      // Check if exists
+      const { data: existing } = await supabase
+          .from('monthly_budgets')
+          .select('id')
+          .eq('user_id', user.id)
+          .eq('category_id', categoryId)
+          .eq('month', selectedMonth)
+          .eq('year', selectedYear)
+          .eq('calendar_type', budgetCalendarType)
+          .single();
+
+      if (amount <= 0 || isNaN(amount)) {
+          if (existing) {
+              await supabase.from('monthly_budgets').delete().eq('id', existing.id);
+          }
+          const newBudgets = { ...monthlyBudgets };
+          delete newBudgets[categoryId];
+          setMonthlyBudgets(newBudgets);
+          setMessage({ type: 'success', text: 'Budget dihapus!' });
+      } else {
+          if (existing) {
+              await supabase
+                  .from('monthly_budgets')
+                  .update({ amount })
+                  .eq('id', existing.id);
+          } else {
+              await supabase
+                  .from('monthly_budgets')
+                  .insert({
+                      user_id: user.id,
+                      category_id: categoryId,
+                      month: selectedMonth,
+                      year: selectedYear,
+                      amount,
+                      calendar_type: budgetCalendarType
+                  });
+          }
+          setMonthlyBudgets(prev => ({ ...prev, [categoryId]: amount }));
+          setMessage({ type: 'success', text: 'Budget bulan ini berhasil disimpan!' });
+      }
+      setTimeout(() => setMessage(null), 3000);
   };
 
   const handleDeleteCategory = async (id: string) => {
       if (!window.confirm("Hapus kategori ini?")) return;
       const { error } = await supabase.from('finance_categories').delete().eq('id', id);
-      if (!error) {
+      if (error) {
+          alert("Gagal menghapus kategori. Pastikan tidak ada transaksi yang menggunakan kategori ini.");
+      } else {
           setCategories(categories.filter(c => c.id !== id));
       }
   };
@@ -303,36 +395,54 @@ const Settings: React.FC = () => {
 
   if (loading && !fullName) return <p className="text-center p-4">Loading settings...</p>;
 
+  if (activeTab === 'main') {
+      return (
+          <div className="space-y-6 pb-10 max-w-2xl mx-auto">
+              <h1 className="text-3xl font-bold text-light-text mb-6">Pengaturan</h1>
+              <div className="grid grid-cols-1 gap-3">
+                  {tabs.map((tab) => (
+                      <button
+                          key={tab.id}
+                          onClick={() => setActiveTab(tab.id)}
+                          className="flex items-center justify-between p-4 bg-dark-card border border-slate-700 rounded-2xl hover:bg-slate-800 hover:border-primary/50 transition-all group shadow-sm"
+                      >
+                          <div className="flex items-center gap-4">
+                              <div className="p-3 bg-dark-accent rounded-xl text-primary group-hover:bg-primary/20 transition-colors">
+                                  {tab.icon}
+                              </div>
+                              <span className="font-semibold text-light-text text-lg">{tab.label}</span>
+                          </div>
+                          <svg className="w-5 h-5 text-medium-text group-hover:text-primary transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7"></path></svg>
+                      </button>
+                  ))}
+              </div>
+          </div>
+      );
+  }
+
   return (
-    <div className="space-y-6 pb-10">
-        <h1 className="text-3xl font-bold text-light-text">Pengaturan</h1>
+    <div className="space-y-6 pb-10 max-w-3xl mx-auto">
+        <button 
+            onClick={() => setActiveTab('main')} 
+            className="flex items-center gap-2 text-medium-text hover:text-light-text transition-colors mb-6 bg-dark-card px-4 py-2 rounded-full border border-slate-700 w-fit"
+        >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7"></path></svg>
+            Kembali ke Pengaturan
+        </button>
 
-        <div className="flex flex-col md:flex-row gap-6">
-            {/* Sidebar Tabs */}
-            <div className="w-full md:w-64 flex-shrink-0">
-                <Card className="p-2">
-                    <div className="flex flex-col space-y-1">
-                        {tabs.map((tab) => (
-                            <button
-                                key={tab.id}
-                                onClick={() => setActiveTab(tab.id)}
-                                className={`text-left px-4 py-3 rounded-lg transition-colors ${
-                                    activeTab === tab.id
-                                    ? 'bg-primary text-white font-medium'
-                                    : 'text-medium-text hover:bg-dark-accent hover:text-light-text'
-                                }`}
-                            >
-                                {tab.label}
-                            </button>
-                        ))}
-                    </div>
-                </Card>
-            </div>
+        <AnimatePresence>
+        {message && (
+            <motion.div 
+                initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+                className={`p-4 rounded-xl border ${message.type === 'success' ? 'bg-emerald-500/10 border-emerald-500/50 text-emerald-400' : 'bg-red-500/10 border-red-500/50 text-red-400'}`}
+            >
+                {message.text}
+            </motion.div>
+        )}
+        </AnimatePresence>
 
-            {/* Content Area */}
-            <div className="flex-1">
-                <Card>
-                    {activeTab === 'profil' && (
+        <Card>
+            {activeTab === 'profil' && (
                         <form onSubmit={handleUpdateProfile} className="space-y-6">
                             <h2 className="text-xl font-semibold text-light-text">Profil Pengguna</h2>
                             
@@ -495,75 +605,147 @@ const Settings: React.FC = () => {
 
                     {activeTab === 'budgeting' && (
                         <div className="space-y-6">
-                            <h2 className="text-xl font-semibold text-light-text">Kategori & Budgeting</h2>
-                            <p className="text-medium-text text-sm mb-4">Kelola kategori pengeluaran dan tentukan batas budget bulanan Anda.</p>
+                            <h2 className="text-xl font-semibold text-light-text">Kategori & Budgeting Bulanan</h2>
+                            <p className="text-medium-text text-sm mb-4">Kelola kategori pengeluaran dan tentukan batas budget spesifik untuk setiap bulan.</p>
                             
+                            {dbError && (
+                                <div className="p-4 bg-red-500/20 border border-red-500/50 rounded-xl text-red-400 text-sm mb-6">
+                                    <p className="font-bold mb-2">Tabel Database Belum Tersedia!</p>
+                                    <p>Untuk menggunakan fitur Budget Bulanan, Anda perlu menjalankan SQL berikut di Supabase SQL Editor Anda:</p>
+                                    <pre className="mt-2 p-3 bg-slate-900 rounded text-xs overflow-x-auto text-slate-300">
+{`CREATE TABLE monthly_budgets (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  category_id UUID REFERENCES finance_categories(id) ON DELETE CASCADE,
+  month INTEGER NOT NULL,
+  year INTEGER NOT NULL,
+  amount NUMERIC NOT NULL DEFAULT 0,
+  calendar_type VARCHAR(20) NOT NULL DEFAULT 'gregorian',
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  UNIQUE(user_id, category_id, month, year, calendar_type)
+);`}
+                                    </pre>
+                                </div>
+                            )}
+
+                            <div className="flex flex-col sm:flex-row gap-4 mb-6 bg-slate-800/50 p-4 rounded-xl border border-slate-700/50">
+                                <div className="flex-1">
+                                    <label className="block text-sm text-medium-text mb-1">Kalender</label>
+                                    <select 
+                                        value={budgetCalendarType} 
+                                        onChange={(e) => {
+                                            const newType = e.target.value as 'gregorian' | 'hijri';
+                                            setBudgetCalendarType(newType);
+                                            const d = new Date();
+                                            if (newType === 'hijri') {
+                                                const h = getHijriDate(d);
+                                                setSelectedMonth(h.monthIdx + 1);
+                                                setSelectedYear(h.year);
+                                            } else {
+                                                setSelectedMonth(d.getMonth() + 1);
+                                                setSelectedYear(d.getFullYear());
+                                            }
+                                        }}
+                                        className="w-full p-2.5 rounded-lg bg-dark-accent text-light-text border border-slate-700 focus:border-primary focus:outline-none"
+                                    >
+                                        <option value="gregorian">Masehi</option>
+                                        <option value="hijri">Hijriyah</option>
+                                    </select>
+                                </div>
+                                <div className="flex-1">
+                                    <label className="block text-sm text-medium-text mb-1">Bulan</label>
+                                    <select 
+                                        value={selectedMonth} 
+                                        onChange={(e) => setSelectedMonth(Number(e.target.value))}
+                                        className="w-full p-2.5 rounded-lg bg-dark-accent text-light-text border border-slate-700 focus:border-primary focus:outline-none"
+                                    >
+                                        {Array.from({length: 12}, (_, i) => i + 1).map(m => (
+                                            <option key={m} value={m}>
+                                                {budgetCalendarType === 'hijri' ? ISLAMIC_MONTHS[m - 1] : new Date(2000, m - 1).toLocaleString('id-ID', { month: 'long' })}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div className="flex-1">
+                                    <label className="block text-sm text-medium-text mb-1">Tahun</label>
+                                    <select 
+                                        value={selectedYear} 
+                                        onChange={(e) => setSelectedYear(Number(e.target.value))}
+                                        className="w-full p-2.5 rounded-lg bg-dark-accent text-light-text border border-slate-700 focus:border-primary focus:outline-none"
+                                    >
+                                        {[selectedYear - 1, selectedYear, selectedYear + 1].map(y => (
+                                            <option key={y} value={y}>{y}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
+
                             <div className="flex flex-col sm:flex-row gap-2 mb-6">
                                 <input 
                                     type="text" 
                                     placeholder="Nama Kategori Baru" 
                                     value={newCategoryName}
                                     onChange={(e) => setNewCategoryName(e.target.value)}
-                                    className="flex-1 p-3 rounded bg-dark-accent text-light-text border border-slate-700 focus:border-primary focus:outline-none"
-                                />
-                                <input 
-                                    type="number" 
-                                    placeholder="Budget (Rp)" 
-                                    value={newCategoryBudget}
-                                    onChange={(e) => setNewCategoryBudget(Number(e.target.value))}
-                                    className="w-full sm:w-40 p-3 rounded bg-dark-accent text-light-text border border-slate-700 focus:border-primary focus:outline-none"
+                                    className="flex-1 p-3 rounded-xl bg-dark-accent text-light-text border border-slate-700 focus:border-primary focus:outline-none"
                                 />
                                 <button 
                                     onClick={handleAddCategory}
-                                    className="p-3 bg-primary hover:bg-primary-dark text-white rounded font-medium transition-colors"
+                                    className="p-3 bg-primary hover:bg-primary-dark text-white rounded-xl font-medium transition-colors shadow-lg shadow-primary/20"
                                 >
-                                    Tambah
+                                    Tambah Kategori
                                 </button>
                             </div>
 
-                            <div className="space-y-2">
+                            <div className="space-y-3">
                                 {categories.map(c => (
-                                    <div key={c.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 rounded-lg bg-slate-700/30 border border-slate-700 gap-3">
+                                    <div key={c.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-xl bg-slate-700/30 border border-slate-700 gap-4">
                                         {editingCategory?.id === c.id ? (
                                             <div className="flex flex-col sm:flex-row flex-1 gap-2 w-full">
                                                 <input 
                                                     value={editingCategory.name} 
                                                     onChange={e => setEditingCategory({...editingCategory, name: e.target.value})}
-                                                    className="flex-1 bg-slate-800 p-2 rounded text-light-text focus:ring-1 focus:ring-primary focus:outline-none border border-slate-600"
+                                                    className="flex-1 bg-slate-800 p-2.5 rounded-lg text-light-text focus:ring-1 focus:ring-primary focus:outline-none border border-slate-600"
                                                     placeholder="Nama Kategori"
                                                 />
                                                 <div className="flex gap-2">
-                                                    <input 
-                                                        type="number"
-                                                        value={editingCategory.budget} 
-                                                        onChange={e => setEditingCategory({...editingCategory, budget: Number(e.target.value)})}
-                                                        className="flex-1 sm:w-32 bg-slate-800 p-2 rounded text-light-text focus:ring-1 focus:ring-primary focus:outline-none border border-slate-600"
-                                                        placeholder="Budget"
-                                                    />
-                                                    <button onClick={handleUpdateCategory} className="px-3 bg-green-500/20 text-green-400 hover:bg-green-500/30 rounded font-medium">Simpan</button>
-                                                    <button onClick={() => setEditingCategory(null)} className="px-3 bg-slate-600 text-light-text hover:bg-slate-500 rounded font-medium">Batal</button>
+                                                    <button onClick={handleUpdateCategoryName} className="px-4 bg-green-500/20 text-green-400 hover:bg-green-500/30 rounded-lg font-medium">Simpan Nama</button>
+                                                    <button onClick={() => setEditingCategory(null)} className="px-4 bg-slate-600 text-light-text hover:bg-slate-500 rounded-lg font-medium">Batal</button>
                                                 </div>
                                             </div>
                                         ) : (
                                             <>
-                                                <div className="flex-1">
-                                                    <p className="font-semibold text-light-text">{c.name}</p>
-                                                    <p className="text-sm text-medium-text">Budget: Rp {c.budget.toLocaleString('id-ID')}</p>
-                                                </div>
-                                                <div className="flex gap-2">
-                                                    <button onClick={() => setEditingCategory(c)} className="p-2 text-primary hover:bg-primary/10 rounded transition-colors">
-                                                        Edit
-                                                    </button>
-                                                    <button onClick={() => handleDeleteCategory(c.id)} className="p-2 text-red-400 hover:bg-red-400/10 rounded transition-colors">
-                                                        Hapus
-                                                    </button>
+                                                <div className="flex-1 flex flex-col sm:flex-row sm:items-center gap-4">
+                                                    <div className="flex-1">
+                                                        <p className="font-semibold text-light-text text-lg">{c.name}</p>
+                                                        <div className="flex gap-2 mt-1">
+                                                            <button onClick={() => setEditingCategory(c)} className="text-xs text-primary hover:text-primary-light transition-colors">Edit Nama</button>
+                                                            <span className="text-slate-600">|</span>
+                                                            <button onClick={() => handleDeleteCategory(c.id)} className="text-xs text-red-400 hover:text-red-300 transition-colors">Hapus</button>
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="text-sm text-medium-text">Budget: Rp</span>
+                                                        <input 
+                                                            type="number"
+                                                            value={monthlyBudgets[c.id] !== undefined ? monthlyBudgets[c.id] : ''}
+                                                            onChange={(e) => setMonthlyBudgets({...monthlyBudgets, [c.id]: Number(e.target.value)})}
+                                                            placeholder="0"
+                                                            className="w-32 p-2 rounded-lg bg-slate-800 text-light-text border border-slate-600 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none text-right"
+                                                        />
+                                                        <button 
+                                                            onClick={() => handleSaveMonthlyBudget(c.id, monthlyBudgets[c.id] || 0)}
+                                                            className="px-3 py-2 bg-primary/20 text-primary-light hover:bg-primary/30 rounded-lg text-sm font-medium transition-colors"
+                                                        >
+                                                            Simpan
+                                                        </button>
+                                                    </div>
                                                 </div>
                                             </>
                                         )}
                                     </div>
                                 ))}
                                 {categories.length === 0 && (
-                                    <p className="text-center text-medium-text py-4">Belum ada kategori. Silakan tambahkan di atas.</p>
+                                    <p className="text-center text-medium-text py-8 bg-slate-800/30 rounded-xl border border-slate-700/50">Belum ada kategori. Silakan tambahkan di atas.</p>
                                 )}
                             </div>
                         </div>
@@ -717,26 +899,7 @@ const Settings: React.FC = () => {
                             )}
                         </div>
                     )}
-
-                    <AnimatePresence>
-                    {message && (
-                        <motion.div
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0 }}
-                            className={`mt-6 p-3 rounded text-sm text-center border ${
-                                message.type === 'success' 
-                                ? 'bg-green-500/20 border-green-500/50 text-green-400' 
-                                : 'bg-red-500/20 border-red-500/50 text-red-400'
-                            }`}
-                        >
-                            {message.text}
-                        </motion.div>
-                    )}
-                    </AnimatePresence>
                 </Card>
-            </div>
-        </div>
     </div>
   );
 };
