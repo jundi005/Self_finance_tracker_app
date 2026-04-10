@@ -21,6 +21,9 @@ const Settings: React.FC = () => {
   const [dateType, setDateType] = useState<string>('gregorian');
   const [selectedSoundId, setSelectedSoundId] = useState<string>('default');
   const [dailyReminderTime, setDailyReminderTime] = useState<string>('20:00');
+  const [notifBudgetAlerts, setNotifBudgetAlerts] = useState<boolean>(true);
+  const [notifDailyReminder, setNotifDailyReminder] = useState<boolean>(true);
+  const [notifStreakAlerts, setNotifStreakAlerts] = useState<boolean>(true);
   
   const [message, setMessage] = useState<{type: 'success'|'error', text: string} | null>(null);
 
@@ -144,6 +147,15 @@ const Settings: React.FC = () => {
             const savedReminder = localStorage.getItem('daily_reminder_time') || '20:00';
             setDailyReminderTime(savedReminder);
 
+            const savedBudgetAlerts = localStorage.getItem('notif_budget_alerts');
+            if (savedBudgetAlerts !== null) setNotifBudgetAlerts(savedBudgetAlerts === 'true');
+
+            const savedDailyRem = localStorage.getItem('notif_daily_reminder');
+            if (savedDailyRem !== null) setNotifDailyReminder(savedDailyRem === 'true');
+
+            const savedStreakAlerts = localStorage.getItem('notif_streak_alerts');
+            if (savedStreakAlerts !== null) setNotifStreakAlerts(savedStreakAlerts === 'true');
+
             const savedPin = localStorage.getItem('app_pin');
             if (savedPin) setPinEnabled(true);
 
@@ -211,6 +223,9 @@ const Settings: React.FC = () => {
         localStorage.setItem('date_preference', dateType);
         localStorage.setItem('notification_sound_id', selectedSoundId);
         localStorage.setItem('daily_reminder_time', dailyReminderTime);
+        localStorage.setItem('notif_budget_alerts', notifBudgetAlerts.toString());
+        localStorage.setItem('notif_daily_reminder', notifDailyReminder.toString());
+        localStorage.setItem('notif_streak_alerts', notifStreakAlerts.toString());
 
         setMessage({ type: 'success', text: 'Profil dan pengaturan berhasil diperbarui!' });
         setAvatarUrl(uploadedUrl);
@@ -410,7 +425,7 @@ const Settings: React.FC = () => {
                               <div className="p-3 bg-dark-accent rounded-xl text-primary group-hover:bg-primary/20 transition-colors">
                                   {tab.icon}
                               </div>
-                              <span className="font-semibold text-light-text text-lg">{tab.label}</span>
+                              <span className="font-semibold text-light-text text-base text-left">{tab.label}</span>
                           </div>
                           <svg className="w-5 h-5 text-medium-text group-hover:text-primary transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7"></path></svg>
                       </button>
@@ -554,6 +569,43 @@ const Settings: React.FC = () => {
                                         className="w-full p-3 rounded bg-dark-accent text-light-text border border-slate-700 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                                     />
                                     <p className="text-xs text-medium-text mt-1">Notifikasi akan muncul setiap hari pada jam ini jika ada checklist yang belum selesai.</p>
+                                </div>
+
+                                <div className="space-y-3 pt-4 border-t border-slate-700/50">
+                                    <h3 className="text-sm font-bold text-light-text mb-2">Pilih Notifikasi</h3>
+                                    
+                                    <label className="flex items-center justify-between p-3 rounded-lg bg-dark-accent border border-slate-700 cursor-pointer hover:border-primary/50 transition-colors">
+                                        <div>
+                                            <p className="text-sm font-medium text-light-text">Peringatan Budget</p>
+                                            <p className="text-xs text-medium-text">Notifikasi saat pengeluaran mencapai 80% atau 100% dari budget.</p>
+                                        </div>
+                                        <div className="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
+                                            <input type="checkbox" checked={notifBudgetAlerts} onChange={(e) => setNotifBudgetAlerts(e.target.checked)} className="toggle-checkbox absolute block w-5 h-5 rounded-full bg-white border-4 appearance-none cursor-pointer transition-transform duration-200 ease-in-out" style={{ transform: notifBudgetAlerts ? 'translateX(100%)' : 'translateX(0)', borderColor: notifBudgetAlerts ? '#8b5cf6' : '#475569' }}/>
+                                            <label className={`toggle-label block overflow-hidden h-5 rounded-full cursor-pointer transition-colors duration-200 ease-in-out ${notifBudgetAlerts ? 'bg-primary' : 'bg-slate-600'}`}></label>
+                                        </div>
+                                    </label>
+
+                                    <label className="flex items-center justify-between p-3 rounded-lg bg-dark-accent border border-slate-700 cursor-pointer hover:border-primary/50 transition-colors">
+                                        <div>
+                                            <p className="text-sm font-medium text-light-text">Pengingat Daily Checklist</p>
+                                            <p className="text-xs text-medium-text">Pengingat harian sesuai jam yang ditentukan di atas.</p>
+                                        </div>
+                                        <div className="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
+                                            <input type="checkbox" checked={notifDailyReminder} onChange={(e) => setNotifDailyReminder(e.target.checked)} className="toggle-checkbox absolute block w-5 h-5 rounded-full bg-white border-4 appearance-none cursor-pointer transition-transform duration-200 ease-in-out" style={{ transform: notifDailyReminder ? 'translateX(100%)' : 'translateX(0)', borderColor: notifDailyReminder ? '#8b5cf6' : '#475569' }}/>
+                                            <label className={`toggle-label block overflow-hidden h-5 rounded-full cursor-pointer transition-colors duration-200 ease-in-out ${notifDailyReminder ? 'bg-primary' : 'bg-slate-600'}`}></label>
+                                        </div>
+                                    </label>
+
+                                    <label className="flex items-center justify-between p-3 rounded-lg bg-dark-accent border border-slate-700 cursor-pointer hover:border-primary/50 transition-colors">
+                                        <div>
+                                            <p className="text-sm font-medium text-light-text">Penyemangat Streak</p>
+                                            <p className="text-xs text-medium-text">Peringatan untuk menjaga streak harian Anda agar tidak putus.</p>
+                                        </div>
+                                        <div className="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
+                                            <input type="checkbox" checked={notifStreakAlerts} onChange={(e) => setNotifStreakAlerts(e.target.checked)} className="toggle-checkbox absolute block w-5 h-5 rounded-full bg-white border-4 appearance-none cursor-pointer transition-transform duration-200 ease-in-out" style={{ transform: notifStreakAlerts ? 'translateX(100%)' : 'translateX(0)', borderColor: notifStreakAlerts ? '#8b5cf6' : '#475569' }}/>
+                                            <label className={`toggle-label block overflow-hidden h-5 rounded-full cursor-pointer transition-colors duration-200 ease-in-out ${notifStreakAlerts ? 'bg-primary' : 'bg-slate-600'}`}></label>
+                                        </div>
+                                    </label>
                                 </div>
                             </div>
                             <div className="pt-6 border-t border-slate-700 space-y-3">

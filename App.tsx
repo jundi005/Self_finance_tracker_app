@@ -20,6 +20,9 @@ import { MenuIcon, XIcon } from './components/icons/Icons';
 import { supabase } from './lib/supabaseClient';
 import { ADMIN_EMAIL, NOTIFICATION_SOUNDS } from './constants';
 import { verifyBiometrics } from './lib/biometrics';
+import { useToast } from './contexts/ToastContext';
+import NotificationCenter from './components/NotificationCenter';
+import { saveNotification } from './lib/notificationUtils';
 
 const App: React.FC = () => {
   const [session, setSession] = useState<any | null>(null);
@@ -48,9 +51,7 @@ const App: React.FC = () => {
 
   // Notification Logic State
   const notifiedTasksRef = useRef<Set<string>>(new Set());
-  
-  // In-App Notification State (Toast)
-  const [inAppNotif, setInAppNotif] = useState<{title: string, body: string, visible: boolean} | null>(null);
+  const { addToast } = useToast();
 
   useEffect(() => {
     // Check PIN lock
@@ -153,10 +154,23 @@ const App: React.FC = () => {
                     const totalCompleted = completedTasks?.length || 0;
                     
                     if (totalTemplates > 0 && totalCompleted < totalTemplates) {
-                        triggerNotification(
-                            'Pengingat Daily Checklist',
-                            `Anda masih memiliki ${totalTemplates - totalCompleted} checklist harian yang belum selesai. Yuk selesaikan!`
-                        );
+                        const notifDaily = localStorage.getItem('notif_daily_reminder') !== 'false';
+                        if (notifDaily) {
+                            triggerNotification(
+                                'Pengingat Daily Checklist',
+                                `Anda masih memiliki ${totalTemplates - totalCompleted} checklist harian yang belum selesai. Yuk selesaikan!`
+                            );
+                        }
+                        
+                        const notifStreak = localStorage.getItem('notif_streak_alerts') !== 'false';
+                        if (notifStreak) {
+                            triggerNotification(
+                                'Jangan putus streak Anda! 🔥',
+                                `Selesaikan tugas harian Anda sekarang untuk menjaga streak Anda.`,
+                                'warning'
+                            );
+                        }
+                        
                         localStorage.setItem('last_daily_reminder_ts', now.getTime().toString());
                     } else if (totalTemplates > 0 && totalCompleted === totalTemplates) {
                         localStorage.setItem('last_daily_reminder_ts', now.getTime().toString());
@@ -169,7 +183,7 @@ const App: React.FC = () => {
         }
     };
 
-    const triggerNotification = (title: string, body: string) => {
+    const triggerNotification = (title: string, body: string, type: 'info' | 'success' | 'warning' | 'error' = 'info') => {
         const soundId = localStorage.getItem('notification_sound_id') || 'default';
         const soundConfig = NOTIFICATION_SOUNDS.find(s => s.id === soundId) || NOTIFICATION_SOUNDS[0];
         
@@ -203,8 +217,8 @@ const App: React.FC = () => {
             }
         }
 
-        setInAppNotif({ title, body, visible: true });
-        setTimeout(() => setInAppNotif(null), 6000);
+        addToast(title, body, type);
+        saveNotification(title, body, type);
     };
 
     const intervalId = setInterval(checkNotifications, 60000);
@@ -356,34 +370,6 @@ const App: React.FC = () => {
 
   return (
     <div className="bg-dark text-light-text min-h-screen flex selection:bg-primary selection:text-white relative">
-      <AnimatePresence>
-        {inAppNotif && (
-            <motion.div
-                initial={{ y: -100, opacity: 0, x: '-50%' }}
-                animate={{ y: 20, opacity: 1, x: '-50%' }}
-                exit={{ y: -100, opacity: 0, x: '-50%' }}
-                transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-                className="fixed top-0 left-1/2 z-[60] w-[90%] max-w-md bg-slate-800/95 backdrop-blur-md border border-primary/50 shadow-2xl shadow-primary/20 rounded-xl p-4 flex items-start gap-4 pointer-events-auto"
-            >
-                <div className="bg-primary/20 p-2 rounded-full text-primary shrink-0">
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                    </svg>
-                </div>
-                <div className="flex-1">
-                    <h4 className="font-bold text-white text-sm">{inAppNotif.title}</h4>
-                    <p className="text-slate-300 text-xs mt-1 leading-relaxed">{inAppNotif.body}</p>
-                </div>
-                <button 
-                    onClick={() => setInAppNotif(null)} 
-                    className="text-slate-400 hover:text-white transition-colors p-1"
-                >
-                    <XIcon />
-                </button>
-            </motion.div>
-        )}
-      </AnimatePresence>
-
       {!isWidgetMode && (
           <Sidebar 
             activePage={activePage} 
@@ -407,6 +393,7 @@ const App: React.FC = () => {
                         Self Finance Tracker
                     </h1>
                  </div>
+                 <NotificationCenter />
             </header>
         )}
 

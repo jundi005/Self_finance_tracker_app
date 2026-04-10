@@ -7,12 +7,14 @@ import { PlusIcon, EditIcon, TrashIcon } from '../components/icons/Icons';
 import { supabase } from '../lib/supabaseClient';
 import { DEFAULT_FINANCE_CATEGORIES } from '../constants';
 import { getFormattedDate, getCurrentMonthName, getHijriDate } from '../lib/dateUtils';
+import { useToast } from '../contexts/ToastContext';
 
 const FinanceTracker: React.FC = () => {
     const [records, setRecords] = useState<FinanceRecord[]>([]);
     const [categories, setCategories] = useState<FinanceCategoryWithBudget[]>([]);
     const [accounts, setAccounts] = useState<WalletAccount[]>([]);
     const [loading, setLoading] = useState(true);
+    const { addToast } = useToast();
     
     const [type, setType] = useState<'income' | 'expense'>('expense');
     const [amount, setAmount] = useState('');
@@ -185,6 +187,34 @@ const FinanceTracker: React.FC = () => {
         }
 
         setRecords(prev => [newRecord, ...prev]);
+        
+        // Smart Alerts Logic
+        if (type === 'expense') {
+            const catData = categories.find(c => c.name === category);
+            if (catData && catData.budget > 0) {
+                const pref = localStorage.getItem('budget_calendar_type') || 'gregorian';
+                const spentSoFar = records
+                    .filter(r => r.type === 'expense' && r.category === category && isSameMonth(r.date, pref))
+                    .reduce((sum, r) => sum + r.amount, 0);
+                
+                const newTotal = spentSoFar + Number(amount);
+                const budget = catData.budget;
+                const notifBudget = localStorage.getItem('notif_budget_alerts') !== 'false';
+                
+                if (newTotal >= budget && spentSoFar < budget) {
+                    if (notifBudget) addToast('Budget Habis! 🚨', `Pengeluaran ${category} Anda telah mencapai 100% dari budget bulan ini.`, 'error');
+                } else if (newTotal >= budget * 0.8 && spentSoFar < budget * 0.8) {
+                    if (notifBudget) addToast('Peringatan Budget ⚠️', `Pengeluaran ${category} Anda sudah mencapai 80% dari budget bulan ini.`, 'warning');
+                } else {
+                    addToast('Transaksi Berhasil', `Pengeluaran ${category} sebesar ${formatCurrency(Number(amount))} telah dicatat.`, 'success');
+                }
+            } else {
+                addToast('Transaksi Berhasil', `Pengeluaran sebesar ${formatCurrency(Number(amount))} telah dicatat.`, 'success');
+            }
+        } else {
+            addToast('Transaksi Berhasil', `Pemasukan sebesar ${formatCurrency(Number(amount))} telah dicatat.`, 'success');
+        }
+
         setAmount('');
         setNotes('');
     };

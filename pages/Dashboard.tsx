@@ -8,6 +8,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pi
 import { supabase } from '../lib/supabaseClient';
 import { DEFAULT_DAILY_TASKS, DEFAULT_WEEKLY_TASKS, DEFAULT_MONTHLY_TASKS } from '../constants';
 import { getShortDateLabel, getCurrentMonthName, getHijriDate, getFormattedDate, isSameMonth } from '../lib/dateUtils';
+import { useToast } from '../contexts/ToastContext';
 
 const getWeekNumber = (d: Date) => {
     d = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -39,13 +40,14 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
     const [isFinanceDialogOpen, setIsFinanceDialogOpen] = useState(false);
     const [financeDialogType, setFinanceDialogType] = useState<'income' | 'expense'>('income');
     const [isTodoDialogOpen, setIsTodoDialogOpen] = useState(false);
+    const { addToast } = useToast();
     
     // State for Finance Dialog
     const [financeAmount, setFinanceAmount] = useState('');
     const [financeCategory, setFinanceCategory] = useState('');
     const [financeNotes, setFinanceNotes] = useState('');
     const [financeWalletId, setFinanceWalletId] = useState('');
-    const [financeCategories, setFinanceCategories] = useState<{id: string, name: string}[]>([]);
+    const [financeCategories, setFinanceCategories] = useState<{id: string, name: string, budget: number}[]>([]);
     const [financeAccounts, setFinanceAccounts] = useState<{id: string, name: string, balance: number}[]>([]);
 
     // State for Todo Dialog
@@ -295,6 +297,35 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
         if (accountToUpdate) {
             const newBalance = financeDialogType === 'income' ? accountToUpdate.balance + Number(financeAmount) : accountToUpdate.balance - Number(financeAmount);
             await supabase.from('wallet_accounts').update({ balance: newBalance }).eq('id', financeWalletId);
+        }
+
+        // Smart Alerts Logic
+        if (financeDialogType === 'expense') {
+            const catData = financeCategories.find(c => c.name === financeCategory);
+            if (catData && catData.budget > 0) {
+                const pref = localStorage.getItem('budget_calendar_type') || 'gregorian';
+                // Calculate spent so far for this category in the current month
+                // We need to fetch it or estimate it from existing stats.
+                // Since we have budgetVsSpendingData in stats, we can use it.
+                const catStat = stats.budgetVsSpendingData.find(c => c.name === financeCategory);
+                const spentSoFar = catStat ? catStat.spending : 0;
+                
+                const newTotal = spentSoFar + Number(financeAmount);
+                const budget = catData.budget;
+                const notifBudget = localStorage.getItem('notif_budget_alerts') !== 'false';
+                
+                if (newTotal >= budget && spentSoFar < budget) {
+                    if (notifBudget) addToast('Budget Habis! 🚨', `Pengeluaran ${financeCategory} Anda telah mencapai 100% dari budget bulan ini.`, 'error');
+                } else if (newTotal >= budget * 0.8 && spentSoFar < budget * 0.8) {
+                    if (notifBudget) addToast('Peringatan Budget ⚠️', `Pengeluaran ${financeCategory} Anda sudah mencapai 80% dari budget bulan ini.`, 'warning');
+                } else {
+                    addToast('Transaksi Berhasil', `Pengeluaran ${financeCategory} berhasil dicatat.`, 'success');
+                }
+            } else {
+                addToast('Transaksi Berhasil', `Pengeluaran berhasil dicatat.`, 'success');
+            }
+        } else {
+            addToast('Transaksi Berhasil', `Pemasukan berhasil dicatat.`, 'success');
         }
 
         setRecentTransactions(prev => [newRecord, ...prev].slice(0, 4));
