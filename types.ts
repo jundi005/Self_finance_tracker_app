@@ -16,6 +16,7 @@ export interface DailyTaskTemplate {
   id: string;
   user_id: string;
   task_name: string;
+  reminder_time?: string;
   created_at: string;
 }
 

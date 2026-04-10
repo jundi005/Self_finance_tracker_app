@@ -69,6 +69,7 @@ const Settings: React.FC = () => {
   // Daily Templates State
   const [dailyTemplates, setDailyTemplates] = useState<any[]>([]);
   const [newTemplateName, setNewTemplateName] = useState('');
+  const [newTemplateReminder, setNewTemplateReminder] = useState('');
   const [editingTemplate, setEditingTemplate] = useState<any | null>(null);
 
   const updatePreviews = () => {
@@ -338,25 +339,43 @@ const Settings: React.FC = () => {
 
       const newTemplate = {
           user_id: user.id,
-          task_name: newTemplateName.trim()
+          task_name: newTemplateName.trim(),
+          reminder_time: newTemplateReminder || null
       };
 
       const { data, error } = await supabase.from('daily_task_templates').insert(newTemplate).select().single();
       if (!error && data) {
           setDailyTemplates([...dailyTemplates, data]);
           setNewTemplateName('');
+          setNewTemplateReminder('');
+      } else if (error) {
+          // Fallback if column doesn't exist yet
+          if (error.code === '42703') {
+              alert("Kolom reminder_time belum ada di database. Silakan jalankan SQL: ALTER TABLE daily_task_templates ADD COLUMN reminder_time TIME NULL;");
+          } else {
+              alert("Gagal menambahkan template.");
+          }
       }
   };
 
   const handleUpdateTemplate = async () => {
       if (!editingTemplate || !editingTemplate.task_name.trim()) return;
       const { error } = await supabase.from('daily_task_templates')
-          .update({ task_name: editingTemplate.task_name.trim() })
+          .update({ 
+              task_name: editingTemplate.task_name.trim(),
+              reminder_time: editingTemplate.reminder_time || null
+          })
           .eq('id', editingTemplate.id);
       
       if (!error) {
           setDailyTemplates(dailyTemplates.map(t => t.id === editingTemplate.id ? editingTemplate : t));
           setEditingTemplate(null);
+      } else {
+          if (error.code === '42703') {
+              alert("Kolom reminder_time belum ada di database. Silakan jalankan SQL: ALTER TABLE daily_task_templates ADD COLUMN reminder_time TIME NULL;");
+          } else {
+              alert("Gagal memperbarui template.");
+          }
       }
   };
 
@@ -816,6 +835,13 @@ const Settings: React.FC = () => {
                                     onChange={(e) => setNewTemplateName(e.target.value)}
                                     className="flex-1 p-3 rounded bg-dark-accent text-light-text border border-slate-700 focus:border-primary focus:outline-none"
                                 />
+                                <input 
+                                    type="time" 
+                                    value={newTemplateReminder}
+                                    onChange={(e) => setNewTemplateReminder(e.target.value)}
+                                    className="w-full sm:w-32 p-3 rounded bg-dark-accent text-light-text border border-slate-700 focus:border-primary focus:outline-none"
+                                    title="Tenggat Waktu (Opsional)"
+                                />
                                 <button 
                                     onClick={handleAddTemplate}
                                     className="p-3 bg-primary hover:bg-primary-dark text-white rounded font-medium transition-colors"
@@ -835,6 +861,13 @@ const Settings: React.FC = () => {
                                                     className="flex-1 bg-slate-800 p-2 rounded text-light-text focus:ring-1 focus:ring-primary focus:outline-none border border-slate-600"
                                                     placeholder="Nama Tugas"
                                                 />
+                                                <input 
+                                                    type="time"
+                                                    value={editingTemplate.reminder_time || ''} 
+                                                    onChange={e => setEditingTemplate({...editingTemplate, reminder_time: e.target.value})}
+                                                    className="w-full sm:w-32 bg-slate-800 p-2 rounded text-light-text focus:ring-1 focus:ring-primary focus:outline-none border border-slate-600"
+                                                    title="Tenggat Waktu (Opsional)"
+                                                />
                                                 <div className="flex gap-2">
                                                     <button onClick={handleUpdateTemplate} className="px-3 bg-green-500/20 text-green-400 hover:bg-green-500/30 rounded font-medium">Simpan</button>
                                                     <button onClick={() => setEditingTemplate(null)} className="px-3 bg-slate-600 text-light-text hover:bg-slate-500 rounded font-medium">Batal</button>
@@ -844,6 +877,12 @@ const Settings: React.FC = () => {
                                             <>
                                                 <div className="flex-1">
                                                     <p className="font-semibold text-light-text">{t.task_name}</p>
+                                                    {t.reminder_time && (
+                                                        <p className="text-xs text-primary mt-1 flex items-center gap-1">
+                                                            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                                            Tenggat: {t.reminder_time.substring(0, 5)}
+                                                        </p>
+                                                    )}
                                                 </div>
                                                 <div className="flex gap-2">
                                                     <button onClick={() => setEditingTemplate(t)} className="p-2 text-primary hover:bg-primary/10 rounded transition-colors">

@@ -111,8 +111,42 @@ const App: React.FC = () => {
                     const diffInMinutes = diffInMs / 60000;
 
                     if (diffInMinutes > 4 && diffInMinutes <= 5.5 && !notifiedTasksRef.current.has(todo.id)) {
-                        triggerNotification(`Segera: ${todo.text}`, 'Tugas akan jatuh tempo dalam 5 menit!');
+                        triggerNotification(`Tugas Segera: ${todo.text}`, `Tugas "${todo.text}" akan jatuh tempo dalam 5 menit! Jangan lupa selesaikan.`);
                         notifiedTasksRef.current.add(todo.id);
+                    }
+                });
+            }
+
+            // Check Daily Task Templates with specific reminder times
+            const dateStr = now.toLocaleDateString('en-CA');
+            const { data: templatesWithReminders } = await supabase
+                .from('daily_task_templates')
+                .select('*')
+                .not('reminder_time', 'is', null);
+
+            if (templatesWithReminders && templatesWithReminders.length > 0) {
+                const { data: completedDailyTasks } = await supabase
+                    .from('daily_tasks')
+                    .select('template_id')
+                    .eq('date', dateStr)
+                    .eq('is_completed', true);
+
+                const completedTemplateIds = new Set(completedDailyTasks?.map(t => t.template_id) || []);
+
+                templatesWithReminders.forEach(template => {
+                    if (completedTemplateIds.has(template.id)) return; // Already completed today
+
+                    const [tHour, tMin] = template.reminder_time.split(':').map(Number);
+                    if (now.getHours() === tHour && now.getMinutes() >= tMin && now.getMinutes() < tMin + 5) {
+                        const notifKey = `daily_task_notif_${template.id}_${dateStr}`;
+                        if (!localStorage.getItem(notifKey)) {
+                            triggerNotification(
+                                `Waktunya: ${template.task_name}`,
+                                `Jangan lupa untuk menyelesaikan "${template.task_name}" sekarang!`,
+                                'info'
+                            );
+                            localStorage.setItem(notifKey, 'true');
+                        }
                     }
                 });
             }

@@ -22,15 +22,12 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
-            // Jika server merespon 404 (Not Found), kembalikan index.html dari cache
-            // Ini menangani kasus refresh di route SPA atau start_url PWA jika file _redirects belum efektif
             if (response.status === 404) {
                 return caches.match('./index.html');
             }
             return response;
         })
         .catch(() => {
-          // Jika offline total, kembalikan index.html dari cache
           return caches.match('./index.html');
         })
     );
@@ -41,7 +38,6 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       const fetchPromise = fetch(event.request).then((networkResponse) => {
-        // Hanya cache respon valid
         if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
            const responseToCache = networkResponse.clone();
            caches.open(CACHE_NAME).then((cache) => {
@@ -49,9 +45,7 @@ self.addEventListener('fetch', (event) => {
            });
         }
         return networkResponse;
-      }).catch(() => {
-         // Jika offline dan fetch gagal, tidak apa-apa jika sudah ada cachedResponse
-      });
+      }).catch(() => {});
 
       return cachedResponse || fetchPromise;
     })
@@ -72,4 +66,35 @@ self.addEventListener('activate', (event) => {
     })
   );
   self.clients.claim();
+});
+
+// Handling Push Notifications
+self.addEventListener('push', function(event) {
+  const data = event.data ? event.data.json() : {};
+  const title = data.title || 'Pengingat Zenith';
+  const options = {
+    body: data.body || 'Anda memiliki notifikasi baru.',
+    icon: 'https://i.ibb.co.com/nqYKsJTY/photo-6120477617308765612-x.jpg',
+    badge: 'https://i.ibb.co.com/nqYKsJTY/photo-6120477617308765612-x.jpg',
+    vibrate: [200, 100, 200],
+    data: data.url || '/'
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', function(event) {
+  event.notification.close();
+  event.waitUntil(
+    clients.matchAll({ type: 'window' }).then(windowClients => {
+      for (let i = 0; i < windowClients.length; i++) {
+        const client = windowClients[i];
+        if (client.url === '/' && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(event.notification.data || '/');
+      }
+    })
+  );
 });

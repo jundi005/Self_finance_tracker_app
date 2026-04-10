@@ -153,9 +153,17 @@ const DailyTracker: React.FC<DailyTrackerProps> = ({ isWidgetMode = false }) => 
                             
                             return (
                                 <div key={template.id} className="flex items-center justify-between p-3 bg-dark-accent rounded-lg border border-slate-700">
-                                    <span className={`text-sm font-medium ${isChecked ? 'text-slate-500 line-through' : 'text-light-text'}`}>
-                                        {template.task_name}
-                                    </span>
+                                    <div>
+                                        <span className={`text-sm font-medium block ${isChecked ? 'text-slate-500 line-through' : 'text-light-text'}`}>
+                                            {template.task_name}
+                                        </span>
+                                        {template.reminder_time && (
+                                            <span className="text-xs text-primary mt-0.5 flex items-center gap-1">
+                                                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                                {template.reminder_time.substring(0, 5)}
+                                            </span>
+                                        )}
+                                    </div>
                                     <input
                                         type="checkbox"
                                         checked={isChecked}
@@ -212,7 +220,15 @@ const DailyTracker: React.FC<DailyTrackerProps> = ({ isWidgetMode = false }) => 
                                 {templates.map((template, index) => (
                                     <tr key={template.id} className={index % 2 === 0 ? 'bg-dark-accent' : 'bg-slate-800/50'}>
                                         <td className="p-3 border-r border-slate-700 text-light-text text-sm sticky left-0 z-10 bg-inherit font-medium">
-                                            {template.task_name}
+                                            <div className="flex flex-col">
+                                                <span>{template.task_name}</span>
+                                                {template.reminder_time && (
+                                                    <span className="text-[10px] text-primary mt-0.5 flex items-center gap-1">
+                                                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                                        {template.reminder_time.substring(0, 5)}
+                                                    </span>
+                                                )}
+                                            </div>
                                         </td>
                                         {daysArray.map(day => {
                                             const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
