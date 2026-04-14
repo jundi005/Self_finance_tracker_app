@@ -118,7 +118,7 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
                     supabase.from('finance_records').select('*').gte('date', thirtyDaysAgoStr),
                     supabase.from('business_records').select('*'),
                     supabase.from('finance_categories').select('*'),
-                    supabase.from('wallet_accounts').select('*')
+                    supabase.from('wallet_accounts').select('*').or('is_archived.eq.false,is_archived.is.null')
                 ]);
 
                 // Check for errors in any of the responses
@@ -483,9 +483,7 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                     {[
-                        { title: 'Daily Tracker', progress: stats.dailyProgress, page: 'daily', icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z' },
-                        { title: 'Weekly Tracker', progress: stats.weeklyProgress, page: 'weekly', icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
-                        { title: 'Monthly Tracker', progress: stats.monthlyProgress, page: 'monthly', icon: 'M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z' },
+                        { title: 'Productivity', progress: stats.dailyProgress, page: 'productivity', icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z' },
                         { title: 'To-Do List', progress: stats.todoProgress, page: 'todolist', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01' }
                     ].map((item, idx) => (
                         <motion.div key={item.title} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1 * idx }}>

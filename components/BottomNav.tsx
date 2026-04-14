@@ -39,7 +39,7 @@ const NavItem: React.FC<{
 const Sidebar: React.FC<SidebarProps> = ({ activePage, setActivePage, isOpen, setIsOpen }) => {
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [isProductivityOpen, setIsProductivityOpen] = useState(
-      ['daily', 'weekly', 'monthly'].includes(activePage)
+      ['productivity'].includes(activePage)
   );
 
   useEffect(() => {
@@ -70,15 +70,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activePage, setActivePage, isOpen, se
 
   const navItems = [
     { page: 'dashboard', label: 'Dashboard' },
-    { 
-        isGroup: true, 
-        label: 'Produktifitas',
-        items: [
-            { page: 'daily', label: 'Daily Checklist' },
-            { page: 'weekly', label: 'Weekly Tracker' },
-            { page: 'monthly', label: 'Monthly Tracker' },
-        ]
-    },
+    { page: 'productivity', label: 'Productivity' },
     { page: 'todolist', label: 'To-Do List' },
     { page: 'finance', label: 'Finance' },
     { page: 'debt', label: 'Hutang Piutang' },

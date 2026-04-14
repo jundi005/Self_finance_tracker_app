@@ -71,7 +71,7 @@ const FinanceTracker: React.FC = () => {
 
 
             const { data: categoriesData, error: categoriesError } = await supabase.from('finance_categories').select('*');
-            const { data: accountsData, error: accountsError } = await supabase.from('wallet_accounts').select('*');
+            const { data: accountsData, error: accountsError } = await supabase.from('wallet_accounts').select('*').or('is_archived.eq.false,is_archived.is.null');
 
             if (allRecordsError || categoriesError || accountsError) {
                 console.error(allRecordsError || categoriesError || accountsError);

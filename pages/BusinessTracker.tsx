@@ -32,7 +32,7 @@ const BusinessTracker: React.FC = () => {
 
             const [recordsRes, accountsRes, businessesRes] = await Promise.all([
                 supabase.from('business_records').select('*').order('created_at', { ascending: false }),
-                supabase.from('wallet_accounts').select('*'),
+                supabase.from('wallet_accounts').select('*').or('is_archived.eq.false,is_archived.is.null'),
                 supabase.from('business_names').select('*')
             ]);
 

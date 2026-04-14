@@ -1,5 +1,5 @@
 
-export type Page = 'dashboard' | 'daily' | 'weekly' | 'monthly' | 'finance' | 'business' | 'wallet' | 'todolist' | 'reports' | 'create_user' | 'settings' | 'debt';
+export type Page = 'dashboard' | 'productivity' | 'finance' | 'business' | 'wallet' | 'todolist' | 'reports' | 'create_user' | 'settings' | 'debt';
 
 export interface Task {
   id: string;
@@ -35,6 +35,7 @@ export interface WalletAccount {
   user_id: string;
   name: string;
   balance: number;
+  is_archived?: boolean;
   created_at: string;
 }
 
@@ -142,5 +143,14 @@ export interface DebtPayment {
     amount: number;
     date: string;
     wallet_account_id: string | null;
+    created_at: string;
+}
+
+export interface WalletTransfer {
+    id: string;
+    user_id: string;
+    from_account_id: string;
+    to_account_id: string;
+    amount: number;
     created_at: string;
 }

@@ -57,7 +57,7 @@ const Reports: React.FC = () => {
         setLoading(true);
         try {
             const [walletRes, categoryRes, businessRes, financeRes, bizRecordsRes] = await Promise.all([
-                supabase.from('wallet_accounts').select('*').order('name'),
+                supabase.from('wallet_accounts').select('*').or('is_archived.eq.false,is_archived.is.null').order('name'),
                 supabase.from('finance_categories').select('*'),
                 supabase.from('business_names').select('*'),
                 supabase.from('finance_records').select('*'),

@@ -2,9 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Sidebar from './components/BottomNav';
 import Dashboard from './pages/Dashboard';
-import DailyTracker from './pages/DailyTracker';
-import WeeklyTracker from './pages/WeeklyTracker';
-import MonthlyTracker from './pages/MonthlyTracker';
+import Productivity from './pages/Productivity';
 import FinanceTracker from './pages/FinanceTracker';
 import BusinessTracker from './pages/BusinessTracker';
 import Wallet from './pages/Wallet';
@@ -30,7 +28,7 @@ const App: React.FC = () => {
   const [activePage, setActivePage] = useState<Page>(() => {
       const params = new URLSearchParams(window.location.search);
       const pageParam = params.get('page') as Page;
-      const validPages: Page[] = ['dashboard', 'daily', 'weekly', 'monthly', 'finance', 'business', 'wallet', 'todolist', 'reports', 'create_user', 'settings', 'debt'];
+      const validPages: Page[] = ['dashboard', 'productivity', 'finance', 'business', 'wallet', 'todolist', 'reports', 'create_user', 'settings', 'debt'];
       if (pageParam && validPages.includes(pageParam)) {
           return pageParam;
       }
@@ -298,12 +296,8 @@ const App: React.FC = () => {
     switch (activePage) {
       case 'dashboard':
         return <Dashboard setActivePage={setActivePage} />;
-      case 'daily':
-        return <DailyTracker isWidgetMode={isWidgetMode} />;
-      case 'weekly':
-        return <WeeklyTracker />;
-      case 'monthly':
-        return <MonthlyTracker />;
+      case 'productivity':
+        return <Productivity isWidgetMode={isWidgetMode} />;
       case 'finance':
         return <FinanceTracker />;
       case 'business':

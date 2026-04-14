@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-import { WalletAccount, WalletHistory } from '../types';
+import { WalletAccount, WalletHistory, WalletTransfer } from '../types';
 import Card from '../components/Card';
 import { PlusIcon, EditIcon, TrashIcon } from '../components/icons/Icons';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -18,24 +18,41 @@ const Wallet: React.FC = () => {
     const [newAccountName, setNewAccountName] = useState('');
     const [newAccountBalance, setNewAccountBalance] = useState('');
     const [editingAccount, setEditingAccount] = useState<WalletAccount | null>(null);
+    const [selectedAccount, setSelectedAccount] = useState<WalletAccount | null>(null);
 
     // State for money transfer
     const [fromAccountId, setFromAccountId] = useState<string>('');
     const [toAccountId, setToAccountId] = useState<string>('');
     const [transferAmount, setTransferAmount] = useState('');
     const [isTransferring, setIsTransferring] = useState(false);
+    const [transferHistory, setTransferHistory] = useState<WalletTransfer[]>([]);
+    const [chartRange, setChartRange] = useState<'1m' | '1y'>('1m');
+    const [showChartMenu, setShowChartMenu] = useState(false);
+    const [showAddAccountModal, setShowAddAccountModal] = useState(false);
+    const [showArchivedModal, setShowArchivedModal] = useState(false);
+    const [archivedAccounts, setArchivedAccounts] = useState<WalletAccount[]>([]);
 
     useEffect(() => {
         const fetchData = async () => {
             setLoading(true);
             try {
                 // 1. Get Current Accounts (Source of Truth)
-                const { data: accountsData, error: accountsError } = await supabase.from('wallet_accounts').select('*').order('created_at', { ascending: true });
+                const { data: accountsData, error: accountsError } = await supabase.from('wallet_accounts').select('*').or('is_archived.eq.false,is_archived.is.null').order('created_at', { ascending: true });
                 
                 if (accountsError) throw accountsError;
                 
                 const currentAccounts = accountsData || [];
                 setAccounts(currentAccounts);
+
+                const { data: archivedData } = await supabase.from('wallet_accounts').select('*').eq('is_archived', true).order('created_at', { ascending: true });
+                if (archivedData) setArchivedAccounts(archivedData);
+
+                // Fetch Transfers
+                const { data: transfersData } = await supabase
+                    .from('wallet_transfers')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+                if (transfersData) setTransferHistory(transfersData);
 
                 // Fetch Debts
                 const { data: { user } } = await supabase.auth.getUser();
@@ -66,10 +83,12 @@ const Wallet: React.FC = () => {
                 // Calculate total current balance
                 const currentTotalBalance = currentAccounts.reduce((sum, acc) => sum + acc.balance, 0);
 
-                // Fetch transactions from last 30 days
-                const thirtyDaysAgo = new Date();
-                thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-                const dateStr = thirtyDaysAgo.toISOString().split('T')[0];
+                // Fetch transactions based on range
+                const startDate = new Date();
+                if (chartRange === '1m') startDate.setDate(startDate.getDate() - 30);
+                else startDate.setFullYear(startDate.getFullYear() - 1);
+                
+                const dateStr = startDate.toISOString().split('T')[0];
 
                 const [financeRes, businessRes] = await Promise.all([
                     supabase.from('finance_records').select('date, type, amount').gte('date', dateStr),
@@ -85,8 +104,10 @@ const Wallet: React.FC = () => {
                 let runningBalance = currentTotalBalance;
                 const userId = user?.id || 'temp';
 
-                // Loop backwards from today to 30 days ago
-                for (let i = 0; i < 30; i++) {
+                const days = chartRange === '1m' ? 30 : 365;
+
+                // Loop backwards from today
+                for (let i = 0; i < days; i++) {
                     const d = new Date();
                     d.setDate(d.getDate() - i);
                     const dateKey = d.toLocaleDateString('en-CA'); // YYYY-MM-DD
@@ -110,7 +131,6 @@ const Wallet: React.FC = () => {
                         .reduce((sum: number, t: any) => sum + t.amount, 0);
 
                     // Calculate Previous Day's Balance
-                    // Logic: Balance Yesterday = Balance Today - Income Today + Expense Today
                     runningBalance = runningBalance - daysIncome + daysExpense;
                 }
 
@@ -124,7 +144,7 @@ const Wallet: React.FC = () => {
             }
         };
         fetchData();
-    }, []);
+    }, [chartRange]);
 
     const formatCurrency = (value: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(value);
 
@@ -154,6 +174,16 @@ const Wallet: React.FC = () => {
         }
     };
 
+    const handleUpdateAccount = async () => {
+        if (!editingAccount) return;
+        const { error } = await supabase.from('wallet_accounts').update({ name: editingAccount.name }).eq('id', editingAccount.id);
+        if (error) console.error(error);
+        else {
+            setAccounts(prev => prev.map(acc => acc.id === editingAccount.id ? editingAccount : acc));
+            setEditingAccount(null);
+        }
+    };
+
     const handleDeleteAccount = async (id: string) => {
         const { data } = await supabase.from('finance_records').select('id').eq('wallet_account_id', id).limit(1);
         if (data && data.length > 0) {
@@ -166,15 +196,31 @@ const Wallet: React.FC = () => {
         else setAccounts(prev => prev.filter(acc => acc.id !== id));
     };
 
-    const handleUpdateAccount = async () => {
-        if (!editingAccount || !editingAccount.name.trim()) return;
-        const { name, balance } = editingAccount;
-        const { error } = await supabase.from('wallet_accounts').update({ name, balance }).eq('id', editingAccount.id);
-        
-        if (error) console.error(error);
-        else setAccounts(prev => prev.map(acc => acc.id === editingAccount.id ? editingAccount : acc));
-        
-        setEditingAccount(null);
+    const handleArchiveAccount = async (id: string) => {
+        const { error } = await supabase.from('wallet_accounts').update({ is_archived: true }).eq('id', id);
+        if (error) {
+            console.error(error);
+        } else {
+            const archivedAcc = accounts.find(a => a.id === id);
+            if (archivedAcc) {
+                setArchivedAccounts(prev => [...prev, { ...archivedAcc, is_archived: true }]);
+            }
+            setAccounts(prev => prev.filter(acc => acc.id !== id));
+        }
+        setSelectedAccount(null);
+    };
+
+    const handleUnarchiveAccount = async (id: string) => {
+        const { error } = await supabase.from('wallet_accounts').update({ is_archived: false }).eq('id', id);
+        if (error) {
+            console.error(error);
+        } else {
+            const unarchivedAcc = archivedAccounts.find(a => a.id === id);
+            if (unarchivedAcc) {
+                setAccounts(prev => [...prev, { ...unarchivedAcc, is_archived: false }]);
+            }
+            setArchivedAccounts(prev => prev.filter(acc => acc.id !== id));
+        }
     };
 
     const handleTransfer = async (e: React.FormEvent) => {
@@ -204,6 +250,17 @@ const Wallet: React.FC = () => {
             console.error("Error during transfer:", error);
             alert(`Gagal melakukan transfer: ${error.message}`);
         } else {
+            // Insert transfer record
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+                await supabase.from('wallet_transfers').insert({
+                    user_id: user.id,
+                    from_account_id: fromAccountId,
+                    to_account_id: toAccountId,
+                    amount: amount
+                });
+            }
+
             setAccounts(prevAccounts => 
                 prevAccounts.map(acc => {
                     if (acc.id === fromAccountId) return { ...acc, balance: acc.balance - amount };
@@ -211,6 +268,14 @@ const Wallet: React.FC = () => {
                     return acc;
                 })
             );
+            
+            // Refresh transfers
+            const { data: transfersData } = await supabase
+                .from('wallet_transfers')
+                .select('*')
+                .order('created_at', { ascending: false });
+            if (transfersData) setTransferHistory(transfersData);
+            
             alert("Transfer berhasil!");
             setTransferAmount('');
         }
@@ -263,7 +328,20 @@ const Wallet: React.FC = () => {
             </div>
 
             <Card>
-                <h2 className="font-bold text-lg mb-4 text-light-text">Tren Saldo (30 Hari Terakhir)</h2>
+                <div className="flex justify-between items-center mb-4">
+                    <h2 className="font-bold text-lg text-light-text">Tren Saldo ({chartRange === '1m' ? '1 Bulan' : '1 Tahun'} Terakhir)</h2>
+                    <div className="relative">
+                        <button onClick={() => setShowChartMenu(!showChartMenu)} className="p-2 text-medium-text hover:text-light-text">
+                            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" /></svg>
+                        </button>
+                        {showChartMenu && (
+                            <div className="absolute right-0 mt-2 w-32 bg-dark-card border border-slate-700 rounded-lg shadow-xl z-20">
+                                <button onClick={() => { setChartRange('1m'); setShowChartMenu(false); }} className="block w-full text-left px-4 py-2 text-sm hover:bg-slate-700">1 bulan</button>
+                                <button onClick={() => { setChartRange('1y'); setShowChartMenu(false); }} className="block w-full text-left px-4 py-2 text-sm hover:bg-slate-700">1 tahun</button>
+                            </div>
+                        )}
+                    </div>
+                </div>
                 <div style={{ width: '100%', height: 300 }}>
                     <ResponsiveContainer>
                         <LineChart data={chartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
@@ -283,27 +361,133 @@ const Wallet: React.FC = () => {
             </Card>
             
             <Card>
-                <h2 className="text-lg font-semibold mb-4 text-light-text">Tambah Rekening Baru</h2>
-                <form onSubmit={handleAddAccount} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <input
-                        type="text"
-                        value={newAccountName}
-                        onChange={(e) => setNewAccountName(e.target.value)}
-                        placeholder="Nama Rekening (e.g., BCA, Tunai)"
-                        className="sm:col-span-1 p-2 rounded bg-dark-accent focus:outline-none focus:ring-2 focus:ring-primary text-light-text"
-                    />
-                    <input
-                        type="number"
-                        value={newAccountBalance}
-                        onChange={(e) => setNewAccountBalance(e.target.value)}
-                        placeholder="Saldo Awal (Rp)"
-                        className="sm:col-span-1 p-2 rounded bg-dark-accent focus:outline-none focus:ring-2 focus:ring-primary text-light-text"
-                    />
-                    <button type="submit" className="sm:col-span-1 p-2 bg-primary rounded hover:bg-primary-dark transition-colors flex justify-center items-center gap-2 font-bold text-white">
-                        <PlusIcon /> Tambah
-                    </button>
-                </form>
+                <div className="flex justify-between items-center mb-4">
+                    <h2 className="text-lg font-semibold text-light-text">Daftar Rekening</h2>
+                    <div className="flex gap-2">
+                        <button onClick={() => setShowArchivedModal(true)} className="p-2 text-medium-text hover:text-light-text" title="Lihat Rekening Diarsipkan">
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" /></svg>
+                        </button>
+                        <button onClick={() => setShowAddAccountModal(true)} className="p-2 text-primary-light hover:text-primary">
+                            <PlusIcon />
+                        </button>
+                    </div>
+                </div>
+                <ul className="space-y-3">
+                    <AnimatePresence>
+                        {accounts.map((acc) => (
+                            <motion.li
+                                key={acc.id}
+                                layout
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, x: -20 }}
+                                className="flex items-center justify-between p-3 rounded-lg bg-slate-700/50 cursor-pointer hover:bg-slate-700"
+                                onClick={() => setSelectedAccount(acc)}
+                            >
+                                <div className="flex-1">
+                                    <p className="font-semibold text-light-text">{acc.name}</p>
+                                    <p className="text-medium-text">{formatCurrency(acc.balance)}</p>
+                                </div>
+                            </motion.li>
+                        ))}
+                    </AnimatePresence>
+                </ul>
             </Card>
+
+            {selectedAccount && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+                    <Card className="w-full max-w-sm">
+                        <h2 className="text-lg font-semibold mb-4 text-light-text">Pilihan untuk {selectedAccount.name}</h2>
+                        <div className="space-y-2">
+                            <button onClick={() => { setEditingAccount(selectedAccount); setSelectedAccount(null); }} className="w-full text-left p-2 hover:bg-slate-700 rounded">Edit</button>
+                            <button onClick={() => { handleArchiveAccount(selectedAccount.id); }} className="w-full text-left p-2 hover:bg-slate-700 text-yellow-400">Arsipkan</button>
+                            <button onClick={() => { handleDeleteAccount(selectedAccount.id); setSelectedAccount(null); }} className="w-full text-left p-2 hover:bg-slate-700 text-red-400">Hapus</button>
+                            <button onClick={() => setSelectedAccount(null)} className="w-full text-left p-2 hover:bg-slate-700 text-medium-text">Batal</button>
+                        </div>
+                    </Card>
+                </div>
+            )}
+
+            {editingAccount && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+                    <Card className="w-full max-w-md">
+                        <h2 className="text-lg font-semibold mb-4 text-light-text">Edit Rekening</h2>
+                        <form onSubmit={(e) => { e.preventDefault(); handleUpdateAccount(); }} className="space-y-4">
+                            <input 
+                                type="text"
+                                value={editingAccount.name}
+                                onChange={(e) => setEditingAccount({...editingAccount, name: e.target.value})}
+                                className="w-full p-2 rounded bg-dark-accent focus:outline-none focus:ring-2 focus:ring-primary text-light-text"
+                            />
+                            <div className="flex justify-end gap-2">
+                                <button type="button" onClick={() => setEditingAccount(null)} className="p-2 text-medium-text hover:text-light-text">Batal</button>
+                                <button type="submit" className="p-2 bg-primary rounded hover:bg-primary-dark transition-colors font-bold text-white">Simpan</button>
+                            </div>
+                        </form>
+                    </Card>
+                </div>
+            )}
+
+            {showAddAccountModal && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+                    <Card className="w-full max-w-md">
+                        <h2 className="text-lg font-semibold mb-4 text-light-text">Tambah Rekening Baru</h2>
+                        <form onSubmit={(e) => { handleAddAccount(e); setShowAddAccountModal(false); }} className="space-y-4">
+                            <input
+                                type="text"
+                                value={newAccountName}
+                                onChange={(e) => setNewAccountName(e.target.value)}
+                                placeholder="Nama Rekening (e.g., BCA, Tunai)"
+                                className="w-full p-2 rounded bg-dark-accent focus:outline-none focus:ring-2 focus:ring-primary text-light-text"
+                            />
+                            <input
+                                type="number"
+                                value={newAccountBalance}
+                                onChange={(e) => setNewAccountBalance(e.target.value)}
+                                placeholder="Saldo Awal (Rp)"
+                                className="w-full p-2 rounded bg-dark-accent focus:outline-none focus:ring-2 focus:ring-primary text-light-text"
+                            />
+                            <div className="flex justify-end gap-2">
+                                <button type="button" onClick={() => setShowAddAccountModal(false)} className="p-2 text-medium-text hover:text-light-text">Batal</button>
+                                <button type="submit" className="p-2 bg-primary rounded hover:bg-primary-dark transition-colors font-bold text-white">Tambah</button>
+                            </div>
+                        </form>
+                    </Card>
+                </div>
+            )}
+
+            {showArchivedModal && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+                    <Card className="w-full max-w-md">
+                        <div className="flex justify-between items-center mb-4">
+                            <h2 className="text-lg font-semibold text-light-text">Rekening Diarsipkan</h2>
+                            <button onClick={() => setShowArchivedModal(false)} className="text-medium-text hover:text-light-text">
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+                            </button>
+                        </div>
+                        {archivedAccounts.length === 0 ? (
+                            <p className="text-medium-text text-center py-4">Tidak ada rekening yang diarsipkan.</p>
+                        ) : (
+                            <ul className="space-y-3 max-h-60 overflow-y-auto pr-2">
+                                {archivedAccounts.map((acc) => (
+                                    <li key={acc.id} className="flex items-center justify-between p-3 rounded-lg bg-slate-700/50">
+                                        <div>
+                                            <p className="font-semibold text-light-text">{acc.name}</p>
+                                            <p className="text-medium-text">{formatCurrency(acc.balance)}</p>
+                                        </div>
+                                        <button 
+                                            onClick={() => handleUnarchiveAccount(acc.id)}
+                                            className="px-3 py-1 text-sm bg-primary/20 text-primary-light rounded hover:bg-primary/30 transition-colors"
+                                        >
+                                            Aktifkan
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </Card>
+                </div>
+            )}
 
             {accounts.length > 1 && (
                 <Card>
@@ -342,48 +526,34 @@ const Wallet: React.FC = () => {
             )}
 
             <Card>
-                <h2 className="text-lg font-semibold mb-4 text-light-text">Daftar Rekening</h2>
-                <ul className="space-y-3">
-                    <AnimatePresence>
-                        {accounts.map((acc) => (
-                            <motion.li
-                                key={acc.id}
-                                layout
-                                initial={{ opacity: 0, y: 10 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, x: -20 }}
-                                className="flex items-center justify-between p-3 rounded-lg bg-slate-700/50"
-                            >
-                                {editingAccount?.id === acc.id ? (
-                                    <>
-                                        <input 
-                                            type="text"
-                                            value={editingAccount.name}
-                                            onChange={(e) => setEditingAccount({...editingAccount, name: e.target.value})}
-                                            className="mx-3 flex-1 bg-slate-600 p-1 rounded text-light-text"
-                                            autoFocus
-                                        />
-                                        <div className="flex items-center gap-2">
-                                            <button onClick={handleUpdateAccount} className="text-green-400">Save</button>
-                                            <button onClick={() => setEditingAccount(null)} className="text-red-400">Cancel</button>
-                                        </div>
-                                    </>
-                                ) : (
-                                    <>
-                                        <div className="flex-1">
-                                            <p className="font-semibold text-light-text">{acc.name}</p>
-                                            <p className="text-medium-text">{formatCurrency(acc.balance)}</p>
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            <button onClick={() => setEditingAccount(acc)} className="text-medium-text hover:text-primary-light"><EditIcon /></button>
-                                            <button onClick={() => handleDeleteAccount(acc.id)} className="text-medium-text hover:text-red-500"><TrashIcon /></button>
-                                        </div>
-                                    </>
-                                )}
-                            </motion.li>
-                        ))}
-                    </AnimatePresence>
-                </ul>
+                <h2 className="text-lg font-semibold mb-4 text-light-text">Riwayat Pemindahan Uang</h2>
+                <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm text-medium-text">
+                        <thead>
+                            <tr className="border-b border-slate-700">
+                                <th className="p-2">Tanggal</th>
+                                <th className="p-2">Dari</th>
+                                <th className="p-2">Ke</th>
+                                <th className="p-2 text-right">Jumlah</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {transferHistory.map(t => {
+                                const fromAcc = accounts.find(a => a.id === t.from_account_id);
+                                const toAcc = accounts.find(a => a.id === t.to_account_id);
+                                return (
+                                    <tr key={t.id} className="border-b border-slate-700/50">
+                                        <td className="p-2">{new Date(t.created_at).toLocaleDateString()}</td>
+                                        <td className="p-2 text-light-text">{fromAcc?.name || 'Unknown'}</td>
+                                        <td className="p-2 text-light-text">{toAcc?.name || 'Unknown'}</td>
+                                        <td className="p-2 text-right text-primary-light font-medium">{formatCurrency(t.amount)}</td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                    {transferHistory.length === 0 && <p className="text-center p-4">Belum ada riwayat transfer.</p>}
+                </div>
             </Card>
         </div>
     );
