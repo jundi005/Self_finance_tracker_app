@@ -8,6 +8,7 @@ import BusinessTracker from './pages/BusinessTracker';
 import Wallet from './pages/Wallet';
 import Reports from './pages/Reports';
 import AuthPage from './pages/Auth';
+import LandingPage from './pages/LandingPage';
 import CreateUser from './pages/CreateUser';
 import Settings from './pages/Settings';
 import DebtTracker from './pages/DebtTracker';
@@ -23,6 +24,7 @@ import { saveNotification } from './lib/notificationUtils';
 
 const App: React.FC = () => {
   const [session, setSession] = useState<any | null>(null);
+  const [isApproved, setIsApproved] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [activePage, setActivePage] = useState<Page>(() => {
       const params = new URLSearchParams(window.location.search);
@@ -39,6 +41,8 @@ const App: React.FC = () => {
       const params = new URLSearchParams(window.location.search);
       return params.get('widget') === 'true';
   });
+
+  const [showAuth, setShowAuth] = useState(false);
 
   // PIN Lock State
   const [isPinLocked, setIsPinLocked] = useState(false);
@@ -61,15 +65,43 @@ const App: React.FC = () => {
         setBiometricCredId(savedBio);
     }
 
+    const checkApproval = async (userId: string, email: string) => {
+        if (email === 'assuddy005@gmail.com') {
+            setIsApproved(true);
+            return;
+        }
+        try {
+            const { data, error } = await supabase.from('profiles').select('is_approved').eq('id', userId).single();
+            if (error) {
+                console.error("Error checking approval:", error);
+                // If table doesn't exist yet, we might want to default to false or true.
+                // For safety, let's default to false, but if it's the admin, they are already approved above.
+                setIsApproved(false);
+            } else {
+                setIsApproved(data?.is_approved || false);
+            }
+        } catch (e) {
+            setIsApproved(false);
+        }
+    };
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: any, session: any) => {
       setSession(session);
-      setLoading(false);
+      if (session?.user) {
+          checkApproval(session.user.id, session.user.email);
+      } else {
+          setLoading(false);
+      }
     });
 
     // Check for existing session
     supabase.auth.getSession().then(({ data: { session } }: any) => {
       setSession(session);
-      setLoading(false);
+      if (session?.user) {
+          checkApproval(session.user.id, session.user.email).finally(() => setLoading(false));
+      } else {
+          setLoading(false);
+      }
     });
 
     // Request notification permission on mount
@@ -335,7 +367,32 @@ const App: React.FC = () => {
   }
 
   if (!session) {
-    return <AuthPage />;
+    if (showAuth) {
+      return <AuthPage onBack={() => setShowAuth(false)} />;
+    }
+    return <LandingPage onLoginClick={() => setShowAuth(true)} />;
+  }
+
+  if (isApproved === false) {
+      return (
+          <div className="bg-dark text-light-text min-h-screen flex items-center justify-center p-4">
+              <div className="bg-slate-800 p-8 rounded-2xl shadow-2xl max-w-md w-full border border-slate-700 text-center">
+                  <div className="w-16 h-16 bg-yellow-500/20 text-yellow-500 rounded-full flex items-center justify-center mx-auto mb-6">
+                      <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                  </div>
+                  <h2 className="text-2xl font-bold mb-2">Menunggu Persetujuan</h2>
+                  <p className="text-medium-text text-sm mb-6">Akun Anda sedang ditinjau oleh Admin. Silakan kembali lagi nanti setelah akun Anda disetujui.</p>
+                  <button 
+                      onClick={() => supabase.auth.signOut()}
+                      className="w-full p-3 bg-slate-700 hover:bg-slate-600 text-light-text rounded-xl font-bold transition-colors"
+                  >
+                      Keluar
+                  </button>
+              </div>
+          </div>
+      );
   }
 
   if (isPinLocked) {

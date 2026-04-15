@@ -3,7 +3,7 @@ import { Task, FinanceCategoryWithBudget, WalletAccount, Todo, WalletHistory } f
 
 // --- KONFIGURASI ADMIN ---
 // GANTI email di bawah ini dengan email Anda yang digunakan untuk login
-export const ADMIN_EMAIL = 'admin@example.com'; 
+export const ADMIN_EMAIL = 'assuddy005@gmail.com'; 
 // -------------------------
 
 export const NOTIFICATION_SOUNDS = [

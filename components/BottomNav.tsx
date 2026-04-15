@@ -182,7 +182,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activePage, setActivePage, isOpen, se
           {userProfile?.email === ADMIN_EMAIL && (
                <div className="border-t border-slate-700 my-2 pt-2">
                     <NavItem 
-                        label="Add User"
+                        label="Manajemen Pengguna"
                         isActive={activePage === 'create_user'}
                         onClick={() => handleNavClick('create_user' as Page)}
                     />
