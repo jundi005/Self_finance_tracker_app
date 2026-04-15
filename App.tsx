@@ -6,7 +6,6 @@ import Productivity from './pages/Productivity';
 import FinanceTracker from './pages/FinanceTracker';
 import BusinessTracker from './pages/BusinessTracker';
 import Wallet from './pages/Wallet';
-import TodoList from './pages/TodoList';
 import Reports from './pages/Reports';
 import AuthPage from './pages/Auth';
 import CreateUser from './pages/CreateUser';
@@ -28,7 +27,7 @@ const App: React.FC = () => {
   const [activePage, setActivePage] = useState<Page>(() => {
       const params = new URLSearchParams(window.location.search);
       const pageParam = params.get('page') as Page;
-      const validPages: Page[] = ['dashboard', 'productivity', 'finance', 'business', 'wallet', 'todolist', 'reports', 'create_user', 'settings', 'debt'];
+      const validPages: Page[] = ['dashboard', 'productivity', 'finance', 'business', 'wallet', 'reports', 'create_user', 'settings', 'debt'];
       if (pageParam && validPages.includes(pageParam)) {
           return pageParam;
       }
@@ -304,8 +303,6 @@ const App: React.FC = () => {
         return <BusinessTracker />;
       case 'wallet':
         return <Wallet />;
-      case 'todolist':
-        return <TodoList />;
       case 'reports':
         return <Reports />;
       case 'settings':

@@ -1,5 +1,5 @@
 
-export type Page = 'dashboard' | 'productivity' | 'finance' | 'business' | 'wallet' | 'todolist' | 'reports' | 'create_user' | 'settings' | 'debt';
+export type Page = 'dashboard' | 'productivity' | 'finance' | 'business' | 'wallet' | 'reports' | 'create_user' | 'settings' | 'debt';
 
 export interface Task {
   id: string;
@@ -106,6 +106,23 @@ export interface Todo {
     is_completed: boolean;
     due_date?: string;
     reminder_time?: string;
+    agenda?: string;
+    created_at: string;
+}
+
+export interface Idea {
+    id: string;
+    user_id: string;
+    title: string;
+    description: string;
+    is_checked: boolean;
+    created_at: string;
+}
+
+export interface Agenda {
+    id: string;
+    user_id: string;
+    name: string;
     created_at: string;
 }
 

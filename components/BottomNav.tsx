@@ -71,7 +71,6 @@ const Sidebar: React.FC<SidebarProps> = ({ activePage, setActivePage, isOpen, se
   const navItems = [
     { page: 'dashboard', label: 'Dashboard' },
     { page: 'productivity', label: 'Productivity' },
-    { page: 'todolist', label: 'To-Do List' },
     { page: 'finance', label: 'Finance' },
     { page: 'debt', label: 'Hutang Piutang' },
     { page: 'business', label: 'Business' },
