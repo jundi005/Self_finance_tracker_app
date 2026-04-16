@@ -85,7 +85,13 @@ const App: React.FC = () => {
         }
     };
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: any, session: any) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event: any, session: any) => {
+      if (event === 'SIGNED_OUT') {
+          setSession(null);
+          setIsApproved(null);
+          setLoading(false);
+          return;
+      }
       setSession(session);
       if (session?.user) {
           checkApproval(session.user.id, session.user.email);
@@ -95,13 +101,31 @@ const App: React.FC = () => {
     });
 
     // Check for existing session
-    supabase.auth.getSession().then(({ data: { session } }: any) => {
+    supabase.auth.getSession().then(({ data: { session }, error }: any) => {
+      if (error) {
+          console.error("Session error:", error.message);
+          // If there's an error (like invalid refresh token), clear the session
+          supabase.auth.signOut().catch(() => {});
+          setSession(null);
+          setLoading(false);
+          return;
+      }
       setSession(session);
       if (session?.user) {
           checkApproval(session.user.id, session.user.email).finally(() => setLoading(false));
       } else {
           setLoading(false);
       }
+    }).catch((err: any) => {
+        console.error("Unexpected session error:", err);
+        supabase.auth.signOut().catch(() => {});
+        Object.keys(localStorage).forEach(key => {
+            if (key.startsWith('sb-') && key.endsWith('-auth-token')) {
+                localStorage.removeItem(key);
+            }
+        });
+        setSession(null);
+        setLoading(false);
     });
 
     // Request notification permission on mount

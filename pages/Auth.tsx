@@ -23,29 +23,48 @@ const AuthPage: React.FC<AuthPageProps> = ({ onBack }) => {
     setError(null);
     setSuccessMsg(null);
 
-    try {
-      if (isLogin) {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.auth.signUp({ 
-          email, 
-          password,
-          options: {
-            data: {
-              full_name: fullName,
+    const attemptAuth = async (retry = false): Promise<void> => {
+      try {
+        if (isLogin) {
+          const { error } = await supabase.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+        } else {
+          const { error } = await supabase.auth.signUp({ 
+            email, 
+            password,
+            options: {
+              data: {
+                full_name: fullName,
+              }
             }
-          }
-        });
-        if (error) throw error;
-        setSuccessMsg('Registrasi berhasil! Silakan tunggu persetujuan dari Admin.');
-        setIsLogin(true);
-        setPassword('');
+          });
+          if (error) throw error;
+          setSuccessMsg('Registrasi berhasil! Silakan tunggu persetujuan dari Admin.');
+          setIsLogin(true);
+          setPassword('');
+        }
+      } catch (error: any) {
+        // Handle stale session / invalid refresh token error
+        if (!retry && error.message?.includes('Refresh Token Not Found')) {
+            await supabase.auth.signOut().catch(() => {});
+            // Clear local storage items related to supabase just in case
+            Object.keys(localStorage).forEach(key => {
+                if (key.startsWith('sb-') && key.endsWith('-auth-token')) {
+                    localStorage.removeItem(key);
+                }
+            });
+            return attemptAuth(true);
+        }
+        throw error;
       }
+    };
+
+    try {
+        await attemptAuth();
     } catch (error: any) {
-      setError(error.error_description || error.message);
+        setError(error.error_description || error.message);
     } finally {
-      setLoading(false);
+        setLoading(false);
     }
   };
 

@@ -7,6 +7,7 @@ import { PlusIcon, TrashIcon, EditIcon } from '../components/icons/Icons';
 
 const DebtTracker: React.FC = () => {
     const [debts, setDebts] = useState<Debt[]>([]);
+    const [accounts, setAccounts] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [showForm, setShowForm] = useState(false);
     const [selectedDebt, setSelectedDebt] = useState<Debt | null>(null);
@@ -19,33 +20,39 @@ const DebtTracker: React.FC = () => {
     const [amount, setAmount] = useState<number | ''>('');
     const [dueDate, setDueDate] = useState('');
     const [notes, setNotes] = useState('');
+    const [walletAccountId, setWalletAccountId] = useState<string>('');
 
     const [debtToDelete, setDebtToDelete] = useState<string | null>(null);
 
-    const fetchDebts = async () => {
+    const fetchData = async () => {
         setLoading(true);
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
-            const { data, error } = await supabase
-                .from('debts')
-                .select('*')
-                .eq('user_id', user.id)
-                .order('created_at', { ascending: false });
+            const [debtsRes, accountsRes] = await Promise.all([
+                supabase.from('debts').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+                supabase.from('wallet_accounts').select('*').or('is_archived.eq.false,is_archived.is.null')
+            ]);
             
-            if (!error && data) {
-                setDebts(data);
+            if (!debtsRes.error && debtsRes.data) {
+                setDebts(debtsRes.data);
+            }
+            if (!accountsRes.error && accountsRes.data) {
+                setAccounts(accountsRes.data);
+                if (accountsRes.data.length > 0) {
+                    setWalletAccountId(accountsRes.data[0].id);
+                }
             }
         }
         setLoading(false);
     };
 
     useEffect(() => {
-        fetchDebts();
+        fetchData();
     }, []);
 
     const handleAddDebt = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!personName || !amount) return;
+        if (!personName || !amount || !walletAccountId) return;
 
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return;
@@ -64,6 +71,33 @@ const DebtTracker: React.FC = () => {
         const { data, error } = await supabase.from('debts').insert(newDebt).select().single();
         if (!error && data) {
             setDebts([data, ...debts]);
+            
+            // Create finance record
+            // If type is 'receivable' (Piutang - I lend money), it's an expense
+            // If type is 'payable' (Hutang - I borrow money), it's an income
+            const financeType = type === 'receivable' ? 'expense' : 'income';
+            const financeRecord = {
+                date: new Date().toLocaleDateString('en-CA'),
+                type: financeType,
+                category: 'Debt',
+                amount: Number(amount),
+                notes: `${type === 'receivable' ? 'Piutang ke' : 'Hutang dari'} ${personName} ${notes ? '- ' + notes : ''}`,
+                wallet_account_id: walletAccountId,
+                user_id: user.id,
+            };
+
+            const { error: financeError } = await supabase.from('finance_records').insert(financeRecord);
+            if (financeError) console.error("Error adding finance record:", financeError);
+
+            // Update wallet balance
+            const accountToUpdate = accounts.find(acc => acc.id === walletAccountId);
+            if (accountToUpdate) {
+                const newBalance = financeType === 'income' ? accountToUpdate.balance + Number(amount) : accountToUpdate.balance - Number(amount);
+                const { error: accountError } = await supabase.from('wallet_accounts').update({ balance: newBalance }).eq('id', walletAccountId);
+                if (accountError) console.error("Error updating balance:", accountError);
+                else setAccounts(prev => prev.map(acc => acc.id === walletAccountId ? { ...acc, balance: newBalance } : acc));
+            }
+
             setShowForm(false);
             setPersonName('');
             setAmount('');
@@ -124,16 +158,17 @@ const DebtTracker: React.FC = () => {
 
     return (
         <div className="space-y-6 pb-10">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div>
-                    <h1 className="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-primary-light to-primary tracking-tight">Hutang Piutang</h1>
-                    <p className="text-medium-text mt-1">Kelola catatan hutang dan piutang Anda dengan mudah.</p>
-                </div>
+            <div className="flex justify-between items-center">
+                <h1 className="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-primary-light to-primary tracking-tight">Debt</h1>
                 <button 
                     onClick={() => setShowForm(!showForm)}
-                    className="bg-primary hover:bg-primary-dark text-white px-5 py-2.5 rounded-xl font-medium flex items-center gap-2 transition-all shadow-lg shadow-primary/20"
+                    className="p-2 bg-primary text-white rounded-full hover:bg-primary-dark transition-colors shadow-lg"
                 >
-                    <PlusIcon /> {showForm ? 'Batal' : 'Catat Baru'}
+                    {showForm ? (
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    ) : (
+                        <PlusIcon />
+                    )}
                 </button>
             </div>
 
@@ -218,15 +253,29 @@ const DebtTracker: React.FC = () => {
                                         />
                                     </div>
                                 </div>
-                                <div>
-                                    <label className="block text-sm text-medium-text mb-1">Catatan</label>
-                                    <input 
-                                        type="text" 
-                                        value={notes}
-                                        onChange={(e) => setNotes(e.target.value)}
-                                        className="w-full p-3 rounded-xl bg-dark-accent text-light-text border border-slate-700 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all"
-                                        placeholder="Keterangan tambahan..."
-                                    />
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-sm text-medium-text mb-1">Pilih Rekening</label>
+                                        <select 
+                                            value={walletAccountId} 
+                                            onChange={e => setWalletAccountId(e.target.value)} 
+                                            className="w-full p-3 rounded-xl bg-dark-accent text-light-text border border-slate-700 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all" 
+                                            required
+                                        >
+                                            <option value="" disabled>Pilih Rekening</option>
+                                            {accounts.map(acc => <option key={acc.id} value={acc.id}>{acc.name} (Rp {acc.balance.toLocaleString('id-ID')})</option>)}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm text-medium-text mb-1">Catatan</label>
+                                        <input 
+                                            type="text" 
+                                            value={notes}
+                                            onChange={(e) => setNotes(e.target.value)}
+                                            className="w-full p-3 rounded-xl bg-dark-accent text-light-text border border-slate-700 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all"
+                                            placeholder="Keterangan tambahan..."
+                                        />
+                                    </div>
                                 </div>
                                 <div className="flex justify-end pt-2">
                                     <button type="submit" className="bg-primary hover:bg-primary-dark text-white px-6 py-2.5 rounded-xl font-bold transition-all shadow-lg shadow-primary/20">

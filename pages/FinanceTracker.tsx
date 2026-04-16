@@ -26,6 +26,15 @@ const FinanceTracker: React.FC = () => {
     const [newCategoryName, setNewCategoryName] = useState('');
     const [newCategoryBudget, setNewCategoryBudget] = useState('');
 
+    const [isTransactionModalOpen, setIsTransactionModalOpen] = useState(false);
+    const [currentPage, setCurrentPage] = useState(0);
+    const itemsPerPage = 50;
+    
+    const [selectedRecord, setSelectedRecord] = useState<FinanceRecord | null>(null);
+    const [isOptionsModalOpen, setIsOptionsModalOpen] = useState(false);
+    const [isEditMode, setIsEditMode] = useState(false);
+    const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
+
     // Mengambil label bulan saat ini (Hijriyah atau Masehi sesuai setting)
     const currentMonthLabel = getCurrentMonthName();
 
@@ -157,8 +166,7 @@ const FinanceTracker: React.FC = () => {
             return;
         }
         
-        const recordToInsert = {
-            date: new Date().toLocaleDateString('en-CA'), // Menggunakan tanggal lokal YYYY-MM-DD
+        const recordData = {
             type,
             category: type === 'income' ? 'Pemasukan' : category,
             amount: Number(amount),
@@ -167,56 +175,95 @@ const FinanceTracker: React.FC = () => {
             user_id: user.id,
         };
 
-        const { data: newRecord, error: recordError } = await supabase.from('finance_records').insert(recordToInsert).select().single();
-        if (recordError) {
-            console.error(recordError);
-            alert('Gagal menyimpan transaksi.');
-            return;
-        }
-        
-        // Update wallet balance
-        const accountToUpdate = accounts.find(acc => acc.id === walletAccountId);
-        if (accountToUpdate) {
-            const newBalance = type === 'income' ? accountToUpdate.balance + Number(amount) : accountToUpdate.balance - Number(amount);
-            const { error: accountError } = await supabase.from('wallet_accounts').update({ balance: newBalance }).eq('id', walletAccountId);
-            if(accountError) {
-                console.error("Error updating balance:", accountError);
+        if (isEditMode && editingRecordId) {
+            // Revert old balance first
+            const oldRecord = records.find(r => r.id === editingRecordId);
+            if (oldRecord) {
+                const oldAccount = accounts.find(acc => acc.id === oldRecord.wallet_account_id);
+                if (oldAccount) {
+                    const revertedBalance = oldRecord.type === 'income' ? oldAccount.balance - oldRecord.amount : oldAccount.balance + oldRecord.amount;
+                    await supabase.from('wallet_accounts').update({ balance: revertedBalance }).eq('id', oldRecord.wallet_account_id);
+                    
+                    // Apply new balance
+                    const newAccount = oldRecord.wallet_account_id === walletAccountId ? { ...oldAccount, balance: revertedBalance } : accounts.find(acc => acc.id === walletAccountId);
+                    if (newAccount) {
+                        const newBalance = type === 'income' ? newAccount.balance + Number(amount) : newAccount.balance - Number(amount);
+                        await supabase.from('wallet_accounts').update({ balance: newBalance }).eq('id', walletAccountId);
+                    }
+                }
+            }
+
+            const { data: updatedRecord, error: updateError } = await supabase.from('finance_records').update(recordData).eq('id', editingRecordId).select().single();
+            if (updateError) {
+                console.error(updateError);
+                alert('Gagal memperbarui transaksi.');
+                return;
+            }
+            setRecords(prev => prev.map(r => r.id === editingRecordId ? updatedRecord : r));
+            addToast('Transaksi Diperbarui', 'Transaksi berhasil diperbarui.', 'success');
+        } else {
+            const recordToInsert = {
+                ...recordData,
+                date: new Date().toLocaleDateString('en-CA'), // Menggunakan tanggal lokal YYYY-MM-DD
+            };
+            const { data: newRecord, error: recordError } = await supabase.from('finance_records').insert(recordToInsert).select().single();
+            if (recordError) {
+                console.error(recordError);
+                alert('Gagal menyimpan transaksi.');
+                return;
+            }
+            
+            // Update wallet balance
+            const accountToUpdate = accounts.find(acc => acc.id === walletAccountId);
+            if (accountToUpdate) {
+                const newBalance = type === 'income' ? accountToUpdate.balance + Number(amount) : accountToUpdate.balance - Number(amount);
+                const { error: accountError } = await supabase.from('wallet_accounts').update({ balance: newBalance }).eq('id', walletAccountId);
+                if(accountError) {
+                    console.error("Error updating balance:", accountError);
+                } else {
+                    setAccounts(prev => prev.map(acc => acc.id === walletAccountId ? { ...acc, balance: newBalance } : acc));
+                }
+            }
+
+            setRecords(prev => [newRecord, ...prev]);
+            
+            // Smart Alerts Logic
+            if (type === 'expense') {
+                const catData = categories.find(c => c.name === category);
+                if (catData && catData.budget > 0) {
+                    const pref = localStorage.getItem('budget_calendar_type') || 'gregorian';
+                    const spentSoFar = records
+                        .filter(r => r.type === 'expense' && r.category === category && isSameMonth(r.date, pref))
+                        .reduce((sum, r) => sum + r.amount, 0);
+                    
+                    const newTotal = spentSoFar + Number(amount);
+                    const budget = catData.budget;
+                    const notifBudget = localStorage.getItem('notif_budget_alerts') !== 'false';
+                    
+                    if (newTotal >= budget && spentSoFar < budget) {
+                        if (notifBudget) addToast('Budget Habis! 🚨', `Pengeluaran ${category} Anda telah mencapai 100% dari budget bulan ini.`, 'error');
+                    } else if (newTotal >= budget * 0.8 && spentSoFar < budget * 0.8) {
+                        if (notifBudget) addToast('Peringatan Budget ⚠️', `Pengeluaran ${category} Anda sudah mencapai 80% dari budget bulan ini.`, 'warning');
+                    } else {
+                        addToast('Transaksi Berhasil', `Pengeluaran ${category} sebesar ${formatCurrency(Number(amount))} telah dicatat.`, 'success');
+                    }
+                } else {
+                    addToast('Transaksi Berhasil', `Pengeluaran sebesar ${formatCurrency(Number(amount))} telah dicatat.`, 'success');
+                }
             } else {
-                setAccounts(prev => prev.map(acc => acc.id === walletAccountId ? { ...acc, balance: newBalance } : acc));
+                addToast('Transaksi Berhasil', `Pemasukan sebesar ${formatCurrency(Number(amount))} telah dicatat.`, 'success');
             }
         }
 
-        setRecords(prev => [newRecord, ...prev]);
-        
-        // Smart Alerts Logic
-        if (type === 'expense') {
-            const catData = categories.find(c => c.name === category);
-            if (catData && catData.budget > 0) {
-                const pref = localStorage.getItem('budget_calendar_type') || 'gregorian';
-                const spentSoFar = records
-                    .filter(r => r.type === 'expense' && r.category === category && isSameMonth(r.date, pref))
-                    .reduce((sum, r) => sum + r.amount, 0);
-                
-                const newTotal = spentSoFar + Number(amount);
-                const budget = catData.budget;
-                const notifBudget = localStorage.getItem('notif_budget_alerts') !== 'false';
-                
-                if (newTotal >= budget && spentSoFar < budget) {
-                    if (notifBudget) addToast('Budget Habis! 🚨', `Pengeluaran ${category} Anda telah mencapai 100% dari budget bulan ini.`, 'error');
-                } else if (newTotal >= budget * 0.8 && spentSoFar < budget * 0.8) {
-                    if (notifBudget) addToast('Peringatan Budget ⚠️', `Pengeluaran ${category} Anda sudah mencapai 80% dari budget bulan ini.`, 'warning');
-                } else {
-                    addToast('Transaksi Berhasil', `Pengeluaran ${category} sebesar ${formatCurrency(Number(amount))} telah dicatat.`, 'success');
-                }
-            } else {
-                addToast('Transaksi Berhasil', `Pengeluaran sebesar ${formatCurrency(Number(amount))} telah dicatat.`, 'success');
-            }
-        } else {
-            addToast('Transaksi Berhasil', `Pemasukan sebesar ${formatCurrency(Number(amount))} telah dicatat.`, 'success');
-        }
+        // Fetch accounts again to be safe
+        const { data: accountsData } = await supabase.from('wallet_accounts').select('*').or('is_archived.eq.false,is_archived.is.null');
+        if (accountsData) setAccounts(accountsData);
 
         setAmount('');
         setNotes('');
+        setIsEditMode(false);
+        setEditingRecordId(null);
+        setIsTransactionModalOpen(false);
     };
     
     const handleDeleteRecord = async (record: FinanceRecord) => {
@@ -237,76 +284,127 @@ const FinanceTracker: React.FC = () => {
         setRecords(prev => prev.filter(r => r.id !== record.id));
     };
 
+    const openEditModal = (record: FinanceRecord) => {
+        setIsEditMode(true);
+        setEditingRecordId(record.id);
+        setType(record.type);
+        setAmount(record.amount.toString());
+        setCategory(record.category);
+        setNotes(record.notes || '');
+        setWalletAccountId(record.wallet_account_id);
+        setIsOptionsModalOpen(false);
+        setIsTransactionModalOpen(true);
+    };
+
+    const openAddModal = () => {
+        setIsEditMode(false);
+        setEditingRecordId(null);
+        setType('expense');
+        setAmount('');
+        setNotes('');
+        setIsTransactionModalOpen(true);
+    };
+
+    const totalPages = Math.ceil(records.length / itemsPerPage);
+
     if (loading) return <p>Loading finance data...</p>;
 
     return (
-        <div className="space-y-6">
-            <h1 className="text-3xl font-bold text-light-text">Keuangan Pribadi</h1>
+        <div className="space-y-6 relative">
+            <div className="flex justify-between items-center">
+                <h1 className="text-3xl font-bold text-light-text">Keuangan Pribadi</h1>
+                <button 
+                    onClick={openAddModal}
+                    className="p-2 bg-primary text-white rounded-full hover:bg-primary-dark transition-colors shadow-lg"
+                >
+                    <PlusIcon />
+                </button>
+            </div>
 
-            <Card>
-                <form onSubmit={handleSubmit} className="space-y-4">
-                    <h2 className="text-lg font-semibold text-light-text">Tambah Transaksi</h2>
-                    
-                    <div className="space-y-4">
-                        <select 
-                            value={walletAccountId} 
-                            onChange={e => setWalletAccountId(e.target.value)} 
-                            className="w-full p-2 rounded bg-dark-accent text-light-text focus:outline-none focus:ring-2 focus:ring-primary" 
-                            required
+            {/* Transaction Modal */}
+            <AnimatePresence>
+                {isTransactionModalOpen && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                        <motion.div 
+                            initial={{ opacity: 0, scale: 0.95 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.95 }}
+                            className="w-full max-w-md"
                         >
-                            <option value="" disabled>Pilih Rekening</option>
-                            {accounts.map(acc => <option key={acc.id} value={acc.id}>{acc.name} ({formatCurrency(acc.balance)})</option>)}
-                        </select>
+                            <Card className="shadow-2xl border-slate-700/50 bg-dark-card/95 backdrop-blur-xl">
+                                <div className="flex justify-between items-center mb-4">
+                                    <h2 className="text-lg font-semibold text-light-text">
+                                        {isEditMode ? 'Edit Transaksi' : 'Tambah Transaksi'}
+                                    </h2>
+                                    <button onClick={() => setIsTransactionModalOpen(false)} className="text-medium-text hover:text-light-text">
+                                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                    </button>
+                                </div>
+                                <form onSubmit={handleSubmit} className="space-y-4">
+                                    <div className="space-y-4">
+                                        <select 
+                                            value={walletAccountId} 
+                                            onChange={e => setWalletAccountId(e.target.value)} 
+                                            className="w-full p-2 rounded bg-dark-accent text-light-text focus:outline-none focus:ring-2 focus:ring-primary" 
+                                            required
+                                        >
+                                            <option value="" disabled>Pilih Rekening</option>
+                                            {accounts.map(acc => <option key={acc.id} value={acc.id}>{acc.name} ({formatCurrency(acc.balance)})</option>)}
+                                        </select>
 
-                        <select 
-                            value={category} 
-                            onChange={e => setCategory(e.target.value)} 
-                            className="w-full p-2 rounded bg-dark-accent text-light-text focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50" 
-                            disabled={type === 'income'}
-                        >
-                            <option value="" disabled>Pilih Kategori</option>
-                            {categories.filter(c => c.budget > 0).map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
-                        </select>
+                                        <select 
+                                            value={category} 
+                                            onChange={e => setCategory(e.target.value)} 
+                                            className="w-full p-2 rounded bg-dark-accent text-light-text focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50" 
+                                            disabled={type === 'income'}
+                                        >
+                                            <option value="" disabled>Pilih Kategori</option>
+                                            {categories.filter(c => c.budget > 0).map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
+                                        </select>
 
-                        <div className="grid grid-cols-2 gap-4">
-                            <button 
-                                type="button" 
-                                onClick={() => setType('income')} 
-                                className={`p-2 rounded-lg transition-colors font-medium ${type === 'income' ? 'bg-primary text-white' : 'bg-dark-accent text-medium-text hover:text-light-text'}`}
-                            >
-                                Pemasukan
-                            </button>
-                            <button 
-                                type="button" 
-                                onClick={() => setType('expense')} 
-                                className={`p-2 rounded-lg transition-colors font-medium ${type === 'expense' ? 'bg-primary text-white' : 'bg-dark-accent text-medium-text hover:text-light-text'}`}
-                            >
-                                Pengeluaran
-                            </button>
-                        </div>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <button 
+                                                type="button" 
+                                                onClick={() => setType('income')} 
+                                                className={`p-2 rounded-lg transition-colors font-medium ${type === 'income' ? 'bg-primary text-white' : 'bg-dark-accent text-medium-text hover:text-light-text'}`}
+                                            >
+                                                Pemasukan
+                                            </button>
+                                            <button 
+                                                type="button" 
+                                                onClick={() => setType('expense')} 
+                                                className={`p-2 rounded-lg transition-colors font-medium ${type === 'expense' ? 'bg-primary text-white' : 'bg-dark-accent text-medium-text hover:text-light-text'}`}
+                                            >
+                                                Pengeluaran
+                                            </button>
+                                        </div>
 
-                        <input 
-                            type="number" 
-                            value={amount} 
-                            onChange={e => setAmount(e.target.value)} 
-                            placeholder="Jumlah (Rp)" 
-                            className="w-full p-2 rounded bg-dark-accent text-light-text focus:outline-none focus:ring-2 focus:ring-primary" 
-                            required
-                        />
-                        <input 
-                            type="text" 
-                            value={notes} 
-                            onChange={e => setNotes(e.target.value)} 
-                            placeholder="Catatan (Opsional)" 
-                            className="w-full p-2 rounded bg-dark-accent text-light-text focus:outline-none focus:ring-2 focus:ring-primary" 
-                        />
+                                        <input 
+                                            type="number" 
+                                            value={amount} 
+                                            onChange={e => setAmount(e.target.value)} 
+                                            placeholder="Jumlah (Rp)" 
+                                            className="w-full p-2 rounded bg-dark-accent text-light-text focus:outline-none focus:ring-2 focus:ring-primary" 
+                                            required
+                                        />
+                                        <input 
+                                            type="text" 
+                                            value={notes} 
+                                            onChange={e => setNotes(e.target.value)} 
+                                            placeholder="Catatan (Opsional)" 
+                                            className="w-full p-2 rounded bg-dark-accent text-light-text focus:outline-none focus:ring-2 focus:ring-primary" 
+                                        />
+                                    </div>
+
+                                    <button type="submit" className="w-full p-3 bg-primary hover:bg-primary-dark rounded-lg font-bold text-white transition-colors">
+                                        Simpan
+                                    </button>
+                                </form>
+                            </Card>
+                        </motion.div>
                     </div>
-
-                    <button type="submit" className="w-full p-3 bg-primary hover:bg-primary-dark rounded-lg font-bold text-white transition-colors">
-                        Simpan
-                    </button>
-                </form>
-            </Card>
+                )}
+            </AnimatePresence>
 
              {/* Budget Monitoring Section */}
              <Card>
@@ -354,14 +452,18 @@ const FinanceTracker: React.FC = () => {
 
             <Card>
                 <h2 className="text-lg font-semibold mb-4 text-light-text">Riwayat Transaksi</h2>
-                <ul className="space-y-3 max-h-96 overflow-y-auto pr-2 custom-scrollbar">
-                    {records.slice(0, 20).map((record) => (
+                <ul className="space-y-3">
+                    {records.slice(currentPage * itemsPerPage, (currentPage + 1) * itemsPerPage).map((record) => (
                         <motion.li 
                             key={record.id}
                             layout
                             initial={{ opacity: 0, y: 10 }}
                             animate={{ opacity: 1, y: 0 }}
-                            className="flex justify-between items-center p-3 bg-slate-700/50 rounded-lg border border-slate-700/50 hover:border-slate-600 transition-colors"
+                            onClick={() => {
+                                setSelectedRecord(record);
+                                setIsOptionsModalOpen(true);
+                            }}
+                            className="flex justify-between items-center p-3 bg-slate-700/50 rounded-lg border border-slate-700/50 hover:border-slate-500 transition-colors cursor-pointer"
                         >
                             <div>
                                 <p className="font-semibold text-light-text">{record.notes || record.category}</p>
@@ -374,13 +476,80 @@ const FinanceTracker: React.FC = () => {
                                  <p className={`font-bold ${record.type === 'income' ? 'text-green-400' : 'text-red-400'}`}>
                                     {record.type === 'income' ? '+' : '-'} {formatCurrency(record.amount)}
                                 </p>
-                                <button onClick={() => handleDeleteRecord(record)} className="text-medium-text hover:text-red-500"><TrashIcon /></button>
                             </div>
                         </motion.li>
                     ))}
                     {records.length === 0 && <p className="text-center text-medium-text py-4">Belum ada transaksi.</p>}
                 </ul>
+
+                {/* Pagination Controls */}
+                {totalPages > 1 && (
+                    <div className="flex justify-between items-center mt-6 pt-4 border-t border-slate-700/50">
+                        <button 
+                            onClick={() => setCurrentPage(p => Math.max(0, p - 1))}
+                            disabled={currentPage === 0}
+                            className="px-4 py-2 bg-dark-accent text-light-text rounded-lg disabled:opacity-50 hover:bg-slate-700 transition-colors"
+                        >
+                            Prev
+                        </button>
+                        <span className="text-medium-text text-sm">
+                            Halaman {currentPage + 1} dari {totalPages}
+                        </span>
+                        <button 
+                            onClick={() => setCurrentPage(p => Math.min(totalPages - 1, p + 1))}
+                            disabled={currentPage === totalPages - 1}
+                            className="px-4 py-2 bg-dark-accent text-light-text rounded-lg disabled:opacity-50 hover:bg-slate-700 transition-colors"
+                        >
+                            Next
+                        </button>
+                    </div>
+                )}
             </Card>
+
+            {/* Options Modal */}
+            <AnimatePresence>
+                {isOptionsModalOpen && selectedRecord && (
+                    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setIsOptionsModalOpen(false)}>
+                        <motion.div 
+                            initial={{ opacity: 0, y: 50 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: 50 }}
+                            onClick={e => e.stopPropagation()}
+                            className="w-full max-w-sm bg-dark-card border border-slate-700 rounded-2xl overflow-hidden shadow-2xl"
+                        >
+                            <div className="p-4 border-b border-slate-700/50">
+                                <h3 className="text-lg font-semibold text-light-text text-center">Opsi Transaksi</h3>
+                                <p className="text-sm text-medium-text text-center mt-1">{selectedRecord.notes || selectedRecord.category}</p>
+                            </div>
+                            <div className="flex flex-col">
+                                <button 
+                                    onClick={() => openEditModal(selectedRecord)}
+                                    className="p-4 text-left text-light-text hover:bg-slate-700/50 transition-colors flex items-center gap-3"
+                                >
+                                    <EditIcon /> Edit Transaksi
+                                </button>
+                                <button 
+                                    onClick={() => {
+                                        if (window.confirm('Apakah Anda yakin ingin menghapus transaksi ini?')) {
+                                            handleDeleteRecord(selectedRecord);
+                                            setIsOptionsModalOpen(false);
+                                        }
+                                    }}
+                                    className="p-4 text-left text-red-400 hover:bg-slate-700/50 transition-colors flex items-center gap-3"
+                                >
+                                    <TrashIcon /> Hapus Transaksi
+                                </button>
+                                <button 
+                                    onClick={() => setIsOptionsModalOpen(false)}
+                                    className="p-4 text-center text-medium-text hover:bg-slate-700/50 transition-colors border-t border-slate-700/50"
+                                >
+                                    Batal
+                                </button>
+                            </div>
+                        </motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
         </div>
     );
 };
