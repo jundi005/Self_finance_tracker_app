@@ -27,6 +27,7 @@ const BusinessTracker: React.FC = () => {
     const [editingBusiness, setEditingBusiness] = useState<{ id: string; name: string; originalName: string } | null>(null);
 
     // State for modals and pagination
+    // State for modals and pagination
     const [isMenuModalOpen, setIsMenuModalOpen] = useState(false);
     const [isTransactionModalOpen, setIsTransactionModalOpen] = useState(false);
     const [isManageBusinessModalOpen, setIsManageBusinessModalOpen] = useState(false);

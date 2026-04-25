@@ -21,6 +21,7 @@ import { verifyBiometrics } from './lib/biometrics';
 import { useToast } from './contexts/ToastContext';
 import NotificationCenter from './components/NotificationCenter';
 import { saveNotification } from './lib/notificationUtils';
+import { sendTelegramMessage } from './lib/telegram';
 
 const App: React.FC = () => {
   const [session, setSession] = useState<any | null>(null);
@@ -306,6 +307,10 @@ const App: React.FC = () => {
 
         addToast(title, body, type);
         saveNotification(title, body, type);
+
+        // --- TELEGRAM NOTIFICATION ---
+        const message = `<b>${title}</b>\n\n${body}`;
+        sendTelegramMessage(message);
     };
 
     const intervalId = setInterval(checkNotifications, 60000);

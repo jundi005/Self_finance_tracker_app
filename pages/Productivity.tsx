@@ -16,6 +16,7 @@ import { supabase } from "../lib/supabaseClient";
 import { motion, AnimatePresence } from "framer-motion";
 import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 import { getFormattedDate } from "../lib/dateUtils";
+import { sendTelegramMessage } from "../lib/telegram";
 
 interface ProductivityProps {
   isWidgetMode?: boolean;
@@ -272,6 +273,10 @@ const Productivity: React.FC<ProductivityProps> = ({
         setDailyTasks((currentTasks) =>
           currentTasks.map((t) => (t.id === tempId ? data : t)),
         );
+      
+      if (newStatus) {
+        sendTelegramMessage(`✅ <b>Tugas Selesai!</b>\n\nSelamat! Anda telah menyelesaikan tugas harian: <b>${templateName}</b>. Terus semangat! 🔥`);
+      }
     }
   };
 
@@ -328,6 +333,10 @@ const Productivity: React.FC<ProductivityProps> = ({
         setWeeklyTasks((currentTasks) =>
           currentTasks.map((t) => (t.id === tempId ? data : t)),
         );
+
+      if (newStatus) {
+        sendTelegramMessage(`✅ <b>Tugas Mingguan Selesai!</b>\n\nAnda telah menyelesaikan: <b>${templateName}</b>. Bagus sekali! 🚀`);
+      }
     }
   };
 
@@ -384,6 +393,10 @@ const Productivity: React.FC<ProductivityProps> = ({
         setMonthlyTasks((currentTasks) =>
           currentTasks.map((t) => (t.id === tempId ? data : t)),
         );
+
+      if (newStatus) {
+        sendTelegramMessage(`✅ <b>Tugas Bulanan Selesai!</b>\n\nTarget tercapai: <b>${templateName}</b>. Terus pertahankan konsistensi Anda! 🏆`);
+      }
     }
   };
 
@@ -397,6 +410,13 @@ const Productivity: React.FC<ProductivityProps> = ({
       .from("todos")
       .update({ is_completed: !currentStatus })
       .eq("id", id);
+    
+    if (!currentStatus) {
+      const todo = todos.find(t => t.id === id);
+      if (todo) {
+        sendTelegramMessage(`✅ <b>To-Do Selesai!</b>\n\nSatu beban berkurang: <b>${todo.text}</b>. Mantap! ✨`);
+      }
+    }
   };
 
   const handleToggleIdea = async (id: string, currentStatus: boolean) => {
@@ -474,6 +494,7 @@ const Productivity: React.FC<ProductivityProps> = ({
         .select()
         .single();
       if (data) setTodos([data, ...todos]);
+      sendTelegramMessage(`📝 <b>To-Do Baru Ditambahkan</b>\n\n📌 <b>Task:</b> ${newTaskName}\n📂 <b>Agenda:</b> ${newTodoAgenda || '-'}`);
     } else if (addModalType === "todo_agenda") {
       if (!newTaskName.trim()) return;
       const { data } = await supabase
@@ -498,6 +519,7 @@ const Productivity: React.FC<ProductivityProps> = ({
         .select()
         .single();
       if (data) setIdeas([data, ...ideas]);
+      sendTelegramMessage(`💡 <b>Ide Baru Tercetus!</b>\n\n✨ <b>Judul:</b> ${newIdeaTitle}\n📝 <b>Detail:</b> ${newIdeaDesc || '-'}`);
     }
 
     setNewTaskName("");

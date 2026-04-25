@@ -25,6 +25,10 @@ const Settings: React.FC = () => {
   const [notifDailyReminder, setNotifDailyReminder] = useState<boolean>(true);
   const [notifStreakAlerts, setNotifStreakAlerts] = useState<boolean>(true);
   
+  // Telegram Settings
+  const [telegramBotToken, setTelegramBotToken] = useState<string>('');
+  const [telegramChatId, setTelegramChatId] = useState<string>('');
+  
   const [message, setMessage] = useState<{type: 'success'|'error', text: string} | null>(null);
 
   // Tabs
@@ -157,6 +161,12 @@ const Settings: React.FC = () => {
             const savedStreakAlerts = localStorage.getItem('notif_streak_alerts');
             if (savedStreakAlerts !== null) setNotifStreakAlerts(savedStreakAlerts === 'true');
 
+            // Load Telegram Settings
+            const savedBotToken = localStorage.getItem('telegram_bot_token') || '';
+            setTelegramBotToken(savedBotToken);
+            const savedChatId = localStorage.getItem('telegram_chat_id') || '';
+            setTelegramChatId(savedChatId);
+
             const savedPin = localStorage.getItem('app_pin');
             if (savedPin) setPinEnabled(true);
 
@@ -227,6 +237,19 @@ const Settings: React.FC = () => {
         localStorage.setItem('notif_budget_alerts', notifBudgetAlerts.toString());
         localStorage.setItem('notif_daily_reminder', notifDailyReminder.toString());
         localStorage.setItem('notif_streak_alerts', notifStreakAlerts.toString());
+
+        // Save Telegram Settings
+        localStorage.setItem('telegram_bot_token', telegramBotToken);
+        localStorage.setItem('telegram_chat_id', telegramChatId);
+
+        // Update profiles table with telegram_chat_id
+        const { data: { user: currentUser } } = await supabase.auth.getUser();
+        if (currentUser) {
+            const { error: profileError } = await supabase.from('profiles').update({ telegram_chat_id: telegramChatId }).eq('id', currentUser.id);
+            if (profileError && profileError.message.includes('column "telegram_chat_id" of relation "profiles" does not exist')) {
+                console.warn("Column telegram_chat_id missing in profiles table. Please add it: ALTER TABLE profiles ADD COLUMN telegram_chat_id TEXT;");
+            }
+        }
 
         setMessage({ type: 'success', text: 'Profil dan pengaturan berhasil diperbarui!' });
         setAvatarUrl(uploadedUrl);
@@ -625,6 +648,38 @@ const Settings: React.FC = () => {
                                             <label className={`toggle-label block overflow-hidden h-5 rounded-full cursor-pointer transition-colors duration-200 ease-in-out ${notifStreakAlerts ? 'bg-primary' : 'bg-slate-600'}`}></label>
                                         </div>
                                     </label>
+
+                                    <div className="pt-4 mt-4 border-t border-slate-700/50">
+                                        <h3 className="text-sm font-bold text-light-text mb-3 flex items-center gap-2">
+                                            <svg className="w-4 h-4 text-[#0088cc]" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.2-.08-.06-.19-.04-.27-.02-.12.02-1.96 1.25-5.54 3.69-.52.36-1 .53-1.42.52-.47-.01-1.37-.26-2.03-.48-.82-.27-1.47-.42-1.42-.88.03-.24.35-.49.96-.75 3.78-1.65 6.31-2.74 7.58-3.27 3.61-1.51 4.35-1.77 4.84-1.78.11 0 .35.03.5.16.13.11.16.27.18.37.02.12.02.26.01.39z"></path></svg>
+                                            Integrasi Telegram Bot
+                                        </h3>
+                                        <div className="space-y-4">
+                                            <div>
+                                                <label className="block text-xs text-medium-text mb-1">Bot Token</label>
+                                                <input
+                                                    type="password"
+                                                    value={telegramBotToken}
+                                                    onChange={(e) => setTelegramBotToken(e.target.value)}
+                                                    placeholder="Bot Token dari @BotFather"
+                                                    className="w-full p-2.5 rounded bg-dark text-light-text border border-slate-700 focus:border-primary focus:outline-none text-xs"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs text-medium-text mb-1">Chat ID</label>
+                                                <input
+                                                    type="text"
+                                                    value={telegramChatId}
+                                                    onChange={(e) => setTelegramChatId(e.target.value)}
+                                                    placeholder="Chat ID Anda (Gunakan @userinfobot)"
+                                                    className="w-full p-2.5 rounded bg-dark text-light-text border border-slate-700 focus:border-primary focus:outline-none text-xs"
+                                                />
+                                            </div>
+                                            <p className="text-[10px] text-slate-500 italic">
+                                                Bot ini akan mengirimkan notifikasi produktivitas ke akun Telegram Anda.
+                                            </p>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                             <div className="pt-6 border-t border-slate-700 space-y-3">
@@ -661,6 +716,21 @@ const Settings: React.FC = () => {
                                                 const audio = new Audio(soundConfig.url);
                                                 audio.play().catch(e => console.warn("Cannot play sound:", e));
                                             } catch (e) {}
+
+                                            // Send Test Telegram Notification
+                                            import('../lib/telegram').then(async ({ sendTelegramMessage, getTelegramConfig }) => {
+                                                const config = getTelegramConfig();
+                                                if (!config || !config.botToken || !config.chatId) {
+                                                    alert("Bot Token atau Chat ID belum diisi. Silakan isi dan simpan pengaturan terlebih dahulu.");
+                                                    return;
+                                                }
+                                                const success = await sendTelegramMessage(`<b>Test Notifikasi</b>\n\nJika Anda menerima pesan ini, integrasi Telegram bot Anda sudah berhasil dikonfigurasi! 🔥`);
+                                                if (success) {
+                                                    alert("Pesan test Telegram berhasil dikirim! Silakan cek Telegram Anda.");
+                                                } else {
+                                                    alert("Gagal mengirim pesan test Telegram. Pastikan Bot Token dan Chat ID benar, dan Anda sudah memulai obrolan (start) dengan bot Anda.");
+                                                }
+                                            });
                                         }
                                     }}
                                     className="w-full p-3 bg-slate-700 hover:bg-slate-600 rounded-lg font-bold transition-colors text-white"
