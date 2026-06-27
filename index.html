@@ -13,29 +13,97 @@
     <link rel="apple-touch-icon" href="https://i.ibb.co.com/nqYKsJTY/photo-6120477617308765612-x.jpg" />
     <link rel="manifest" href="./manifest.json" />
     
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@800&family=Inter:wght@400;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
     <script>
       tailwind.config = {
+        darkMode: "class",
         theme: {
           extend: {
-            fontFamily: {
-              sans: ['Inter', 'sans-serif'],
+            "colors": {
+              "surface-dim": "#0b1326",
+              "surface-tint": "#d2bbff",
+              "on-primary": "#3f008e",
+              "on-error": "#690005",
+              "inverse-on-surface": "#283044",
+              "on-tertiary-fixed": "#07006c",
+              "primary-fixed-dim": "#d2bbff",
+              "on-tertiary-fixed-variant": "#2f2ebe",
+              "surface-container-low": "#131b2e",
+              "inverse-primary": "#732ee4",
+              "surface-container": "#171f33",
+              "tertiary-fixed-dim": "#c0c1ff",
+              "on-secondary": "#003824",
+              "secondary-fixed": "#6ffbbe",
+              "outline": "#958da1",
+              "on-primary-container": "#ede0ff",
+              "on-secondary-fixed": "#002113",
+              "surface-bright": "#31394d",
+              "on-tertiary": "#1000a9",
+              "on-secondary-fixed-variant": "#005236",
+              "tertiary-fixed": "#e1e0ff",
+              "on-secondary-container": "#00311f",
+              "surface-container-lowest": "#060e20",
+              "secondary-fixed-dim": "#4edea3",
+              "on-primary-fixed-variant": "#5a00c6",
+              "secondary-container": "#00a572",
+              "on-surface-variant": "#ccc3d8",
+              "error": "#ffb4ab",
+              "surface-container-highest": "#2d3449",
+              "tertiary-container": "#5254df",
+              "tertiary": "#c0c1ff",
+              "on-primary-fixed": "#25005a",
+              "primary-fixed": "#eaddff",
+              "on-error-container": "#ffdad6",
+              "background": "#0b1326",
+              "on-background": "#dae2fd",
+              "primary": "#d2bbff",
+              "surface-variant": "#2d3449",
+              "error-container": "#93000a",
+              "surface-container-high": "#222a3d",
+              "surface": "#0b1326",
+              "inverse-surface": "#dae2fd",
+              "on-tertiary-container": "#e5e3ff",
+              "secondary": "#4edea3",
+              "outline-variant": "#4a4455",
+              "primary-container": "#7c3aed",
+              "on-surface": "#dae2fd"
             },
-            colors: {
-              primary: '#8b5cf6', // violet-500
-              'primary-dark': '#7c3aed', // violet-600
-              'primary-light': '#a78bfa', // violet-400
-              dark: '#0f172a', // slate-900
-              'dark-accent': '#1e293b', // slate-800
-              'dark-card': 'rgba(30, 41, 59, 0.5)', // slate-800 with opacity
-              'light-text': '#f1f5f9', // slate-100
-              'medium-text': '#94a3b8', // slate-400
+            "borderRadius": {
+              "DEFAULT": "0.25rem",
+              "lg": "0.5rem",
+              "xl": "0.75rem",
+              "full": "9999px"
             },
-          },
-        },
+            "spacing": {
+              "unit": "8px",
+              "container-max": "1200px",
+              "section-gap": "120px",
+              "gutter": "24px",
+              "margin-mobile": "16px"
+            },
+            "fontFamily": {
+              "label-mono": ["JetBrains Mono"],
+              "body-md": ["Geist"],
+              "headline-md": ["Geist"],
+              "display-lg": ["Geist"],
+              "body-lg": ["Geist"],
+              "display-lg-mobile": ["Geist"]
+            },
+            "fontSize": {
+              "label-mono": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "500" }],
+              "body-md": ["16px", { "lineHeight": "24px", "letterSpacing": "0em", "fontWeight": "400" }],
+              "headline-md": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+              "display-lg": ["64px", { "lineHeight": "72px", "letterSpacing": "-0.04em", "fontWeight": "700" }],
+              "body-lg": ["18px", { "lineHeight": "28px", "letterSpacing": "0em", "fontWeight": "400" }],
+              "display-lg-mobile": ["40px", { "lineHeight": "48px", "letterSpacing": "-0.02em", "fontWeight": "700" }]
+            }
+          }
+        }
       }
     </script>
   <script type="importmap">
@@ -54,7 +122,7 @@
 </script>
 <link rel="stylesheet" href="/index.css">
 </head>
-  <body class="bg-dark font-sans text-light-text">
+  <body class="bg-background font-body-md text-on-background">
     <div id="root"></div>
   <script type="module" src="/index.tsx"></script>
 </body>

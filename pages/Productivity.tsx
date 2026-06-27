@@ -653,69 +653,76 @@ const Productivity: React.FC<ProductivityProps> = ({
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-        <h1 className="text-3xl font-bold text-light-text tracking-tight">
-          Productivity
-        </h1>
-      </div>
-
-      <Card>
-        <div className="flex justify-between items-center mb-2">
-          <h2 className="font-bold">
-            Progress{" "}
-            {activeTab === "daily"
-              ? "Hari Ini"
-              : activeTab === "weekly"
-                ? "Minggu Ini"
-                : activeTab === "monthly"
-                  ? "Bulan Ini"
-                  : activeTab === "todo"
-                    ? "To-Do List"
-                    : "Ideas"}
-          </h2>
-          <div className="flex items-center gap-4">
-            <span className="font-bold text-primary">
-              {progress.toFixed(0)}%
-            </span>
-            <button
-              onClick={handleOpenAddModal}
-              className="p-1.5 bg-primary rounded-lg hover:bg-primary-dark transition-colors text-white"
-            >
-              <PlusIcon />
-            </button>
+    <div className={`max-w-7xl mx-auto ${isWidgetMode ? 'space-y-4' : 'space-y-6'}`}>
+      {!isWidgetMode && (
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div>
+            <h1 className="text-3xl font-bold text-light-text tracking-tight">
+              Productivity
+            </h1>
+            <p className="text-medium-text text-sm mt-1">Kelola tugas harian, mingguan, dan ide-ide Anda.</p>
           </div>
         </div>
-        <ProgressBar progress={progress} />
+      )}
+
+      <Card className="flex flex-row justify-between items-center gap-4 bg-gradient-to-r from-slate-800 to-slate-800/80 border border-slate-700/50 shadow-md p-4 sm:p-6">
+        <div className="flex-1 w-full">
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="font-semibold text-lg text-light-text tracking-tight flex items-center gap-2">
+              Progress{" "}
+              {activeTab === "daily"
+                ? "Hari Ini"
+                : activeTab === "weekly"
+                  ? "Minggu Ini"
+                  : activeTab === "monthly"
+                    ? "Bulan Ini"
+                    : activeTab === "todo"
+                      ? "To-Do List"
+                      : "Ideas"}
+            </h2>
+            <span className="font-bold text-2xl text-primary drop-shadow-sm">
+              {progress.toFixed(0)}%
+            </span>
+          </div>
+          <ProgressBar progress={progress} />
+        </div>
+        <button
+          onClick={handleOpenAddModal}
+          className="flex-shrink-0 flex items-center justify-center w-14 h-14 bg-primary rounded-full hover:bg-primary-dark hover:scale-105 transition-all shadow-lg text-white"
+        >
+          <PlusIcon />
+        </button>
       </Card>
 
-      <div className="flex space-x-2 border-b border-slate-700 mb-4 overflow-x-auto custom-scrollbar">
-        {["daily", "weekly", "monthly", "todo", "ideas"].map((tab) => (
+      <div className="flex space-x-1 p-1.5 bg-slate-800/40 rounded-xl mb-6 overflow-x-auto custom-scrollbar border border-slate-700/50">
+        {[
+          { id: "daily", label: "Daily Checklist" },
+          { id: "weekly", label: "Weekly" },
+          { id: "monthly", label: "Monthly" },
+          { id: "todo", label: "To-Do List" },
+          { id: "ideas", label: "Ideas" }
+        ].map((tab) => (
           <button
-            key={tab}
-            className={`pb-2 px-4 font-medium transition-colors whitespace-nowrap ${activeTab === tab ? "border-b-2 border-primary text-primary-light" : "text-medium-text hover:text-light-text"}`}
-            onClick={() => setActiveTab(tab as TabType)}
+            key={tab.id}
+            className={`flex-1 py-2.5 px-4 text-sm font-semibold rounded-lg transition-all whitespace-nowrap ${
+              activeTab === tab.id
+                ? "bg-slate-700 text-white shadow-sm"
+                : "text-slate-400 hover:text-slate-200 hover:bg-slate-700/40"
+            }`}
+            onClick={() => setActiveTab(tab.id as TabType)}
           >
-            {tab === "daily"
-              ? "Daily Checklist"
-              : tab === "weekly"
-                ? "Weekly"
-                : tab === "monthly"
-                  ? "Monthly"
-                  : tab === "todo"
-                    ? "To-Do List"
-                    : "Ideas"}
+            {tab.label}
           </button>
         ))}
       </div>
 
       {["daily", "weekly", "monthly"].includes(activeTab) && (
-        <Card className="overflow-hidden p-0">
+        <Card className="overflow-hidden p-0 border border-slate-700/50 shadow-sm">
           <div className="overflow-x-auto custom-scrollbar">
             <table className="w-full text-left border-collapse min-w-max">
               <thead>
-                <tr>
-                  <th className="p-3 border-b border-r border-slate-700 bg-slate-800 text-light-text font-semibold sticky left-0 z-20 min-w-[200px]">
+                <tr className="bg-slate-800/80">
+                  <th className="p-4 border-b border-slate-700/50 text-light-text font-semibold sticky left-0 z-20 min-w-[200px] bg-slate-800/95 backdrop-blur shadow-[1px_0_0_0_rgba(51,65,85,0.5)]">
                     Nama Tugas
                   </th>
                   {activeTab === "daily" &&
@@ -725,7 +732,7 @@ const Productivity: React.FC<ProductivityProps> = ({
                       return (
                         <th
                           key={day}
-                          className={`p-2 border-b border-slate-700 text-center text-xs font-medium min-w-[40px] ${isToday ? "bg-primary/20 text-primary-light" : "bg-slate-800 text-medium-text"}`}
+                          className={`p-3 border-b border-slate-700/50 text-center text-xs font-medium min-w-[48px] ${isToday ? "bg-primary/20 text-primary-light" : "text-medium-text"}`}
                         >
                           {day}
                         </th>
@@ -737,7 +744,7 @@ const Productivity: React.FC<ProductivityProps> = ({
                       return (
                         <th
                           key={week}
-                          className={`p-2 border-b border-slate-700 text-center text-xs font-medium min-w-[40px] ${isCurrent ? "bg-primary/20 text-primary-light" : "bg-slate-800 text-medium-text"}`}
+                          className={`p-3 border-b border-slate-700/50 text-center text-xs font-medium min-w-[48px] ${isCurrent ? "bg-primary/20 text-primary-light" : "text-medium-text"}`}
                         >
                           W{week}
                         </th>
@@ -745,13 +752,13 @@ const Productivity: React.FC<ProductivityProps> = ({
                     })}
                   {activeTab === "monthly" &&
                     monthsArray.map((month) => {
-                      const isCurrent = month === currentMonth;
+                      const isCurrent = month - 1 === currentMonth;
                       return (
                         <th
                           key={month}
-                          className={`p-2 border-b border-slate-700 text-center text-xs font-medium min-w-[50px] ${isCurrent ? "bg-primary/20 text-primary-light" : "bg-slate-800 text-medium-text"}`}
+                          className={`p-3 border-b border-slate-700/50 text-center text-xs font-medium min-w-[56px] ${isCurrent ? "bg-primary/20 text-primary-light" : "text-medium-text"}`}
                         >
-                          {monthNamesShort[month]}
+                          {monthNamesShort[month - 1]}
                         </th>
                       );
                     })}
@@ -767,18 +774,16 @@ const Productivity: React.FC<ProductivityProps> = ({
                     return (
                       <tr
                         key={template.id}
-                        className={
-                          index % 2 === 0 ? "bg-slate-800" : "bg-slate-700"
-                        }
+                        className="group hover:bg-slate-700/20 transition-colors border-b border-slate-700/30 last:border-0"
                       >
                         <td
-                          className={`p-3 border-r border-slate-700 text-light-text text-sm sticky left-0 z-10 font-medium ${index % 2 === 0 ? "bg-slate-800" : "bg-slate-700"}`}
+                          className="p-4 text-light-text text-sm sticky left-0 z-10 font-medium bg-slate-800 group-hover:bg-slate-750 transition-colors shadow-[1px_0_0_0_rgba(51,65,85,0.5)]"
                         >
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-center justify-between gap-4">
                             <div className="flex flex-col">
-                              <span>{template.task_name}</span>
+                              <span className="truncate max-w-[160px]" title={template.task_name}>{template.task_name}</span>
                               {template.reminder_time && (
-                                <span className="text-[10px] text-primary mt-0.5 flex items-center gap-1">
+                                <span className="text-[11px] text-primary mt-1 flex items-center gap-1 font-mono">
                                   <svg
                                     className="w-3 h-3"
                                     fill="none"
@@ -815,21 +820,23 @@ const Productivity: React.FC<ProductivityProps> = ({
                           return (
                             <td
                               key={day}
-                              className={`p-2 border-slate-700 text-center border-t ${dateStr === todayStr ? "bg-primary/5" : ""}`}
+                              className={`p-2 text-center border-l border-slate-700/20 ${dateStr === todayStr ? "bg-primary/5" : ""}`}
                             >
-                              <input
-                                type="checkbox"
-                                checked={isChecked}
-                                disabled={!isEditable}
-                                onChange={() =>
-                                  handleToggleDaily(
-                                    template.task_name,
-                                    dateStr,
-                                    isChecked,
-                                  )
-                                }
-                                className={`h-5 w-5 rounded border-2 bg-transparent flex-shrink-0 ${isEditable ? "border-primary text-primary focus:ring-primary-dark cursor-pointer" : "border-slate-600 text-slate-500 cursor-not-allowed opacity-50"}`}
-                              />
+                              <div className="flex justify-center items-center h-full">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  disabled={!isEditable}
+                                  onChange={() =>
+                                    handleToggleDaily(
+                                      template.task_name,
+                                      dateStr,
+                                      isChecked,
+                                    )
+                                  }
+                                  className={`h-5 w-5 rounded-md border-2 bg-slate-900/50 flex-shrink-0 transition-all ${isEditable ? "border-slate-500 text-primary focus:ring-primary focus:ring-offset-slate-800 cursor-pointer hover:border-primary" : "border-slate-700 text-slate-700 cursor-not-allowed opacity-40"} ${isChecked && isEditable ? "border-primary bg-primary/20" : ""}`}
+                                />
+                              </div>
                             </td>
                           );
                         })}
@@ -846,15 +853,13 @@ const Productivity: React.FC<ProductivityProps> = ({
                     return (
                       <tr
                         key={template.task_name}
-                        className={
-                          index % 2 === 0 ? "bg-slate-800" : "bg-slate-700"
-                        }
+                        className="group hover:bg-slate-700/20 transition-colors border-b border-slate-700/30 last:border-0"
                       >
                         <td
-                          className={`p-3 border-r border-slate-700 text-light-text text-sm sticky left-0 z-10 font-medium ${index % 2 === 0 ? "bg-slate-800" : "bg-slate-700"}`}
+                          className="p-4 text-light-text text-sm sticky left-0 z-10 font-medium bg-slate-800 group-hover:bg-slate-750 transition-colors shadow-[1px_0_0_0_rgba(51,65,85,0.5)]"
                         >
-                          <div className="flex items-center justify-between">
-                            <span>{template.task_name}</span>
+                          <div className="flex items-center justify-between gap-4">
+                            <span className="truncate max-w-[160px]" title={template.task_name}>{template.task_name}</span>
                             <DonutChart percentage={pct} />
                           </div>
                         </td>
@@ -872,21 +877,23 @@ const Productivity: React.FC<ProductivityProps> = ({
                           return (
                             <td
                               key={week}
-                              className={`p-2 border-slate-700 text-center border-t ${week === currentWeek ? "bg-primary/5" : ""}`}
+                              className={`p-2 text-center border-l border-slate-700/20 ${week === currentWeek ? "bg-primary/5" : ""}`}
                             >
-                              <input
-                                type="checkbox"
-                                checked={isChecked}
-                                disabled={!isEditable}
-                                onChange={() =>
-                                  handleToggleWeekly(
-                                    template.task_name,
-                                    week,
-                                    isChecked,
-                                  )
-                                }
-                                className={`h-5 w-5 rounded border-2 bg-transparent flex-shrink-0 ${isEditable ? "border-primary text-primary focus:ring-primary-dark cursor-pointer" : "border-slate-600 text-slate-500 cursor-not-allowed opacity-50"}`}
-                              />
+                              <div className="flex justify-center items-center h-full">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  disabled={!isEditable}
+                                  onChange={() =>
+                                    handleToggleWeekly(
+                                      template.task_name,
+                                      week,
+                                      isChecked,
+                                    )
+                                  }
+                                  className={`h-5 w-5 rounded-md border-2 bg-slate-900/50 flex-shrink-0 transition-all ${isEditable ? "border-slate-500 text-primary focus:ring-primary focus:ring-offset-slate-800 cursor-pointer hover:border-primary" : "border-slate-700 text-slate-700 cursor-not-allowed opacity-40"} ${isChecked && isEditable ? "border-primary bg-primary/20" : ""}`}
+                                />
+                              </div>
                             </td>
                           );
                         })}
@@ -903,20 +910,18 @@ const Productivity: React.FC<ProductivityProps> = ({
                     return (
                       <tr
                         key={template.task_name}
-                        className={
-                          index % 2 === 0 ? "bg-slate-800" : "bg-slate-700"
-                        }
+                        className="group hover:bg-slate-700/20 transition-colors border-b border-slate-700/30 last:border-0"
                       >
                         <td
-                          className={`p-3 border-r border-slate-700 text-light-text text-sm sticky left-0 z-10 font-medium ${index % 2 === 0 ? "bg-slate-800" : "bg-slate-700"}`}
+                          className="p-4 text-light-text text-sm sticky left-0 z-10 font-medium bg-slate-800 group-hover:bg-slate-750 transition-colors shadow-[1px_0_0_0_rgba(51,65,85,0.5)]"
                         >
-                          <div className="flex items-center justify-between">
-                            <span>{template.task_name}</span>
+                          <div className="flex items-center justify-between gap-4">
+                            <span className="truncate max-w-[160px]" title={template.task_name}>{template.task_name}</span>
                             <DonutChart percentage={pct} />
                           </div>
                         </td>
                         {monthsArray.map((month) => {
-                          const isEditable = month <= currentMonth;
+                          const isEditable = month <= currentMonth + 1;
                           const taskRecord = monthlyTasks.find(
                             (t) =>
                               t.task_name === template.task_name &&
@@ -929,21 +934,23 @@ const Productivity: React.FC<ProductivityProps> = ({
                           return (
                             <td
                               key={month}
-                              className={`p-2 border-slate-700 text-center border-t ${month === currentMonth ? "bg-primary/5" : ""}`}
+                              className={`p-2 text-center border-l border-slate-700/20 ${month - 1 === currentMonth ? "bg-primary/5" : ""}`}
                             >
-                              <input
-                                type="checkbox"
-                                checked={isChecked}
-                                disabled={!isEditable}
-                                onChange={() =>
-                                  handleToggleMonthly(
-                                    template.task_name,
-                                    month,
-                                    isChecked,
-                                  )
-                                }
-                                className={`h-5 w-5 rounded border-2 bg-transparent flex-shrink-0 ${isEditable ? "border-primary text-primary focus:ring-primary-dark cursor-pointer" : "border-slate-600 text-slate-500 cursor-not-allowed opacity-50"}`}
-                              />
+                              <div className="flex justify-center items-center h-full">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  disabled={!isEditable}
+                                  onChange={() =>
+                                    handleToggleMonthly(
+                                      template.task_name,
+                                      month,
+                                      isChecked,
+                                    )
+                                  }
+                                  className={`h-5 w-5 rounded-md border-2 bg-slate-900/50 flex-shrink-0 transition-all ${isEditable ? "border-slate-500 text-primary focus:ring-primary focus:ring-offset-slate-800 cursor-pointer hover:border-primary" : "border-slate-700 text-slate-700 cursor-not-allowed opacity-40"} ${isChecked && isEditable ? "border-primary bg-primary/20" : ""}`}
+                                />
+                              </div>
                             </td>
                           );
                         })}
@@ -959,11 +966,12 @@ const Productivity: React.FC<ProductivityProps> = ({
       {activeTab === "todo" && (
         <div className="space-y-6">
           {Object.keys(groupedTodos).map((agendaName) => (
-            <Card key={agendaName} className="p-4">
-              <h3 className="text-lg font-bold text-primary-light mb-4 border-b border-slate-700 pb-2">
+            <div key={agendaName} className="space-y-3">
+              <h3 className="text-lg font-bold text-light-text flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-primary inline-block"></span>
                 {agendaName}
               </h3>
-              <ul className="space-y-2">
+              <ul className="space-y-3">
                 <AnimatePresence>
                   {groupedTodos[agendaName].map((todo) => (
                     <motion.li
@@ -971,8 +979,8 @@ const Productivity: React.FC<ProductivityProps> = ({
                       layout
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, x: -20 }}
-                      className="flex flex-col p-3 rounded-lg bg-slate-700/50 relative"
+                      exit={{ opacity: 0, scale: 0.95 }}
+                      className="group flex flex-col p-4 rounded-xl bg-slate-800/60 border border-slate-700/50 hover:border-slate-600 transition-all shadow-sm relative overflow-hidden"
                     >
                       <div
                         className="flex items-center cursor-pointer"
@@ -990,7 +998,7 @@ const Productivity: React.FC<ProductivityProps> = ({
                             e.stopPropagation();
                             handleToggleTodo(todo.id, todo.is_completed);
                           }}
-                          className="h-5 w-5 rounded border-2 bg-transparent border-primary text-primary focus:ring-primary-dark flex-shrink-0 mr-3"
+                          className="h-5 w-5 rounded-md border-2 bg-transparent border-slate-500 text-primary focus:ring-primary focus:ring-offset-slate-800 flex-shrink-0 mr-4 transition-all checked:border-primary cursor-pointer hover:border-primary"
                         />
                         {editingTodoId === todo.id ? (
                           <input
@@ -1001,13 +1009,13 @@ const Productivity: React.FC<ProductivityProps> = ({
                             onKeyDown={(e) =>
                               e.key === "Enter" && handleSaveEditTodo(todo.id)
                             }
-                            className="flex-1 bg-slate-600 p-1 rounded text-light-text focus:outline-none focus:ring-1 focus:ring-primary"
+                            className="flex-1 bg-slate-900/80 p-2 rounded-lg text-light-text focus:outline-none focus:ring-2 focus:ring-primary border border-slate-700 transition-all"
                             autoFocus
                             onClick={(e) => e.stopPropagation()}
                           />
                         ) : (
                           <span
-                            className={`flex-1 ${todo.is_completed ? "line-through text-medium-text" : "text-light-text"}`}
+                            className={`flex-1 text-base transition-all ${todo.is_completed ? "line-through text-slate-500" : "text-light-text"}`}
                           >
                             {todo.text}
                           </span>
@@ -1019,7 +1027,7 @@ const Productivity: React.FC<ProductivityProps> = ({
                           <motion.div
                             initial={{ opacity: 0, height: 0 }}
                             animate={{ opacity: 1, height: "auto" }}
-                            className="mt-3 pt-3 border-t border-slate-600 flex flex-wrap gap-2"
+                            className="mt-4 pt-3 border-t border-slate-700/50 flex flex-wrap gap-2"
                           >
                             <button
                               onClick={(e) => {
@@ -1027,31 +1035,31 @@ const Productivity: React.FC<ProductivityProps> = ({
                                 setEditingTodoText(todo.text);
                                 setEditingTodoId(todo.id);
                               }}
-                              className="px-3 py-1 bg-blue-500/20 text-blue-400 rounded hover:bg-blue-500/30 text-sm"
+                              className="px-3 py-1.5 bg-slate-700 text-light-text rounded-md hover:bg-slate-600 text-sm font-medium transition-colors flex items-center gap-1.5"
                             >
-                              Edit
+                              <EditIcon className="w-3.5 h-3.5" /> Edit
                             </button>
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleDeleteTodo(todo.id);
                               }}
-                              className="px-3 py-1 bg-red-500/20 text-red-400 rounded hover:bg-red-500/30 text-sm"
+                              className="px-3 py-1.5 bg-red-500/10 text-red-400 rounded-md hover:bg-red-500/20 text-sm font-medium transition-colors flex items-center gap-1.5"
                             >
-                              Hapus
+                              <TrashIcon className="w-3.5 h-3.5" /> Hapus
                             </button>
 
-                            <div className="relative group">
-                              <button className="px-3 py-1 bg-slate-600 text-light-text rounded hover:bg-slate-500 text-sm">
-                                Kelompokkan
+                            <div className="relative group ml-auto">
+                              <button className="px-3 py-1.5 bg-slate-700 text-light-text rounded-md hover:bg-slate-600 text-sm font-medium transition-colors">
+                                Pindah Agenda
                               </button>
-                              <div className="absolute left-0 mt-1 w-48 bg-slate-800 border border-slate-700 rounded shadow-xl hidden group-hover:block z-10">
+                              <div className="absolute right-0 mt-2 w-48 bg-slate-800 border border-slate-700 rounded-xl shadow-xl hidden group-hover:block z-20 overflow-hidden">
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     handleUpdateTodoAgenda(todo.id, "");
                                   }}
-                                  className="w-full text-left px-4 py-2 text-sm hover:bg-slate-700"
+                                  className="w-full text-left px-4 py-2.5 text-sm hover:bg-slate-700 transition-colors"
                                 >
                                   Tanpa Agenda
                                 </button>
@@ -1062,7 +1070,7 @@ const Productivity: React.FC<ProductivityProps> = ({
                                       e.stopPropagation();
                                       handleUpdateTodoAgenda(todo.id, a.name);
                                     }}
-                                    className="w-full text-left px-4 py-2 text-sm hover:bg-slate-700"
+                                    className="w-full text-left px-4 py-2.5 text-sm hover:bg-slate-700 transition-colors border-t border-slate-700/50"
                                   >
                                     {a.name}
                                   </button>
@@ -1075,163 +1083,179 @@ const Productivity: React.FC<ProductivityProps> = ({
                   ))}
                 </AnimatePresence>
               </ul>
-            </Card>
+            </div>
           ))}
           {todos.length === 0 && (
-            <p className="text-center text-medium-text">Belum ada tugas.</p>
+            <div className="text-center py-12 bg-slate-800/30 rounded-xl border border-slate-700/50 border-dashed">
+              <p className="text-medium-text">Belum ada tugas. Tekan tombol + untuk menambahkan.</p>
+            </div>
           )}
         </div>
       )}
 
       {activeTab === "ideas" && (
-        <Card>
-          <ul className="space-y-3">
-            <AnimatePresence>
-              {ideas.map((idea) => (
-                <motion.li
-                  key={idea.id}
-                  layout
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
-                  className="flex items-start p-3 rounded-lg bg-slate-700/50"
-                >
-                  <input
-                    type="checkbox"
-                    checked={idea.is_checked}
-                    onChange={() => handleToggleIdea(idea.id, idea.is_checked)}
-                    className="h-5 w-5 mt-1 rounded border-2 bg-transparent border-primary text-primary focus:ring-primary-dark flex-shrink-0 mr-3 cursor-pointer"
-                  />
-                  <div className="flex-1">
-                    <h4
-                      className={`font-bold ${idea.is_checked ? "line-through text-medium-text" : "text-light-text"}`}
+        <div className="space-y-4">
+          <AnimatePresence>
+            {ideas.map((idea) => (
+              <motion.div
+                key={idea.id}
+                layout
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                className="flex items-start p-4 rounded-xl bg-slate-800/60 border border-slate-700/50 hover:border-slate-600 transition-all shadow-sm"
+              >
+                <input
+                  type="checkbox"
+                  checked={idea.is_checked}
+                  onChange={() => handleToggleIdea(idea.id, idea.is_checked)}
+                  className="h-5 w-5 mt-0.5 rounded-md border-2 bg-transparent border-slate-500 text-primary focus:ring-primary focus:ring-offset-slate-800 flex-shrink-0 mr-4 transition-all checked:border-primary cursor-pointer hover:border-primary"
+                />
+                <div className="flex-1">
+                  <h4
+                    className={`font-semibold text-lg transition-all ${idea.is_checked ? "line-through text-slate-500" : "text-light-text"}`}
+                  >
+                    {idea.title}
+                  </h4>
+                  {idea.description && (
+                    <p
+                      className={`text-sm mt-1.5 leading-relaxed transition-all ${idea.is_checked ? "text-slate-600" : "text-medium-text"}`}
                     >
-                      {idea.title}
-                    </h4>
-                    {idea.description && (
-                      <p
-                        className={`text-sm mt-1 ${idea.is_checked ? "text-slate-500" : "text-medium-text"}`}
-                      >
-                        {idea.description}
-                      </p>
-                    )}
-                  </div>
-                </motion.li>
-              ))}
-            </AnimatePresence>
-            {ideas.length === 0 && (
-              <p className="text-center text-medium-text">Belum ada ide.</p>
-            )}
-          </ul>
-        </Card>
+                      {idea.description}
+                    </p>
+                  )}
+                </div>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+          {ideas.length === 0 && (
+            <div className="text-center py-12 bg-slate-800/30 rounded-xl border border-slate-700/50 border-dashed">
+              <p className="text-medium-text">Belum ada ide. Tekan tombol + untuk menambahkan.</p>
+            </div>
+          )}
+        </div>
       )}
 
       {showAddModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <Card className="w-full max-w-md">
-            {addModalType === "todo_options" ? (
-              <div className="space-y-4">
-                <h2 className="text-lg font-semibold text-light-text mb-4">
-                  Pilih Aksi
-                </h2>
-                <button
-                  onClick={() => setAddModalType("todo_agenda")}
-                  className="w-full p-3 bg-slate-700 hover:bg-slate-600 rounded-lg font-bold transition-colors"
-                >
-                  Tambah Agenda
-                </button>
-                <button
-                  onClick={() => setAddModalType("todo_task")}
-                  className="w-full p-3 bg-primary hover:bg-primary-dark rounded-lg font-bold transition-colors text-white"
-                >
-                  Tambah Tugas
-                </button>
-                <button
-                  onClick={() => setShowAddModal(false)}
-                  className="w-full p-3 text-medium-text hover:text-light-text mt-2"
-                >
-                  Batal
-                </button>
-              </div>
-            ) : (
-              <>
-                <h2 className="text-lg font-semibold mb-4 text-light-text">
-                  {addModalType === "todo_task"
-                    ? "Tambah Tugas"
-                    : addModalType === "todo_agenda"
-                      ? "Tambah Agenda"
-                      : addModalType === "idea"
-                        ? "Tambah Ide"
-                        : `Tambah Tugas ${activeTab === "daily" ? "Harian" : activeTab === "weekly" ? "Mingguan" : "Bulanan"}`}
-                </h2>
-                <form onSubmit={handleAddTask} className="space-y-4">
-                  {addModalType === "idea" ? (
-                    <>
-                      <input
-                        type="text"
-                        value={newIdeaTitle}
-                        onChange={(e) => setNewIdeaTitle(e.target.value)}
-                        placeholder="Judul Ide"
-                        className="w-full p-2 rounded bg-dark-accent focus:outline-none focus:ring-2 focus:ring-primary text-light-text"
-                        autoFocus
-                      />
-                      <textarea
-                        value={newIdeaDesc}
-                        onChange={(e) => setNewIdeaDesc(e.target.value)}
-                        placeholder="Deskripsi Ide"
-                        className="w-full p-2 rounded bg-dark-accent focus:outline-none focus:ring-2 focus:ring-primary text-light-text min-h-[100px]"
-                      />
-                    </>
-                  ) : (
-                    <>
-                      <input
-                        type="text"
-                        value={newTaskName}
-                        onChange={(e) => setNewTaskName(e.target.value)}
-                        placeholder={
-                          addModalType === "todo_agenda"
-                            ? "Nama Agenda"
-                            : "Nama Tugas"
-                        }
-                        className="w-full p-2 rounded bg-dark-accent focus:outline-none focus:ring-2 focus:ring-primary text-light-text"
-                        autoFocus
-                      />
-                      {addModalType === "todo_task" && (
-                        <select
-                          value={newTodoAgenda}
-                          onChange={(e) => setNewTodoAgenda(e.target.value)}
-                          className="w-full p-2 rounded bg-dark-accent focus:outline-none focus:ring-2 focus:ring-primary text-light-text"
-                        >
-                          <option value="">Tanpa Agenda (Opsional)</option>
-                          {agendas.map((a) => (
-                            <option key={a.id} value={a.name}>
-                              {a.name}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </>
-                  )}
+        <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.95, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            className="w-full max-w-md bg-slate-800 rounded-2xl shadow-2xl border border-slate-700 overflow-hidden"
+          >
+            <div className="p-6">
+              {addModalType === "todo_options" ? (
+                <div className="space-y-3">
+                  <h2 className="text-xl font-bold text-light-text mb-6 tracking-tight">
+                    Pilih Aksi
+                  </h2>
+                  <button
+                    onClick={() => setAddModalType("todo_agenda")}
+                    className="w-full p-4 bg-slate-700/50 hover:bg-slate-700 rounded-xl font-medium transition-colors text-left flex items-center justify-between border border-slate-600/50"
+                  >
+                    <span>Tambah Agenda Baru</span>
+                    <PlusIcon className="w-5 h-5 text-medium-text" />
+                  </button>
+                  <button
+                    onClick={() => setAddModalType("todo_task")}
+                    className="w-full p-4 bg-primary/10 hover:bg-primary/20 text-primary-light rounded-xl font-medium transition-colors text-left flex items-center justify-between border border-primary/20"
+                  >
+                    <span>Tambah Tugas</span>
+                    <PlusIcon className="w-5 h-5" />
+                  </button>
+                  <button
+                    onClick={() => setShowAddModal(false)}
+                    className="w-full p-3 text-slate-400 hover:text-light-text mt-2 transition-colors font-medium text-center"
+                  >
+                    Batal
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <h2 className="text-xl font-bold mb-6 text-light-text tracking-tight">
+                    {addModalType === "todo_task"
+                      ? "Tambah Tugas"
+                      : addModalType === "todo_agenda"
+                        ? "Tambah Agenda"
+                        : addModalType === "idea"
+                          ? "Tambah Ide"
+                          : `Tambah Tugas ${activeTab === "daily" ? "Harian" : activeTab === "weekly" ? "Mingguan" : "Bulanan"}`}
+                  </h2>
+                  <form onSubmit={handleAddTask} className="space-y-4">
+                    {addModalType === "idea" ? (
+                      <>
+                        <input
+                          type="text"
+                          value={newIdeaTitle}
+                          onChange={(e) => setNewIdeaTitle(e.target.value)}
+                          placeholder="Judul Ide"
+                          className="w-full p-3.5 rounded-xl bg-slate-900/50 border border-slate-700 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary text-light-text placeholder-slate-500 transition-all"
+                          autoFocus
+                        />
+                        <textarea
+                          value={newIdeaDesc}
+                          onChange={(e) => setNewIdeaDesc(e.target.value)}
+                          placeholder="Deskripsi Ide (Opsional)"
+                          className="w-full p-3.5 rounded-xl bg-slate-900/50 border border-slate-700 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary text-light-text placeholder-slate-500 min-h-[120px] transition-all resize-none"
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <input
+                          type="text"
+                          value={newTaskName}
+                          onChange={(e) => setNewTaskName(e.target.value)}
+                          placeholder={
+                            addModalType === "todo_agenda"
+                              ? "Nama Agenda"
+                              : "Nama Tugas"
+                          }
+                          className="w-full p-3.5 rounded-xl bg-slate-900/50 border border-slate-700 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary text-light-text placeholder-slate-500 transition-all"
+                          autoFocus
+                        />
+                        {addModalType === "todo_task" && (
+                          <div className="relative">
+                            <select
+                              value={newTodoAgenda}
+                              onChange={(e) => setNewTodoAgenda(e.target.value)}
+                              className="w-full p-3.5 rounded-xl bg-slate-900/50 border border-slate-700 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary text-light-text appearance-none transition-all cursor-pointer"
+                            >
+                              <option value="">Tanpa Agenda (Opsional)</option>
+                              {agendas.map((a) => (
+                                <option key={a.id} value={a.name}>
+                                  {a.name}
+                                </option>
+                              ))}
+                            </select>
+                            <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none text-slate-500">
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )}
 
-                  <div className="flex justify-end gap-2 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowAddModal(false)}
-                      className="p-2 text-medium-text hover:text-light-text"
-                    >
-                      Batal
-                    </button>
-                    <button
-                      type="submit"
-                      className="p-2 bg-primary rounded hover:bg-primary-dark transition-colors font-bold text-white"
-                    >
-                      Simpan
-                    </button>
-                  </div>
-                </form>
-              </>
-            )}
-          </Card>
+                    <div className="flex justify-end gap-3 pt-4 border-t border-slate-700/50 mt-6">
+                      <button
+                        type="button"
+                        onClick={() => setShowAddModal(false)}
+                        className="px-5 py-2.5 text-medium-text hover:text-light-text font-medium rounded-lg transition-colors"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={!newTaskName.trim() && !newIdeaTitle.trim()}
+                        className="px-6 py-2.5 bg-primary rounded-xl hover:bg-primary-dark transition-all font-semibold text-white disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-primary/20"
+                      >
+                        Simpan
+                      </button>
+                    </div>
+                  </form>
+                </>
+              )}
+            </div>
+          </motion.div>
         </div>
       )}
     </div>
