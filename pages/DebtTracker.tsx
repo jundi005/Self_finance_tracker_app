@@ -156,6 +156,13 @@ const DebtTracker: React.FC = () => {
     const totalPayable = debts.filter(d => d.type === 'payable' && d.status === 'active').reduce((sum, d) => sum + d.remaining_amount, 0);
     const totalReceivable = debts.filter(d => d.type === 'receivable' && d.status === 'active').reduce((sum, d) => sum + d.remaining_amount, 0);
 
+    const sortedDebts = [...debts].sort((a, b) => {
+        if (a.type === b.type) {
+            return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+        }
+        return a.type === 'payable' ? -1 : 1;
+    });
+
     return (
         <div className="space-y-6 pb-10">
             <div className="flex justify-between items-center">
@@ -296,139 +303,157 @@ const DebtTracker: React.FC = () => {
                         <p className="text-medium-text">Belum ada catatan hutang/piutang.</p>
                     </Card>
                 ) : (
-                    debts.map(debt => (
-                        <Card key={debt.id} className="relative overflow-hidden border-slate-700/50 hover:border-slate-600 transition-colors">
-                            {/* Subtle background glow based on type */}
-                            <div className={`absolute top-0 right-0 w-40 h-40 rounded-full blur-3xl pointer-events-none opacity-10 ${debt.type === 'payable' ? 'bg-red-500' : 'bg-green-500'}`}></div>
-                            
-                            <div className="relative z-10 flex flex-col md:flex-row justify-between gap-6">
-                                <div className="flex-1">
-                                    <div className="flex items-center gap-3 mb-2">
-                                        <span className={`text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider border ${debt.type === 'payable' ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-green-500/10 text-green-400 border-green-500/20'}`}>
-                                            {debt.type === 'payable' ? 'Hutang' : 'Piutang'}
-                                        </span>
-                                        <h3 className="text-xl font-bold text-light-text">{debt.personName || debt.person_name}</h3>
-                                        {debt.status === 'paid' && (
-                                            <span className="text-[10px] font-bold px-3 py-1 rounded-full uppercase bg-slate-800 text-slate-300 border border-slate-700">LUNAS</span>
-                                        )}
-                                    </div>
-                                    <p className="text-3xl font-bold text-light-text my-3 tracking-tight">
-                                        Rp {debt.remaining_amount.toLocaleString('id-ID')}
-                                        {debt.amount !== debt.remaining_amount && (
-                                            <span className="text-sm font-normal text-medium-text ml-3 line-through opacity-70">
-                                                Rp {debt.amount.toLocaleString('id-ID')}
-                                            </span>
-                                        )}
-                                    </p>
-                                    
-                                    <div className="text-sm text-medium-text space-y-1.5 bg-slate-800/50 p-3 rounded-xl border border-slate-700/50 inline-block min-w-[200px]">
-                                        {debt.due_date && <p className="flex items-center gap-2"><svg className="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg> Jatuh Tempo: <span className="text-slate-300">{new Date(debt.due_date).toLocaleDateString('id-ID')}</span></p>}
-                                        {debt.notes && <p className="flex items-start gap-2"><svg className="w-4 h-4 text-slate-400 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg> <span className="text-slate-300">{debt.notes}</span></p>}
-                                    </div>
+                    sortedDebts.map(debt => (
+                        <Card 
+                            key={debt.id} 
+                            className={`cursor-pointer hover:bg-slate-800/80 transition-colors p-4 ${selectedDebt?.id === debt.id ? 'border-primary/50' : 'border-slate-700/50'}`}
+                            onClick={() => {
+                                if (selectedDebt?.id === debt.id) {
+                                    setSelectedDebt(null);
+                                    setShowPaymentForm(false);
+                                    setDebtToDelete(null);
+                                } else {
+                                    setSelectedDebt(debt);
+                                    setShowPaymentForm(false);
+                                    setDebtToDelete(null);
+                                }
+                            }}
+                        >
+                            <div className="flex justify-between items-start gap-4">
+                               <div className="flex-1">
+                                  <div className="flex items-center gap-2 mb-1">
+                                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wide border ${debt.type === 'payable' ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-green-500/10 text-green-400 border-green-500/20'}`}>
+                                         {debt.type === 'payable' ? 'Hutang' : 'Piutang'}
+                                     </span>
+                                     <h3 className="font-bold text-light-text text-base">{debt.personName || debt.person_name}</h3>
+                                     {debt.status === 'paid' && (
+                                         <span className="text-[10px] font-bold px-2 py-0.5 rounded uppercase bg-slate-800 text-slate-300 border border-slate-700">LUNAS</span>
+                                     )}
+                                  </div>
+                                  {debt.notes && <p className="text-sm text-medium-text line-clamp-1">{debt.notes}</p>}
+                               </div>
 
-                                    {/* Progress Bar */}
-                                    <div className="mt-5">
-                                        <div className="flex justify-between text-xs font-medium text-slate-400 mb-2">
-                                            <span>Terbayar: Rp {(debt.amount - debt.remaining_amount).toLocaleString('id-ID')}</span>
-                                            <span className="text-light-text">{Math.round(((debt.amount - debt.remaining_amount) / debt.amount) * 100)}%</span>
-                                        </div>
-                                        <div className="w-full bg-slate-800 rounded-full h-2.5 border border-slate-700/50 overflow-hidden">
-                                            <div 
-                                                className={`h-full rounded-full transition-all duration-500 ${debt.type === 'payable' ? 'bg-gradient-to-r from-red-600 to-red-400' : 'bg-gradient-to-r from-green-600 to-green-400'}`} 
-                                                style={{ width: `${((debt.amount - debt.remaining_amount) / debt.amount) * 100}%` }}
-                                            ></div>
-                                        </div>
-                                    </div>
+                               <div className="text-right">
+                                  <p className="font-bold text-light-text">Rp {debt.remaining_amount.toLocaleString('id-ID')}</p>
+                                  {debt.amount !== debt.remaining_amount && (
+                                      <p className="text-xs text-medium-text line-through">Rp {debt.amount.toLocaleString('id-ID')}</p>
+                                  )}
+                               </div>
+                            </div>
+
+                            <div className="mt-3">
+                                <div className="flex justify-between text-[10px] font-medium text-slate-400 mb-1">
+                                    <span>Terbayar: Rp {(debt.amount - debt.remaining_amount).toLocaleString('id-ID')}</span>
+                                    <span className="text-light-text">{Math.round(((debt.amount - debt.remaining_amount) / debt.amount) * 100)}%</span>
                                 </div>
-
-                                <div className="flex flex-row md:flex-col justify-end gap-2.5 border-t md:border-t-0 md:border-l border-slate-700/50 pt-5 md:pt-0 md:pl-6 min-w-[160px]">
-                                    {debt.status === 'active' && (
-                                        <>
-                                            <button 
-                                                onClick={() => {
-                                                    setSelectedDebt(debt);
-                                                    setShowPaymentForm(true);
-                                                    setPaymentAmount('');
-                                                }}
-                                                className="flex-1 md:flex-none px-4 py-2.5 bg-slate-800 text-light-text hover:bg-slate-700 border border-slate-700 rounded-xl font-medium transition-all text-sm shadow-sm"
-                                            >
-                                                Bayar Sebagian
-                                            </button>
-                                            <button 
-                                                onClick={() => handleMarkPaid(debt.id)}
-                                                className="flex-1 md:flex-none px-4 py-2.5 bg-primary/10 text-primary-light hover:bg-primary/20 border border-primary/20 rounded-xl font-medium transition-all text-sm shadow-sm"
-                                            >
-                                                Tandai Lunas
-                                            </button>
-                                        </>
-                                    )}
-                                    {debtToDelete === debt.id ? (
-                                        <div className="flex-1 md:flex-none flex flex-col gap-2">
-                                            <button 
-                                                onClick={confirmDelete}
-                                                className="w-full px-4 py-2.5 bg-red-500/20 text-red-400 hover:bg-red-500/30 border border-red-500/30 rounded-xl font-medium transition-all text-sm shadow-sm"
-                                            >
-                                                Yakin Hapus?
-                                            </button>
-                                            <button 
-                                                onClick={() => setDebtToDelete(null)}
-                                                className="w-full px-4 py-2.5 bg-slate-800 text-light-text hover:bg-slate-700 border border-slate-700 rounded-xl font-medium transition-all text-sm shadow-sm"
-                                            >
-                                                Batal
-                                            </button>
-                                        </div>
-                                    ) : (
-                                        <button 
-                                            onClick={() => setDebtToDelete(debt.id)}
-                                            className="flex-1 md:flex-none px-4 py-2.5 bg-red-500/5 text-red-400/80 hover:bg-red-500/10 hover:text-red-400 border border-transparent hover:border-red-500/20 rounded-xl font-medium transition-all text-sm flex items-center justify-center gap-2"
-                                        >
-                                            <TrashIcon /> Hapus
-                                        </button>
-                                    )}
+                                <div className="w-full bg-slate-800 rounded-full h-1.5 border border-slate-700/50 overflow-hidden">
+                                    <div 
+                                        className={`h-full rounded-full transition-all duration-500 ${debt.type === 'payable' ? 'bg-gradient-to-r from-red-600 to-red-400' : 'bg-gradient-to-r from-green-600 to-green-400'}`} 
+                                        style={{ width: `${((debt.amount - debt.remaining_amount) / debt.amount) * 100}%` }}
+                                    ></div>
                                 </div>
                             </div>
-                            
-                            {/* Partial Payment Form */}
+
                             <AnimatePresence>
-                                {showPaymentForm && selectedDebt?.id === debt.id && (
+                                {selectedDebt?.id === debt.id && (
                                     <motion.div
                                         initial={{ opacity: 0, height: 0 }}
                                         animate={{ opacity: 1, height: 'auto' }}
                                         exit={{ opacity: 0, height: 0 }}
-                                        className="overflow-hidden mt-5 pt-5 border-t border-slate-700/50"
+                                        className="overflow-hidden mt-4 pt-4 border-t border-slate-700/50"
+                                        onClick={(e) => e.stopPropagation()}
                                     >
-                                        <form onSubmit={handlePartialPayment} className="flex flex-col sm:flex-row gap-3 items-end bg-slate-800/30 p-4 rounded-xl border border-slate-700/30">
-                                            <div className="flex-1 w-full">
-                                                <label className="block text-sm font-medium text-slate-300 mb-1.5">Jumlah Pembayaran (Rp)</label>
-                                                <input 
-                                                    type="number" 
-                                                    required
-                                                    value={paymentAmount}
-                                                    onChange={(e) => setPaymentAmount(Number(e.target.value))}
-                                                    className="w-full p-2.5 rounded-xl bg-dark-accent text-light-text border border-slate-700 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all"
-                                                    placeholder="0"
-                                                    max={debt.remaining_amount}
-                                                />
-                                            </div>
-                                            <div className="flex gap-2 w-full sm:w-auto">
+                                        <div className="flex flex-wrap gap-2 mb-4">
+                                            {debt.status === 'active' && (
+                                                <>
+                                                    <button 
+                                                        onClick={() => {
+                                                            setShowPaymentForm(!showPaymentForm);
+                                                            setPaymentAmount('');
+                                                            setDebtToDelete(null);
+                                                        }}
+                                                        className="px-4 py-2 bg-slate-800 text-light-text hover:bg-slate-700 border border-slate-700 rounded-lg font-medium transition-all text-sm shadow-sm"
+                                                    >
+                                                        Bayar Sebagian
+                                                    </button>
+                                                    <button 
+                                                        onClick={() => handleMarkPaid(debt.id)}
+                                                        className="px-4 py-2 bg-primary/10 text-primary-light hover:bg-primary/20 border border-primary/20 rounded-lg font-medium transition-all text-sm shadow-sm"
+                                                    >
+                                                        Tandai Lunas
+                                                    </button>
+                                                </>
+                                            )}
+                                            {debtToDelete === debt.id ? (
+                                                <div className="flex gap-2 w-full sm:w-auto mt-2 sm:mt-0">
+                                                    <button 
+                                                        onClick={confirmDelete}
+                                                        className="px-4 py-2 bg-red-500/20 text-red-400 hover:bg-red-500/30 border border-red-500/30 rounded-lg font-medium transition-all text-sm shadow-sm flex-1 sm:flex-none"
+                                                    >
+                                                        Yakin Hapus?
+                                                    </button>
+                                                    <button 
+                                                        onClick={() => setDebtToDelete(null)}
+                                                        className="px-4 py-2 bg-slate-800 text-light-text hover:bg-slate-700 border border-slate-700 rounded-lg font-medium transition-all text-sm shadow-sm flex-1 sm:flex-none"
+                                                    >
+                                                        Batal
+                                                    </button>
+                                                </div>
+                                            ) : (
                                                 <button 
-                                                    type="button"
                                                     onClick={() => {
+                                                        setDebtToDelete(debt.id);
                                                         setShowPaymentForm(false);
-                                                        setSelectedDebt(null);
                                                     }}
-                                                    className="flex-1 sm:flex-none px-5 py-2.5 bg-slate-700 text-light-text hover:bg-slate-600 rounded-xl font-medium transition-all"
+                                                    className="px-4 py-2 bg-red-500/5 text-red-400/80 hover:bg-red-500/10 hover:text-red-400 border border-transparent hover:border-red-500/20 rounded-lg font-medium transition-all text-sm flex items-center justify-center gap-1"
                                                 >
-                                                    Batal
+                                                    <TrashIcon /> Hapus
                                                 </button>
-                                                <button 
-                                                    type="submit"
-                                                    className="flex-1 sm:flex-none px-5 py-2.5 bg-primary hover:bg-primary-dark text-white rounded-xl font-medium transition-all shadow-lg shadow-primary/20"
+                                            )}
+                                        </div>
+
+                                        <AnimatePresence>
+                                            {showPaymentForm && (
+                                                <motion.div
+                                                    initial={{ opacity: 0, height: 0 }}
+                                                    animate={{ opacity: 1, height: 'auto' }}
+                                                    exit={{ opacity: 0, height: 0 }}
+                                                    className="overflow-hidden"
                                                 >
-                                                    Simpan
-                                                </button>
-                                            </div>
-                                        </form>
+                                                    <form onSubmit={handlePartialPayment} className="flex flex-col sm:flex-row gap-3 items-end bg-slate-800/30 p-4 rounded-xl border border-slate-700/30">
+                                                        <div className="flex-1 w-full">
+                                                            <label className="block text-sm font-medium text-slate-300 mb-1.5">Jumlah Pembayaran (Rp)</label>
+                                                            <input 
+                                                                type="number" 
+                                                                required
+                                                                value={paymentAmount}
+                                                                onChange={(e) => setPaymentAmount(Number(e.target.value))}
+                                                                className="w-full p-2.5 rounded-xl bg-dark-accent text-light-text border border-slate-700 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all"
+                                                                placeholder="0"
+                                                                max={debt.remaining_amount}
+                                                            />
+                                                        </div>
+                                                        <div className="flex gap-2 w-full sm:w-auto">
+                                                            <button 
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setShowPaymentForm(false);
+                                                                }}
+                                                                className="flex-1 sm:flex-none px-5 py-2.5 bg-slate-700 text-light-text hover:bg-slate-600 rounded-xl font-medium transition-all"
+                                                            >
+                                                                Batal
+                                                            </button>
+                                                            <button 
+                                                                type="submit"
+                                                                className="flex-1 sm:flex-none px-5 py-2.5 bg-primary hover:bg-primary-dark text-white rounded-xl font-medium transition-all shadow-lg shadow-primary/20"
+                                                            >
+                                                                Simpan
+                                                            </button>
+                                                        </div>
+                                                    </form>
+                                                </motion.div>
+                                            )}
+                                        </AnimatePresence>
                                     </motion.div>
                                 )}
                             </AnimatePresence>

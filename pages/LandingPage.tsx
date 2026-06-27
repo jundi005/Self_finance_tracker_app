@@ -1,4 +1,21 @@
 import React from 'react';
+import { 
+  ArrowRight, 
+  Wallet, 
+  Send, 
+  CheckCircle2, 
+  Lightbulb, 
+  Shield, 
+  Cloud, 
+  Lock, 
+  Fingerprint, 
+  Link as LinkIcon, 
+  FileEdit, 
+  LineChart, 
+  Star,
+  Activity,
+  Database
+} from 'lucide-react';
 
 interface LandingPageProps {
   onLoginClick: () => void;
@@ -6,133 +23,127 @@ interface LandingPageProps {
 
 const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick }) => {
   return (
-    <div className="min-h-screen bg-background text-on-background font-body-md antialiased selection:bg-primary-container selection:text-on-primary-container dark">
-      <style>{`
-        .glass-panel {
-            background: linear-gradient(145deg, rgba(23, 31, 51, 0.4) 0%, rgba(11, 19, 38, 0.6) 100%);
-            backdrop-filter: blur(12px);
-            border: 1px solid rgba(148, 163, 184, 0.1);
-        }
-        .hero-glow {
-            background: radial-gradient(circle at 50% 0%, rgba(124, 58, 237, 0.15) 0%, transparent 50%);
-        }
-        
-        details > summary {
-            list-style: none;
-        }
-        details > summary::-webkit-details-marker {
-            display: none;
-        }
-      `}</style>
-      
+    <div className="min-h-screen bg-[#0b1326] text-[#dae2fd] font-sans antialiased selection:bg-primary/30 selection:text-white dark">
       {/* TopNavBar */}
-      <nav className="bg-background/80 backdrop-blur-md font-body-md text-body-md docked full-width top-0 sticky z-50 border-b border-outline-variant flat no shadows">
-        <div className="flex justify-between items-center w-full px-margin-mobile md:px-gutter max-w-container-max mx-auto h-20">
+      <nav className="bg-[#0b1326]/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/5">
+        <div className="flex justify-between items-center w-full px-4 md:px-8 max-w-7xl mx-auto h-20">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 border border-[#221041] bg-[#0e0738] p-1 rounded-lg flex items-center justify-center">
-              <img src="https://i.ibb.co.com/nqYKsJTY/photo-6120477617308765612-x.jpg" alt="Logo" className="w-full h-full object-cover grayscale rounded-[4px]" />
+            <div className="w-10 h-10 bg-primary/20 p-1 rounded-xl flex items-center justify-center border border-primary/30">
+               <Database className="w-6 h-6 text-primary-light" />
             </div>
-            <span className="font-headline-md text-xl font-bold text-on-background">Self Finance Tracker</span>
+            <span className="text-xl font-bold tracking-tight text-white">SelfTracker</span>
           </div>
-          <div className="hidden md:flex items-center gap-8">
-            <a className="text-on-surface-variant hover:text-primary transition-colors duration-200" href="#features">Features</a>
-            <a className="text-on-surface-variant hover:text-primary transition-colors duration-200" href="#pricing">Pricing</a>
-            <a className="text-on-surface-variant hover:text-primary transition-colors duration-200" href="#faq">FAQ</a>
+          <div className="hidden md:flex items-center gap-8 text-sm font-medium">
+            <a className="text-slate-400 hover:text-primary-light transition-colors duration-200" href="#features">Features</a>
+            <a className="text-slate-400 hover:text-primary-light transition-colors duration-200" href="#pricing">Pricing</a>
+            <a className="text-slate-400 hover:text-primary-light transition-colors duration-200" href="#faq">FAQ</a>
           </div>
           <div className="flex items-center gap-4">
-            <button onClick={onLoginClick} className="hidden md:block text-on-surface-variant hover:text-primary transition-colors duration-200 font-medium px-4 py-2">Login</button>
-            <button onClick={onLoginClick} className="bg-primary-container text-on-primary-container px-6 py-2 rounded-full font-medium hover:opacity-80 transition-all shadow-[0_0_20px_rgba(124,58,237,0.3)]">Get Started</button>
+            <button onClick={onLoginClick} className="hidden md:block text-slate-400 hover:text-white transition-colors duration-200 text-sm font-medium">
+              Login
+            </button>
+            <button onClick={onLoginClick} className="bg-primary text-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-primary-dark transition-all shadow-lg shadow-primary/25">
+              Get Started
+            </button>
           </div>
         </div>
       </nav>
       
       <main>
         {/* Hero Section */}
-        <section className="relative pt-24 pb-32 overflow-hidden hero-glow">
-          <div className="max-w-container-max mx-auto px-margin-mobile md:px-gutter text-center relative z-10">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-primary-container/30 bg-primary-container/10 mb-8">
-              <span className="w-2 h-2 rounded-full bg-primary"></span>
-              <span className="font-label-mono text-label-mono text-primary">Baru: Integrasi Two-Way Telegram Bot</span>
+        <section className="relative pt-20 pb-24 md:pt-32 md:pb-32 overflow-hidden">
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-3xl h-[400px] bg-primary/20 blur-[120px] rounded-full pointer-events-none"></div>
+          
+          <div className="max-w-7xl mx-auto px-4 md:px-8 text-center relative z-10">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-primary/30 bg-primary/10 mb-8 backdrop-blur-sm">
+              <span className="w-2 h-2 rounded-full bg-primary-light animate-pulse"></span>
+              <span className="text-xs md:text-sm font-medium text-primary-light tracking-wide">Baru: Integrasi Two-Way Telegram Bot</span>
             </div>
-            <h1 className="font-display-lg-mobile text-display-lg-mobile md:font-display-lg md:text-display-lg mb-6 max-w-4xl mx-auto">
-              Satu Dashboard untuk <br/>
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">Kekayaan & Produktivitas</span>
+            
+            <h1 className="text-4xl md:text-6xl lg:text-7xl font-extrabold tracking-tight mb-6 max-w-4xl mx-auto leading-tight text-white">
+              Satu Dashboard untuk <br className="hidden md:block" />
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary-light to-secondary">Kekayaan & Produktivitas</span>
             </h1>
-            <p className="font-body-lg text-body-lg text-on-surface-variant max-w-2xl mx-auto mb-10">
-              Berhenti menggunakan 5 aplikasi berbeda. Lacak arus kas, bangun kebiasaan super, catat ide, dan kelola hutang di satu tempat — aman, cepat, dan terhubung dengan Telegram.
+            
+            <p className="text-base md:text-lg text-slate-400 max-w-2xl mx-auto mb-10 leading-relaxed">
+              Berhenti menggunakan banyak aplikasi berbeda. Lacak arus kas, bangun kebiasaan super, catat ide, dan kelola hutang di satu tempat — aman, cepat, dan terhubung dengan Telegram.
             </p>
-            <div className="flex flex-col items-center justify-center gap-4 mb-20">
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-4 w-full">
-                <button onClick={onLoginClick} className="w-full sm:w-auto px-8 py-4 rounded-[9px] font-bold text-sm tracking-wide transition-all flex items-center justify-center gap-2" style={{ backgroundColor: '#5615d5', color: '#ecedf1', border: '1px solid #1255ee' }}>
+            
+            <div className="flex flex-col items-center justify-center gap-4 mb-16 md:mb-24">
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-4 w-full px-4 sm:px-0">
+                <button onClick={onLoginClick} className="w-full sm:w-auto px-8 py-3.5 rounded-xl font-bold text-white bg-primary hover:bg-primary-dark transition-all shadow-lg shadow-primary/25 flex items-center justify-center gap-2">
                   Coba Gratis Sekarang
-                  <span className="material-symbols-outlined text-xl">arrow_forward</span>
+                  <ArrowRight className="w-4 h-4" />
                 </button>
-                <a href="#features" className="w-full sm:w-auto border border-outline-variant hover:border-primary px-8 py-4 rounded-[9px] font-bold text-sm tracking-wide transition-all flex items-center justify-center gap-2">
+                <a href="#features" className="w-full sm:w-auto px-8 py-3.5 rounded-xl font-bold text-slate-300 bg-slate-800/50 hover:bg-slate-800 border border-slate-700 hover:border-slate-600 transition-all flex items-center justify-center gap-2">
                   Lihat Fitur Utama
                 </a>
               </div>
-              <p className="text-on-surface-variant text-sm font-medium">Gratis untuk 1 bulan pertama</p>
+              <p className="text-slate-500 text-xs font-medium">Gratis untuk 1 bulan pertama, tanpa kartu kredit.</p>
             </div>
+            
             {/* Dashboard Mockup */}
-            <div className="relative mx-auto max-w-5xl rounded-xl p-2 bg-surface-container-high/50 border border-outline-variant/30 shadow-2xl backdrop-blur-sm">
-              <div className="absolute inset-0 bg-gradient-to-b from-primary/5 to-transparent rounded-xl pointer-events-none"></div>
-              <img alt="Dashboard mockup" className="rounded-lg w-full h-auto object-cover border border-outline-variant/50 shadow-inner" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAhD25q0uGosm0evIqTBnTZMKBHQxQ8yIMWIncpzr-UIDGvaj2uXKmi5JO7YTUeIDB1ob8qmWdVXJTMAQH2LmaGqrSJYjnsat9VniGAdaAoDJPXGCQvjn_S_q6CTaiC31lg_wwdiyLc7l1mRxhaZT2B2M9gdTdJYBoeb-md1SJmNl-kxJbyH_8jaKdzEWgR2vsmtzxhr4o8IcCiTCQv5fvjZDYyYg95u2htWN9kUAfs5oaP5eNP79eQXJoUzixegwWI_OLGHj2IAOpF"/>
+            <div className="relative mx-auto max-w-5xl rounded-2xl p-2 bg-slate-900/50 border border-slate-800 shadow-2xl backdrop-blur-sm">
+              <div className="absolute inset-0 bg-gradient-to-b from-primary/10 to-transparent rounded-2xl pointer-events-none"></div>
+              <img alt="Dashboard mockup" className="rounded-xl w-full h-auto object-cover border border-slate-700/50 shadow-inner" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAhD25q0uGosm0evIqTBnTZMKBHQxQ8yIMWIncpzr-UIDGvaj2uXKmi5JO7YTUeIDB1ob8qmWdVXJTMAQH2LmaGqrSJYjnsat9VniGAdaAoDJPXGCQvjn_S_q6CTaiC31lg_wwdiyLc7l1mRxhaZT2B2M9gdTdJYBoeb-md1SJmNl-kxJbyH_8jaKdzEWgR2vsmtzxhr4o8IcCiTCQv5fvjZDYyYg95u2htWN9kUAfs5oaP5eNP79eQXJoUzixegwWI_OLGHj2IAOpF"/>
             </div>
           </div>
         </section>
         
         {/* Value Prop Section */}
-        <section className="py-section-gap bg-surface-container-lowest relative">
-          <div className="max-w-container-max mx-auto px-margin-mobile md:px-gutter">
+        <section className="py-24 bg-[#080d1a] relative border-y border-white/5">
+          <div className="max-w-7xl mx-auto px-4 md:px-8">
             <div className="text-center mb-16">
-              <h2 className="font-headline-md text-headline-md mb-4">Dari Kekacauan Menjadi <span className="text-secondary">Sistem yang Bekerja</span></h2>
-              <p className="font-body-lg text-body-lg text-on-surface-variant max-w-2xl mx-auto">Berhenti menyia-nyiakan energi untuk mengingat semuanya. Pindahkan beban pikiran Anda ke sistem yang handal.</p>
+              <h2 className="text-3xl md:text-4xl font-bold mb-4 text-white">Dari Kekacauan Menjadi <span className="text-secondary">Sistem yang Bekerja</span></h2>
+              <p className="text-slate-400 max-w-2xl mx-auto text-lg">Berhenti menyia-nyiakan energi untuk mengingat semuanya. Pindahkan beban pikiran Anda ke sistem yang handal.</p>
             </div>
+            
             <div className="grid md:grid-cols-2 gap-8">
               {/* Cara Lama */}
-              <div className="glass-panel p-8 rounded-xl border-t border-t-error/20">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="w-10 h-10 rounded-lg bg-error-container/20 flex items-center justify-center text-error">
-                    <span className="material-symbols-outlined">trending_down</span>
+              <div className="bg-slate-900/40 p-8 rounded-2xl border border-red-500/10">
+                <div className="flex items-center gap-4 mb-6">
+                  <div className="w-12 h-12 rounded-xl bg-red-500/10 flex items-center justify-center text-red-400 border border-red-500/20">
+                    <Activity className="w-6 h-6" />
                   </div>
-                  <h3 className="font-headline-md text-xl">Cara Lama (Melelahkan)</h3>
+                  <h3 className="text-xl font-bold text-slate-200">Cara Lama (Melelahkan)</h3>
                 </div>
-                <ul className="space-y-4 font-body-md text-on-surface-variant">
+                <ul className="space-y-5 text-slate-400">
                   <li className="flex items-start gap-3">
-                    <span className="material-symbols-outlined text-error mt-0.5 text-lg">close</span>
-                    Pengeluaran tercatat di Excel, sering lupa di-update
+                    <div className="mt-1 min-w-4 text-red-400 font-bold">✕</div>
+                    Pengeluaran tercatat di Excel, sering lupa di-update karena ribet membuka file.
                   </li>
                   <li className="flex items-start gap-3">
-                    <span className="material-symbols-outlined text-error mt-0.5 text-lg">close</span>
-                    To-do list di notes HP yang menumpuk dan tak terorganisir
+                    <div className="mt-1 min-w-4 text-red-400 font-bold">✕</div>
+                    To-do list di notes HP yang menumpuk, tidak terorganisir, dan kehilangan konteks.
                   </li>
                   <li className="flex items-start gap-3">
-                    <span className="material-symbols-outlined text-error mt-0.5 text-lg">close</span>
-                    Ide bisnis menguap karena lupa dicatat saat sedang sibuk
+                    <div className="mt-1 min-w-4 text-red-400 font-bold">✕</div>
+                    Ide bisnis berharga menguap karena lupa dicatat saat sedang sibuk.
                   </li>
                 </ul>
               </div>
+              
               {/* Cara Self Tracker */}
-              <div className="glass-panel p-8 rounded-xl border-t border-t-secondary/30 relative overflow-hidden">
-                <div className="absolute -right-10 -top-10 w-40 h-40 bg-secondary/10 rounded-full blur-3xl"></div>
-                <div className="flex items-center gap-3 mb-6 relative z-10">
-                  <div className="w-10 h-10 rounded-lg bg-secondary-container/20 flex items-center justify-center text-secondary">
-                    <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>bolt</span>
+              <div className="bg-slate-900/60 p-8 rounded-2xl border border-secondary/20 relative overflow-hidden">
+                <div className="absolute -right-20 -top-20 w-64 h-64 bg-secondary/10 rounded-full blur-3xl pointer-events-none"></div>
+                <div className="flex items-center gap-4 mb-6 relative z-10">
+                  <div className="w-12 h-12 rounded-xl bg-secondary/10 flex items-center justify-center text-secondary border border-secondary/20">
+                    <CheckCircle2 className="w-6 h-6" />
                   </div>
-                  <h3 className="font-headline-md text-xl">Cara Self Tracker</h3>
+                  <h3 className="text-xl font-bold text-white">Cara SelfTracker</h3>
                 </div>
-                <ul className="space-y-4 font-body-md text-on-surface">
+                <ul className="space-y-5 text-slate-300 relative z-10">
                   <li className="flex items-start gap-3">
-                    <span className="material-symbols-outlined text-secondary mt-0.5 text-lg">check_circle</span>
-                    Satu dashboard interaktif untuk keuangan pribadi & bisnis
+                    <CheckCircle2 className="w-5 h-5 text-secondary shrink-0 mt-0.5" />
+                    Satu dashboard interaktif untuk semua: keuangan pribadi & bisnis, hutang piutang.
                   </li>
                   <li className="flex items-start gap-3">
-                    <span className="material-symbols-outlined text-secondary mt-0.5 text-lg">check_circle</span>
-                    Telegram Bot terintegrasi: catat ide & pengeluaran semudah chat
+                    <CheckCircle2 className="w-5 h-5 text-secondary shrink-0 mt-0.5" />
+                    Telegram Bot terintegrasi: catat ide & pengeluaran semudah membalas chat.
                   </li>
                   <li className="flex items-start gap-3">
-                    <span className="material-symbols-outlined text-secondary mt-0.5 text-lg">check_circle</span>
-                    Sistem produktivitas yang dirancang untuk menjaga konsistensi
+                    <CheckCircle2 className="w-5 h-5 text-secondary shrink-0 mt-0.5" />
+                    Sistem produktivitas yang dirancang untuk menjaga konsistensi harian Anda.
                   </li>
                 </ul>
               </div>
@@ -141,285 +152,227 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick }) => {
         </section>
         
         {/* Feature Bento Grid */}
-        <section id="features" className="py-section-gap relative">
-          <div className="max-w-container-max mx-auto px-margin-mobile md:px-gutter">
+        <section id="features" className="py-24 relative">
+          <div className="max-w-7xl mx-auto px-4 md:px-8">
             <div className="text-center mb-16">
-              <h2 className="font-headline-md text-headline-md mb-4">Fitur Lengkap, Tanpa Ribet</h2>
-              <p className="font-body-lg text-body-lg text-on-surface-variant">Didesain untuk efisiensi maksimal dengan visual yang memanjakan mata.</p>
+              <h2 className="text-3xl md:text-4xl font-bold mb-4 text-white">Fitur Lengkap, Tanpa Ribet</h2>
+              <p className="text-slate-400 text-lg">Didesain untuk efisiensi maksimal dengan visual yang memanjakan mata.</p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 auto-rows-[280px]">
+            
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 auto-rows-[300px]">
               {/* Card 1: Finance */}
-              <div className="glass-panel rounded-xl p-8 md:col-span-2 flex flex-col justify-between group hover:border-primary/50 transition-colors relative overflow-hidden">
+              <div className="bg-slate-900/50 rounded-2xl p-8 border border-white/5 md:col-span-2 flex flex-col justify-between group hover:border-primary/40 transition-colors relative overflow-hidden">
                 <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
                 <div className="relative z-10">
-                  <div className="w-12 h-12 rounded-lg bg-surface-variant flex items-center justify-center mb-4 text-primary">
-                    <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>account_balance_wallet</span>
+                  <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mb-5 text-primary border border-primary/20">
+                    <Wallet className="w-6 h-6" />
                   </div>
-                  <h3 className="font-headline-md text-2xl mb-2">Smart Finance & Business</h3>
-                  <p className="font-body-md text-on-surface-variant max-w-md">Pisahkan uang pribadi dan bisnis tanpa pusing. Pantau arus kas, transfer, dan evaluasi laporan secara real-time.</p>
+                  <h3 className="text-2xl font-bold mb-2 text-white">Smart Finance & Business</h3>
+                  <p className="text-slate-400 max-w-md text-sm md:text-base leading-relaxed">Pisahkan uang pribadi dan bisnis tanpa pusing. Pantau arus kas, transfer, dan evaluasi laporan secara real-time.</p>
                 </div>
                 <div className="relative z-10 mt-auto flex items-end justify-between">
                   <div>
-                    <div className="font-label-mono text-label-mono text-on-surface-variant mb-1">Total Saldo</div>
-                    <div className="text-3xl font-bold text-secondary">Rp 15.450.000</div>
+                    <div className="text-xs font-medium text-slate-500 mb-1 uppercase tracking-wider">Total Saldo</div>
+                    <div className="text-2xl md:text-3xl font-bold text-secondary">Rp 15.450.000</div>
                   </div>
                   {/* Mock Sparkline */}
-                  <div className="flex items-end gap-1 h-12">
-                    <div className="w-2 bg-secondary/40 h-4 rounded-t-sm"></div>
-                    <div className="w-2 bg-secondary/60 h-6 rounded-t-sm"></div>
-                    <div className="w-2 bg-secondary/80 h-8 rounded-t-sm"></div>
-                    <div className="w-2 bg-secondary h-12 rounded-t-sm shadow-[0_0_10px_#4edea3]"></div>
+                  <div className="flex items-end gap-1.5 h-12">
+                    <div className="w-2 md:w-3 bg-secondary/30 h-4 rounded-t-sm"></div>
+                    <div className="w-2 md:w-3 bg-secondary/50 h-6 rounded-t-sm"></div>
+                    <div className="w-2 md:w-3 bg-secondary/70 h-8 rounded-t-sm"></div>
+                    <div className="w-2 md:w-3 bg-secondary h-12 rounded-t-sm shadow-[0_0_12px_rgba(78,222,163,0.5)]"></div>
                   </div>
                 </div>
               </div>
               
               {/* Card 2: Telegram */}
-              <div className="glass-panel rounded-xl p-8 flex flex-col group hover:border-[#2AABEE]/50 transition-colors relative overflow-hidden">
-                <div className="w-12 h-12 rounded-lg bg-surface-variant flex items-center justify-center mb-4 text-[#2AABEE]">
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>send</span>
+              <div className="bg-slate-900/50 rounded-2xl p-8 border border-white/5 flex flex-col group hover:border-[#2AABEE]/40 transition-colors relative overflow-hidden">
+                <div className="w-12 h-12 rounded-xl bg-[#2AABEE]/10 flex items-center justify-center mb-5 text-[#2AABEE] border border-[#2AABEE]/20">
+                  <Send className="w-6 h-6" />
                 </div>
-                <h3 className="font-headline-md text-xl mb-2">Telegram Two-Way Sync</h3>
-                <p className="font-body-md text-on-surface-variant mb-6">Ketik ide atau pengeluaran di Telegram, otomatis masuk aplikasi.</p>
-                <div className="mt-auto bg-surface-container-high rounded-lg p-3 text-sm border border-outline-variant/30">
-                  <div className="flex items-start gap-2 mb-2">
-                    <div className="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center text-xs">U</div>
-                    <div className="bg-surface-variant rounded-lg rounded-tl-none p-2 text-on-surface">Beli buku Atomic Habits</div>
+                <h3 className="text-xl font-bold mb-2 text-white">Telegram Two-Way Sync</h3>
+                <p className="text-slate-400 text-sm mb-6 flex-grow leading-relaxed">Ketik ide atau pengeluaran di Telegram, otomatis masuk aplikasi.</p>
+                
+                <div className="mt-auto bg-slate-950/50 rounded-xl p-3 text-sm border border-slate-800">
+                  <div className="flex items-start gap-2 mb-3">
+                    <div className="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center text-[10px] font-bold text-primary-light shrink-0">U</div>
+                    <div className="bg-slate-800 rounded-lg rounded-tl-none px-3 py-2 text-slate-200 text-xs">Beli buku Atomic Habits 150rb</div>
                   </div>
                   <div className="flex items-start gap-2 flex-row-reverse">
-                    <div className="w-6 h-6 rounded-full bg-[#2AABEE]/20 flex items-center justify-center text-xs text-[#2AABEE]">B</div>
-                    <div className="bg-[#2AABEE]/20 text-[#2AABEE] border border-[#2AABEE]/30 rounded-lg rounded-tr-none p-2 text-xs">✅ To-Do Tersimpan!</div>
+                    <div className="w-6 h-6 rounded-full bg-[#2AABEE]/20 flex items-center justify-center text-[10px] font-bold text-[#2AABEE] shrink-0">B</div>
+                    <div className="bg-[#2AABEE]/10 text-[#2AABEE] border border-[#2AABEE]/20 rounded-lg rounded-tr-none px-3 py-2 text-xs">✅ Pengeluaran dicatat!</div>
                   </div>
                 </div>
               </div>
               
               {/* Card 3: Productivity */}
-              <div className="glass-panel rounded-xl p-8 flex flex-col group hover:border-tertiary/50 transition-colors">
-                <div className="w-12 h-12 rounded-lg bg-surface-variant flex items-center justify-center mb-4 text-tertiary">
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>task_alt</span>
+              <div className="bg-slate-900/50 rounded-2xl p-8 border border-white/5 flex flex-col group hover:border-indigo-400/40 transition-colors">
+                <div className="w-12 h-12 rounded-xl bg-indigo-500/10 flex items-center justify-center mb-5 text-indigo-400 border border-indigo-500/20">
+                  <LineChart className="w-6 h-6" />
                 </div>
-                <h3 className="font-headline-md text-xl mb-2">Productivity Hub</h3>
-                <p className="font-body-md text-on-surface-variant">Checklist harian, kalender agenda mingguan, dan pertahankan streak 🔥.</p>
+                <h3 className="text-xl font-bold mb-2 text-white">Productivity Hub</h3>
+                <p className="text-slate-400 text-sm leading-relaxed">Kelola rutinitas harian, mingguan, bulanan, dan bangun kebiasaan solid (streak tracking).</p>
               </div>
               
               {/* Card 4: Ideas */}
-              <div className="glass-panel rounded-xl p-8 md:col-span-2 flex flex-col group hover:border-error/50 transition-colors">
-                <div className="w-12 h-12 rounded-lg bg-surface-variant flex items-center justify-center mb-4 text-error">
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>lightbulb</span>
+              <div className="bg-slate-900/50 rounded-2xl p-8 border border-white/5 md:col-span-2 flex flex-col group hover:border-amber-400/40 transition-colors">
+                <div className="w-12 h-12 rounded-xl bg-amber-500/10 flex items-center justify-center mb-5 text-amber-400 border border-amber-500/20">
+                  <Lightbulb className="w-6 h-6" />
                 </div>
-                <h3 className="font-headline-md text-2xl mb-2">Ideas & Debt Tracker</h3>
-                <p className="font-body-md text-on-surface-variant">Jangan biarkan hutang tak tertagih dan ide menguap. Catat semuanya rapi dengan integrasi dompet.</p>
+                <h3 className="text-2xl font-bold mb-2 text-white">Ideas & Debt Tracker</h3>
+                <p className="text-slate-400 text-sm md:text-base leading-relaxed max-w-xl">Jangan biarkan hutang tak tertagih dan ide menguap begitu saja. Catat dan kelola dengan rapi beserta integrasi pembayaran bertahap.</p>
               </div>
             </div>
           </div>
         </section>
         
         {/* Security Section */}
-        <section className="py-section-gap bg-surface-container-lowest border-y border-outline-variant/30">
-          <div className="max-w-container-max mx-auto px-margin-mobile md:px-gutter text-center">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-outline-variant bg-surface-variant/30 mb-8">
-              <span className="material-symbols-outlined text-sm">shield</span>
-              <span className="font-label-mono text-label-mono text-on-surface">Keamanan Enterprise</span>
+        <section className="py-24 bg-[#080d1a] border-y border-white/5">
+          <div className="max-w-7xl mx-auto px-4 md:px-8 text-center">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-slate-700 bg-slate-800/50 mb-8">
+              <Shield className="w-4 h-4 text-slate-300" />
+              <span className="text-xs font-medium text-slate-300 tracking-wide uppercase">Keamanan Enterprise</span>
             </div>
-            <h2 className="font-headline-md text-headline-md mb-16">Data Anda Sepenuhnya Aman</h2>
+            <h2 className="text-3xl md:text-4xl font-bold mb-16 text-white">Data Anda Sepenuhnya Aman</h2>
+            
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              <div className="p-6">
-                <div className="w-16 h-16 mx-auto rounded-2xl bg-surface-variant flex items-center justify-center mb-6 text-primary">
-                  <span className="material-symbols-outlined text-3xl">cloud_sync</span>
+              <div className="p-6 rounded-2xl bg-slate-900/30 border border-white/5">
+                <div className="w-14 h-14 mx-auto rounded-xl bg-primary/10 flex items-center justify-center mb-6 text-primary border border-primary/20">
+                  <Cloud className="w-7 h-7" />
                 </div>
-                <h4 className="font-bold text-lg mb-2">Cloud Sync Terenkripsi</h4>
-                <p className="text-on-surface-variant text-sm">Tersimpan secara realtime menggunakan arsitektur aman (PostgreSQL/Supabase).</p>
+                <h4 className="font-bold text-lg mb-3 text-white">Cloud Sync Terenkripsi</h4>
+                <p className="text-slate-400 text-sm leading-relaxed">Tersimpan secara realtime menggunakan arsitektur aman dan tangguh (PostgreSQL/Supabase).</p>
               </div>
-              <div className="p-6">
-                <div className="w-16 h-16 mx-auto rounded-2xl bg-surface-variant flex items-center justify-center mb-6 text-primary">
-                  <span className="material-symbols-outlined text-3xl">lock</span>
+              <div className="p-6 rounded-2xl bg-slate-900/30 border border-white/5">
+                <div className="w-14 h-14 mx-auto rounded-xl bg-primary/10 flex items-center justify-center mb-6 text-primary border border-primary/20">
+                  <Lock className="w-7 h-7" />
                 </div>
-                <h4 className="font-bold text-lg mb-2">App PIN Lock</h4>
-                <p className="text-on-surface-variant text-sm">Kunci data privasi Anda dengan PIN 6 digit eksklusif.</p>
+                <h4 className="font-bold text-lg mb-3 text-white">App PIN Lock</h4>
+                <p className="text-slate-400 text-sm leading-relaxed">Kunci aplikasi dan lindungi data privasi Anda dengan PIN 6 digit eksklusif.</p>
               </div>
-              <div className="p-6">
-                <div className="w-16 h-16 mx-auto rounded-2xl bg-surface-variant flex items-center justify-center mb-6 text-primary">
-                  <span className="material-symbols-outlined text-3xl">fingerprint</span>
+              <div className="p-6 rounded-2xl bg-slate-900/30 border border-white/5">
+                <div className="w-14 h-14 mx-auto rounded-xl bg-primary/10 flex items-center justify-center mb-6 text-primary border border-primary/20">
+                  <Fingerprint className="w-7 h-7" />
                 </div>
-                <h4 className="font-bold text-lg mb-2">Akses Biometrik</h4>
-                <p className="text-on-surface-variant text-sm">Buka kunci secepat kilat dengan Face ID atau Fingerprint.</p>
+                <h4 className="font-bold text-lg mb-3 text-white">Akses Biometrik</h4>
+                <p className="text-slate-400 text-sm leading-relaxed">Buka kunci aplikasi secepat kilat dan aman dengan Face ID atau Fingerprint dari perangkat Anda.</p>
               </div>
             </div>
           </div>
         </section>
         
         {/* How It Works Section */}
-        <section className="py-section-gap relative">
-          <div className="max-w-container-max mx-auto px-margin-mobile md:px-gutter">
+        <section className="py-24 relative">
+          <div className="max-w-7xl mx-auto px-4 md:px-8">
             <div className="text-center mb-16">
-              <h2 className="font-headline-md text-headline-md mb-4">Bagaimana Cara Kerjanya?</h2>
-              <p className="font-body-lg text-body-lg text-on-surface-variant">Hanya butuh 3 langkah sederhana untuk mengambil kendali.</p>
+              <h2 className="text-3xl md:text-4xl font-bold mb-4 text-white">Bagaimana Cara Kerjanya?</h2>
+              <p className="text-slate-400 text-lg">Hanya butuh 3 langkah sederhana untuk mengambil kendali.</p>
             </div>
+            
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative">
-              {/* Connecting line for desktop */}
-              <div className="hidden md:block absolute top-1/2 left-[10%] right-[10%] h-0.5 bg-outline-variant -translate-y-1/2 z-0"></div>
+              <div className="hidden md:block absolute top-[40%] left-[15%] right-[15%] h-px bg-gradient-to-r from-primary/0 via-primary/30 to-primary/0 -translate-y-1/2 z-0"></div>
+              
               {/* Step 1 */}
-              <div className="relative z-10 glass-panel p-8 rounded-xl text-center bg-surface-container-low/80">
-                <div className="w-16 h-16 mx-auto rounded-full bg-primary-container/20 border border-primary/30 flex items-center justify-center mb-6 text-primary shadow-[0_0_15px_rgba(124,58,237,0.2)]">
-                  <span className="material-symbols-outlined text-3xl">link</span>
+              <div className="relative z-10 text-center">
+                <div className="w-16 h-16 mx-auto rounded-2xl bg-slate-900 border border-slate-700 flex items-center justify-center mb-6 text-primary shadow-lg shadow-primary/10">
+                  <LinkIcon className="w-7 h-7" />
                 </div>
-                <div className="font-label-mono text-primary mb-2">Langkah 1</div>
-                <h3 className="font-headline-md text-xl mb-3">Hubungkan</h3>
-                <p className="font-body-md text-on-surface-variant">Daftar akun dan hubungkan dengan bot Telegram kami dengan satu kali klik.</p>
+                <div className="text-xs font-bold text-primary mb-2 uppercase tracking-widest">Langkah 1</div>
+                <h3 className="text-xl font-bold mb-3 text-white">Hubungkan</h3>
+                <p className="text-slate-400 text-sm leading-relaxed max-w-xs mx-auto">Daftar akun gratis dan integrasikan dengan bot Telegram kami dalam satu klik.</p>
               </div>
+              
               {/* Step 2 */}
-              <div className="relative z-10 glass-panel p-8 rounded-xl text-center bg-surface-container-low/80">
-                <div className="w-16 h-16 mx-auto rounded-full bg-secondary-container/20 border border-secondary/30 flex items-center justify-center mb-6 text-secondary shadow-[0_0_15px_rgba(78,222,163,0.2)]">
-                  <span className="material-symbols-outlined text-3xl">edit_document</span>
+              <div className="relative z-10 text-center">
+                <div className="w-16 h-16 mx-auto rounded-2xl bg-slate-900 border border-slate-700 flex items-center justify-center mb-6 text-secondary shadow-lg shadow-secondary/10">
+                  <FileEdit className="w-7 h-7" />
                 </div>
-                <div className="font-label-mono text-secondary mb-2">Langkah 2</div>
-                <h3 className="font-headline-md text-xl mb-3">Lacak</h3>
-                <p className="font-body-md text-on-surface-variant">Catat pengeluaran, ide, atau tugas harian langsung dari aplikasi atau Telegram.</p>
+                <div className="text-xs font-bold text-secondary mb-2 uppercase tracking-widest">Langkah 2</div>
+                <h3 className="text-xl font-bold mb-3 text-white">Lacak & Catat</h3>
+                <p className="text-slate-400 text-sm leading-relaxed max-w-xs mx-auto">Masukan data pengeluaran, to-do list, atau ide secara real-time dari App atau Telegram.</p>
               </div>
+              
               {/* Step 3 */}
-              <div className="relative z-10 glass-panel p-8 rounded-xl text-center bg-surface-container-low/80">
-                <div className="w-16 h-16 mx-auto rounded-full bg-tertiary-container/20 border border-tertiary/30 flex items-center justify-center mb-6 text-tertiary shadow-[0_0_15px_rgba(192,193,255,0.2)]">
-                  <span className="material-symbols-outlined text-3xl">monitoring</span>
+              <div className="relative z-10 text-center">
+                <div className="w-16 h-16 mx-auto rounded-2xl bg-slate-900 border border-slate-700 flex items-center justify-center mb-6 text-indigo-400 shadow-lg shadow-indigo-500/10">
+                  <LineChart className="w-7 h-7" />
                 </div>
-                <div className="font-label-mono text-tertiary mb-2">Langkah 3</div>
-                <h3 className="font-headline-md text-xl mb-3">Analisis</h3>
-                <p className="font-body-md text-on-surface-variant">Lihat perkembangan Anda melalui dashboard interaktif yang rapi dan mudah dibaca.</p>
-              </div>
-            </div>
-          </div>
-        </section>
-        
-        {/* Testimonials Section */}
-        <section className="py-section-gap bg-surface-container-lowest border-y border-outline-variant/30">
-          <div className="max-w-container-max mx-auto px-margin-mobile md:px-gutter">
-            <div className="text-center mb-16">
-              <h2 className="font-headline-md text-headline-md mb-4">Apa Kata Mereka</h2>
-              <p className="font-body-lg text-body-lg text-on-surface-variant">Bergabung dengan ribuan pengguna yang sudah mencoba.</p>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {/* Testimonial 1 */}
-              <div className="glass-panel p-6 rounded-xl flex flex-col h-full">
-                <div className="flex items-center gap-1 text-[#F59E0B] mb-4">
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                </div>
-                <p className="font-body-md text-on-surface mb-6 flex-grow">"Integrasi Telegramnya gila banget. Dulu sering lupa catat pengeluaran kecil, sekarang tinggal chat bot-nya dan beres. Laporan keuanganku jadi jauh lebih akurat."</p>
-                <div className="flex items-center gap-4 mt-auto">
-                  <div className="w-12 h-12 rounded-full bg-surface-variant flex items-center justify-center text-on-surface font-bold">BD</div>
-                  <div>
-                    <div className="font-bold text-on-surface">Budi Darmawan</div>
-                    <div className="text-sm text-on-surface-variant">Freelancer</div>
-                  </div>
-                </div>
-              </div>
-              {/* Testimonial 2 */}
-              <div className="glass-panel p-6 rounded-xl flex flex-col h-full">
-                <div className="flex items-center gap-1 text-[#F59E0B] mb-4">
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                </div>
-                <p className="font-body-md text-on-surface mb-6 flex-grow">"Aplikasi ini menggantikan Notion, Excel, dan Google Keep saya. Punya semua data dari to-do list sampai keuangan di satu tempat bikin pikiran jadi jauh lebih tenang."</p>
-                <div className="flex items-center gap-4 mt-auto">
-                  <div className="w-12 h-12 rounded-full bg-surface-variant flex items-center justify-center text-on-surface font-bold">SM</div>
-                  <div>
-                    <div className="font-bold text-on-surface">Siti Maimunah</div>
-                    <div className="text-sm text-on-surface-variant">Pebisnis Online</div>
-                  </div>
-                </div>
-              </div>
-              {/* Testimonial 3 */}
-              <div className="glass-panel p-6 rounded-xl flex flex-col h-full">
-                <div className="flex items-center gap-1 text-[#F59E0B] mb-4">
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 0" }}>star</span>
-                </div>
-                <p className="font-body-md text-on-surface mb-6 flex-grow">"UI/UX nya sangat rapi dan mode gelapnya nyaman banget di mata. Fitur debt trackernya ngebantu banget ngingetin teman-teman yang ngutang haha."</p>
-                <div className="flex items-center gap-4 mt-auto">
-                  <div className="w-12 h-12 rounded-full bg-surface-variant flex items-center justify-center text-on-surface font-bold">RA</div>
-                  <div>
-                    <div className="font-bold text-on-surface">Reza Aditya</div>
-                    <div className="text-sm text-on-surface-variant">Software Engineer</div>
-                  </div>
-                </div>
+                <div className="text-xs font-bold text-indigo-400 mb-2 uppercase tracking-widest">Langkah 3</div>
+                <h3 className="text-xl font-bold mb-3 text-white">Evaluasi</h3>
+                <p className="text-slate-400 text-sm leading-relaxed max-w-xs mx-auto">Gunakan laporan dan chart interaktif untuk melihat progres keuangan & produktivitas Anda.</p>
               </div>
             </div>
           </div>
         </section>
         
         {/* Pricing Section */}
-        <section id="pricing" className="py-section-gap relative">
-          <div className="max-w-container-max mx-auto px-margin-mobile md:px-gutter">
+        <section id="pricing" className="py-24 relative bg-[#080d1a] border-y border-white/5">
+          <div className="max-w-7xl mx-auto px-4 md:px-8">
             <div className="text-center mb-16">
-              <h2 className="font-headline-md text-headline-md mb-4">Harga Simpel, Tanpa Jebakan</h2>
-              <p className="font-body-lg text-body-lg text-on-surface-variant">Pilih paket yang sesuai dengan kebutuhan Anda.</p>
+              <h2 className="text-3xl md:text-4xl font-bold mb-4 text-white">Harga Simpel, Tanpa Jebakan</h2>
+              <p className="text-slate-400 text-lg">Pilih paket yang sesuai dengan kebutuhan Anda untuk masa depan yang lebih tertata.</p>
             </div>
+            
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
               {/* Monthly Plan */}
-              <div className="glass-panel rounded-2xl p-8 flex flex-col h-full border border-outline-variant/30">
-                <h3 className="font-headline-md text-2xl mb-2 text-on-surface">Bulanan</h3>
+              <div className="bg-slate-900/50 rounded-2xl p-8 md:p-10 flex flex-col h-full border border-slate-700 hover:border-slate-600 transition-colors">
+                <h3 className="text-2xl font-bold mb-2 text-white">Paket Bulanan</h3>
                 <div className="flex items-baseline gap-2 mb-2">
-                  <span className="text-xl text-on-surface-variant line-through">Rp 25.000</span>
+                  <span className="text-lg text-slate-500 line-through">Rp 25.000</span>
                 </div>
                 <div className="flex items-baseline gap-1 mb-6">
-                  <span className="text-4xl font-bold text-on-surface">Rp 15.000</span>
-                  <span className="text-on-surface-variant font-body-md">/bulan</span>
+                  <span className="text-4xl md:text-5xl font-extrabold text-white">Rp 15.000</span>
+                  <span className="text-slate-400 text-sm font-medium">/bulan</span>
                 </div>
-                <p className="text-on-surface-variant mb-8 h-12">Cocok untuk pemula yang ingin mulai merapikan hidupnya.</p>
-                <ul className="space-y-4 font-body-md text-on-surface-variant mb-8 flex-grow">
+                <p className="text-slate-400 text-sm mb-8 h-10">Cocok untuk pemula yang ingin mulai merapikan hidupnya.</p>
+                <ul className="space-y-4 text-slate-300 text-sm mb-10 flex-grow">
                   <li className="flex items-center gap-3">
-                    <span className="material-symbols-outlined text-secondary text-lg">check</span>
-                    Semua Fitur Premium
+                    <CheckCircle2 className="w-5 h-5 text-secondary shrink-0" />
+                    Akses Semua Fitur Premium
                   </li>
                   <li className="flex items-center gap-3">
-                    <span className="material-symbols-outlined text-secondary text-lg">check</span>
+                    <CheckCircle2 className="w-5 h-5 text-secondary shrink-0" />
                     Unlimited Dompet & Rekening
                   </li>
                   <li className="flex items-center gap-3">
-                    <span className="material-symbols-outlined text-secondary text-lg">check</span>
+                    <CheckCircle2 className="w-5 h-5 text-secondary shrink-0" />
                     Telegram Bot Unlimited
                   </li>
                 </ul>
-                <button onClick={onLoginClick} className="w-full py-3 rounded-[9px] font-bold text-sm tracking-wide transition-all" style={{ backgroundColor: '#161634', color: '#ecedf1', border: '1px solid #221041' }}>
+                <button onClick={onLoginClick} className="w-full py-3.5 rounded-xl font-bold text-white bg-slate-800 hover:bg-slate-700 transition-colors border border-slate-600">
                   Pilih Bulanan
                 </button>
               </div>
+              
               {/* Yearly Plan */}
-              <div className="glass-panel rounded-2xl p-8 flex flex-col h-full border border-[#1255ee] relative transform md:-translate-y-4 shadow-[0_10px_40px_-10px_rgba(86,21,213,0.3)]">
-                <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 px-4 py-1 rounded-full text-sm font-bold shadow-lg" style={{ backgroundColor: '#5615d5', color: '#ecedf1' }}>
-                  HEMAT 2 bulan
+              <div className="bg-gradient-to-b from-primary/20 to-primary/5 rounded-2xl p-8 md:p-10 flex flex-col h-full border border-primary/50 relative transform md:-translate-y-4 shadow-2xl shadow-primary/20">
+                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full text-xs font-bold bg-primary text-white shadow-lg tracking-wide uppercase">
+                  Paling Hemat (2 Bulan Gratis)
                 </div>
-                <h3 className="font-headline-md text-2xl mb-2" style={{ color: '#7c49ed' }}>Tahunan</h3>
+                <h3 className="text-2xl font-bold mb-2 text-primary-light">Paket Tahunan</h3>
                 <div className="flex items-baseline gap-2 mb-2">
-                  <span className="text-xl text-on-surface-variant line-through">Rp 250.000</span>
+                  <span className="text-lg text-slate-500 line-through">Rp 250.000</span>
                 </div>
                 <div className="flex items-baseline gap-1 mb-6">
-                  <span className="text-4xl font-bold text-on-surface">Rp 150.000</span>
-                  <span className="text-on-surface-variant font-body-md">/tahun</span>
+                  <span className="text-4xl md:text-5xl font-extrabold text-white">Rp 150.000</span>
+                  <span className="text-primary-light/80 text-sm font-medium">/tahun</span>
                 </div>
-                <p className="text-on-surface-variant mb-8 h-12">Untuk Anda yang serius mengambil kendali penuh atas kekayaan & waktu.</p>
-                <ul className="space-y-4 font-body-md text-on-surface mb-8 flex-grow">
+                <p className="text-slate-300 text-sm mb-8 h-10">Untuk Anda yang serius mengambil kendali penuh atas kekayaan & waktu.</p>
+                <ul className="space-y-4 text-slate-200 text-sm mb-10 flex-grow">
                   <li className="flex items-center gap-3">
-                    <span className="material-symbols-outlined text-lg" style={{ color: '#7c49ed' }}>check</span>
-                    Semua Fitur Premium
+                    <CheckCircle2 className="w-5 h-5 text-primary-light shrink-0" />
+                    Akses Semua Fitur Premium
                   </li>
                   <li className="flex items-center gap-3">
-                    <span className="material-symbols-outlined text-lg" style={{ color: '#7c49ed' }}>check</span>
+                    <CheckCircle2 className="w-5 h-5 text-primary-light shrink-0" />
                     Unlimited Dompet & Rekening
                   </li>
                   <li className="flex items-center gap-3">
-                    <span className="material-symbols-outlined text-lg" style={{ color: '#7c49ed' }}>check</span>
+                    <CheckCircle2 className="w-5 h-5 text-primary-light shrink-0" />
                     Telegram Bot Unlimited
                   </li>
                 </ul>
-                <button onClick={onLoginClick} className="w-full py-3 rounded-[9px] font-bold text-sm tracking-wide transition-all" style={{ backgroundColor: '#5615d5', color: '#ecedf1', border: '1px solid #1255ee' }}>
+                <button onClick={onLoginClick} className="w-full py-3.5 rounded-xl font-bold text-white bg-primary hover:bg-primary-dark transition-all shadow-lg shadow-primary/30">
                   Berlangganan Tahunan
                 </button>
               </div>
@@ -427,93 +380,41 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick }) => {
           </div>
         </section>
         
-        {/* FAQ Section */}
-        <section id="faq" className="py-section-gap bg-surface-container-lowest border-t border-outline-variant/30">
-          <div className="max-w-container-max mx-auto px-margin-mobile md:px-gutter max-w-3xl">
-            <div className="text-center mb-12">
-              <h2 className="font-headline-md text-headline-md mb-4">Pertanyaan Umum</h2>
-              <p className="font-body-lg text-body-lg text-on-surface-variant">Segala hal yang perlu Anda ketahui tentang Self Tracker.</p>
-            </div>
-            <div className="space-y-4">
-              {/* FAQ Item 1 */}
-              <details className="glass-panel rounded-xl group border border-outline-variant/50 open:border-primary/50 transition-colors">
-                <summary className="flex items-center justify-between p-6 cursor-pointer font-headline-md text-lg text-on-surface select-none">
-                  Apakah data keuangan saya aman?
-                  <span className="material-symbols-outlined text-on-surface-variant group-open:rotate-180 transition-transform">expand_more</span>
-                </summary>
-                <div className="px-6 pb-6 pt-2 text-on-surface-variant font-body-md">
-                  Sangat aman. Kami menggunakan arsitektur keamanan tingkat enterprise (PostgreSQL/Supabase) dan data Anda dienkripsi secara end-to-end. Kami juga menyediakan fitur PIN Lock dan Biometric login untuk perlindungan ekstra di perangkat Anda.
-                </div>
-              </details>
-              {/* FAQ Item 2 */}
-              <details className="glass-panel rounded-xl group border border-outline-variant/50 open:border-primary/50 transition-colors">
-                <summary className="flex items-center justify-between p-6 cursor-pointer font-headline-md text-lg text-on-surface select-none">
-                  Bagaimana cara kerja bot Telegram?
-                  <span className="material-symbols-outlined text-on-surface-variant group-open:rotate-180 transition-transform">expand_more</span>
-                </summary>
-                <div className="px-6 pb-6 pt-2 text-on-surface-variant font-body-md">
-                  Setelah menghubungkan akun Anda, Anda bisa mengirim pesan seperti "Beli kopi 30rb" atau "To-do: Meeting jam 3". Bot akan otomatis mengenali konteks dan menyimpannya ke kategori yang tepat di dashboard Anda secara real-time.
-                </div>
-              </details>
-              {/* FAQ Item 3 */}
-              <details className="glass-panel rounded-xl group border border-outline-variant/50 open:border-primary/50 transition-colors">
-                <summary className="flex items-center justify-between p-6 cursor-pointer font-headline-md text-lg text-on-surface select-none">
-                  Apakah saya bisa menggunakan Self Tracker di HP dan Laptop?
-                  <span className="material-symbols-outlined text-on-surface-variant group-open:rotate-180 transition-transform">expand_more</span>
-                </summary>
-                <div className="px-6 pb-6 pt-2 text-on-surface-variant font-body-md">
-                  Ya! Self Tracker adalah aplikasi berbasis web yang responsif. Anda dapat mengaksesnya melalui browser di perangkat apapun (HP, Tablet, Laptop) dan data Anda akan selalu tersinkronisasi.
-                </div>
-              </details>
-              {/* FAQ Item 4 */}
-              <details className="glass-panel rounded-xl group border border-outline-variant/50 open:border-primary/50 transition-colors">
-                <summary className="flex items-center justify-between p-6 cursor-pointer font-headline-md text-lg text-on-surface select-none">
-                  Apakah ada batasan fitur pada paket gratis?
-                  <span className="material-symbols-outlined text-on-surface-variant group-open:rotate-180 transition-transform">expand_more</span>
-                </summary>
-                <div className="px-6 pb-6 pt-2 text-on-surface-variant font-body-md">
-                  Paket Starter (gratis) memiliki fitur dasar yang cukup untuk pengguna personal ringan. Batasan utamanya adalah Anda hanya bisa membuat 1 akun dompet, batas interaksi bot Telegram per hari, dan tidak memiliki akses ke laporan analisis lanjutan.
-                </div>
-              </details>
-            </div>
-          </div>
-        </section>
-        
         {/* Final CTA */}
-        <section className="py-32 relative overflow-hidden">
-          <div className="absolute inset-0 bg-primary-container/5"></div>
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-3xl h-96 bg-primary/20 blur-[120px] rounded-full pointer-events-none"></div>
-          <div className="max-w-container-max mx-auto px-margin-mobile md:px-gutter text-center relative z-10">
-            <h2 className="font-display-lg-mobile md:font-display-lg text-display-lg-mobile md:text-display-lg mb-6">Siap Mengambil Kendali?</h2>
-            <p className="font-body-lg text-body-lg text-on-surface-variant mb-10 max-w-xl mx-auto">
+        <section className="py-24 md:py-32 relative overflow-hidden">
+          <div className="absolute inset-0 bg-primary/5 pointer-events-none"></div>
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl h-80 bg-primary/20 blur-[100px] rounded-full pointer-events-none"></div>
+          
+          <div className="max-w-4xl mx-auto px-4 md:px-8 text-center relative z-10">
+            <h2 className="text-4xl md:text-5xl font-extrabold mb-6 text-white tracking-tight">Siap Mengambil Kendali?</h2>
+            <p className="text-slate-400 text-lg mb-10 max-w-xl mx-auto leading-relaxed">
               Bergabunglah sekarang, atur dompet Anda, catat rutinitas Anda, dan jadilah versi terbaik dari diri Anda.
             </p>
-            <button onClick={onLoginClick} className="bg-primary-container text-on-primary-container px-10 py-5 rounded-xl font-bold text-lg hover:scale-105 transition-transform shadow-[0_0_40px_rgba(124,58,237,0.5)] flex items-center justify-center gap-2 mx-auto">
+            <button onClick={onLoginClick} className="bg-white text-slate-900 px-8 md:px-10 py-4 rounded-xl font-bold text-base md:text-lg hover:scale-105 transition-transform shadow-xl shadow-white/10 flex items-center justify-center gap-2 mx-auto">
               Daftar Sekarang Secara Gratis
-              <span className="material-symbols-outlined">arrow_forward</span>
+              <ArrowRight className="w-5 h-5" />
             </button>
-            <p className="mt-6 text-sm text-on-surface-variant font-label-mono">Tidak ada kartu kredit yang dibutuhkan. Akses segera.</p>
+            <p className="mt-6 text-xs text-slate-500 font-medium tracking-wide uppercase">TIDAK ADA KARTU KREDIT YANG DIBUTUHKAN. AKSES SEGERA.</p>
           </div>
         </section>
       </main>
       
       {/* Footer */}
-      <footer className="bg-surface-container-lowest text-secondary font-body-md text-body-md full-width border-t border-outline-variant flat no shadows">
-        <div className="flex flex-col items-center py-section-gap px-margin-mobile md:px-gutter w-full max-w-container-max mx-auto">
+      <footer className="bg-[#080d1a] border-t border-white/5 py-12">
+        <div className="flex flex-col items-center px-4 max-w-7xl mx-auto">
           <div className="flex items-center gap-2 mb-8">
-            <span className="material-symbols-outlined text-primary text-2xl" style={{ fontVariationSettings: "'FILL' 1" }}>dataset</span>
-            <span className="text-headline-md font-headline-md font-bold text-on-background">Self Tracker</span>
+            <Database className="w-6 h-6 text-primary-light" />
+            <span className="text-xl font-bold text-white tracking-tight">SelfTracker</span>
           </div>
-          <div className="flex flex-wrap justify-center gap-6 mb-12">
-            <a className="text-on-surface-variant hover:text-primary transition-colors duration-200 underline on hover" href="#">Privacy Policy</a>
-            <a className="text-on-surface-variant hover:text-primary transition-colors duration-200 underline on hover" href="#">Terms of Service</a>
-            <a className="text-on-surface-variant hover:text-primary transition-colors duration-200 underline on hover" href="#">Support</a>
-            <a className="text-on-surface-variant hover:text-primary transition-colors duration-200 underline on hover" href="#">Twitter</a>
-            <a className="text-on-surface-variant hover:text-primary transition-colors duration-200 underline on hover" href="#">LinkedIn</a>
-            <a className="text-on-surface-variant hover:text-primary transition-colors duration-200 underline on hover" href="#">Github</a>
+          <div className="flex flex-wrap justify-center gap-6 md:gap-8 mb-10 text-sm font-medium">
+            <a className="text-slate-400 hover:text-white transition-colors" href="#">Privacy Policy</a>
+            <a className="text-slate-400 hover:text-white transition-colors" href="#">Terms of Service</a>
+            <a className="text-slate-400 hover:text-white transition-colors" href="#">Support</a>
+            <a className="text-slate-400 hover:text-white transition-colors" href="#">Twitter</a>
+            <a className="text-slate-400 hover:text-white transition-colors" href="#">LinkedIn</a>
           </div>
-          <div className="text-on-surface-variant text-sm text-center">
-            © 2026 Self Tracker. Built for your convenience. All rights reserved.
+          <div className="text-slate-600 text-xs text-center">
+            &copy; {new Date().getFullYear()} SelfTracker. Built for your convenience. All rights reserved.
           </div>
         </div>
       </footer>
@@ -522,3 +423,4 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick }) => {
 };
 
 export default LandingPage;
+

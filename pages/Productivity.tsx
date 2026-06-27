@@ -605,35 +605,6 @@ const Productivity: React.FC<ProductivityProps> = ({
     currentMonth,
   ]);
 
-  const DonutChart = ({ percentage }: { percentage: number }) => {
-    const data = [
-      { name: "Done", value: percentage },
-      { name: "Pending", value: 100 - percentage },
-    ];
-    return (
-      <div className="w-6 h-6 ml-2">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={data}
-              cx="50%"
-              cy="50%"
-              innerRadius="60%"
-              outerRadius="100%"
-              startAngle={90}
-              endAngle={-270}
-              dataKey="value"
-              stroke="none"
-            >
-              <Cell fill="#8b5cf6" />
-              <Cell fill="#334155" />
-            </Pie>
-          </PieChart>
-        </ResponsiveContainer>
-      </div>
-    );
-  };
-
   if (loading)
     return (
       <div className="text-center p-4 text-medium-text">
@@ -801,7 +772,6 @@ const Productivity: React.FC<ProductivityProps> = ({
                                 </span>
                               )}
                             </div>
-                            <DonutChart percentage={pct} />
                           </div>
                         </td>
                         {daysArray.map((day) => {
@@ -860,7 +830,6 @@ const Productivity: React.FC<ProductivityProps> = ({
                         >
                           <div className="flex items-center justify-between gap-4">
                             <span className="truncate max-w-[160px]" title={template.task_name}>{template.task_name}</span>
-                            <DonutChart percentage={pct} />
                           </div>
                         </td>
                         {weeksArray.map((week) => {
@@ -917,7 +886,6 @@ const Productivity: React.FC<ProductivityProps> = ({
                         >
                           <div className="flex items-center justify-between gap-4">
                             <span className="truncate max-w-[160px]" title={template.task_name}>{template.task_name}</span>
-                            <DonutChart percentage={pct} />
                           </div>
                         </td>
                         {monthsArray.map((month) => {
