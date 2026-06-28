@@ -27,6 +27,22 @@ async function startServer() {
     res.json({ status: "ok" });
   });
 
+  app.post("/api/update-profile", async (req, res) => {
+    const { userId, telegramChatId } = req.body;
+    if (!userId) return res.status(400).json({ error: "Missing userId" });
+
+    const { error } = await supabase
+      .from("profiles")
+      .update({ telegram_chat_id: telegramChatId })
+      .eq("id", userId);
+
+    if (error) {
+      console.error("Error updating profile:", error);
+      return res.status(500).json({ error: error.message });
+    }
+    res.json({ success: true });
+  });
+
   // Telegram Webhook Handler
   app.post("/api/telegram-webhook", async (req, res) => {
     const update = req.body;

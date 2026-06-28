@@ -245,9 +245,14 @@ const Settings: React.FC = () => {
         // Update profiles table with telegram_chat_id
         const { data: { user: currentUser } } = await supabase.auth.getUser();
         if (currentUser) {
-            const { error: profileError } = await supabase.from('profiles').update({ telegram_chat_id: telegramChatId }).eq('id', currentUser.id);
-            if (profileError && profileError.message.includes('column "telegram_chat_id" of relation "profiles" does not exist')) {
-                console.warn("Column telegram_chat_id missing in profiles table. Please add it: ALTER TABLE profiles ADD COLUMN telegram_chat_id TEXT;");
+            try {
+                await fetch('/api/update-profile', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userId: currentUser.id, telegramChatId })
+                });
+            } catch (err) {
+                console.error("Failed to update profile via API:", err);
             }
         }
 
