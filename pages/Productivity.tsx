@@ -61,8 +61,9 @@ const Productivity: React.FC<ProductivityProps> = ({
   const [newIdeaTitle, setNewIdeaTitle] = useState("");
   const [newIdeaDesc, setNewIdeaDesc] = useState("");
 
-  // Action Menu State (for Todo)
+  // Action Menu State (for Todo & Idea)
   const [activeTodoAction, setActiveTodoAction] = useState<string | null>(null);
+  const [activeIdeaAction, setActiveIdeaAction] = useState<string | null>(null);
   const [editingTodoId, setEditingTodoId] = useState<string | null>(null);
   const [editingTodoText, setEditingTodoText] = useState("");
 
@@ -416,6 +417,38 @@ const Productivity: React.FC<ProductivityProps> = ({
       if (todo) {
         sendTelegramMessage(`✅ <b>To-Do Selesai!</b>\n\nSatu beban berkurang: <b>${todo.text}</b>. Mantap! ✨`);
       }
+    }
+  };
+
+  const handleDeleteIdea = async (id: string) => {
+    setIdeas(ideas.filter((t) => t.id !== id));
+    await supabase.from("ideas").delete().eq("id", id);
+  };
+
+  const handleMoveIdeaToTask = async (idea: Idea) => {
+    // Delete from ideas
+    handleDeleteIdea(idea.id);
+
+    // Insert into todos
+    const text = idea.description ? `${idea.title} - ${idea.description}` : idea.title;
+    
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (user) {
+      const { data } = await supabase
+        .from("todos")
+        .insert({
+          user_id: user.id,
+          text: text,
+          is_completed: false,
+        })
+        .select()
+        .single();
+
+      if (data) setTodos([data, ...todos]);
+      sendTelegramMessage(`🚀 <b>Ide Menjadi Tugas!</b>\n\nIde "${idea.title}" telah dipindahkan ke To-Do List.`);
     }
   };
 
@@ -1071,28 +1104,87 @@ const Productivity: React.FC<ProductivityProps> = ({
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="flex items-start p-4 rounded-xl bg-slate-800/60 border border-slate-700/50 hover:border-slate-600 transition-all shadow-sm"
+                className="relative overflow-hidden rounded-xl bg-slate-800/60 border border-slate-700/50 mb-3 shadow-sm"
               >
-                <input
-                  type="checkbox"
-                  checked={idea.is_checked}
-                  onChange={() => handleToggleIdea(idea.id, idea.is_checked)}
-                  className="h-5 w-5 mt-0.5 rounded-md border-2 bg-transparent border-slate-500 text-primary focus:ring-primary focus:ring-offset-slate-800 flex-shrink-0 mr-4 transition-all checked:border-primary cursor-pointer hover:border-primary"
-                />
-                <div className="flex-1">
-                  <h4
-                    className={`font-semibold text-lg transition-all ${idea.is_checked ? "line-through text-slate-500" : "text-light-text"}`}
-                  >
-                    {idea.title}
-                  </h4>
-                  {idea.description && (
-                    <p
-                      className={`text-sm mt-1.5 leading-relaxed transition-all ${idea.is_checked ? "text-slate-600" : "text-medium-text"}`}
-                    >
-                      {idea.description}
-                    </p>
-                  )}
+                {/* Swipe actions background */}
+                <div className="absolute inset-0 flex justify-between items-center px-6 font-bold text-sm z-0">
+                  <div className="flex items-center text-primary-light">
+                    <svg className="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                    Ke Task
+                  </div>
+                  <div className="flex items-center text-red-400">
+                    Hapus
+                    <svg className="w-5 h-5 ml-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                  </div>
                 </div>
+
+                <motion.div
+                  drag="x"
+                  dragConstraints={{ left: 0, right: 0 }}
+                  dragElastic={0.8}
+                  onDragEnd={(e, info) => {
+                    if (info.offset.x > 100) {
+                      handleMoveIdeaToTask(idea);
+                    } else if (info.offset.x < -100) {
+                      handleDeleteIdea(idea.id);
+                    }
+                  }}
+                  className="relative z-10 flex items-start p-4 bg-slate-800 hover:bg-slate-700/80 transition-colors cursor-pointer"
+                  onClick={() => setActiveIdeaAction(activeIdeaAction === idea.id ? null : idea.id)}
+                >
+                  <input
+                    type="checkbox"
+                    checked={idea.is_checked}
+                    onChange={() => handleToggleIdea(idea.id, idea.is_checked)}
+                    onClick={(e) => e.stopPropagation()}
+                    className="h-5 w-5 mt-0.5 rounded-md border-2 bg-transparent border-slate-500 text-primary focus:ring-primary focus:ring-offset-slate-800 flex-shrink-0 mr-4 transition-all checked:border-primary cursor-pointer hover:border-primary"
+                  />
+                  <div className="flex-1 select-none">
+                    <h4
+                      className={`font-semibold text-lg transition-all ${idea.is_checked ? "line-through text-slate-500" : "text-light-text"}`}
+                    >
+                      {idea.title}
+                    </h4>
+                    {idea.description && (
+                      <p
+                        className={`text-sm mt-1.5 leading-relaxed transition-all ${idea.is_checked ? "text-slate-600" : "text-medium-text"}`}
+                      >
+                        {idea.description}
+                      </p>
+                    )}
+                  </div>
+                </motion.div>
+                
+                {/* Click options menu */}
+                <AnimatePresence>
+                  {activeIdeaAction === idea.id && (
+                    <motion.div 
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      className="bg-slate-700/30 px-4 py-3 flex justify-end gap-3 border-t border-slate-700/50 relative z-20"
+                    >
+                      <button 
+                        onClick={(e) => { e.stopPropagation(); handleMoveIdeaToTask(idea); }} 
+                        className="px-4 py-2 bg-primary/20 text-primary-light hover:bg-primary/40 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
+                      >
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                        Pindah ke Task
+                      </button>
+                      <button 
+                        onClick={(e) => { e.stopPropagation(); handleDeleteIdea(idea.id); }} 
+                        className="px-4 py-2 bg-red-500/20 text-red-400 hover:bg-red-500/40 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
+                      >
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                        Hapus
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </motion.div>
             ))}
           </AnimatePresence>

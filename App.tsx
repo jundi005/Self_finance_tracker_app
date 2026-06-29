@@ -500,7 +500,7 @@ const App: React.FC = () => {
                     >
                       <MenuIcon />
                     </button>
-                    <h1 className="text-xl sm:text-2xl font-bold bg-gradient-to-r from-primary-light to-white bg-clip-text text-transparent tracking-tight">
+                    <h1 className="hidden sm:block text-xl sm:text-2xl font-bold bg-gradient-to-r from-primary-light to-white bg-clip-text text-transparent tracking-tight">
                         Self Finance Tracker
                     </h1>
                  </div>
