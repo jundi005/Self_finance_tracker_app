@@ -62,6 +62,7 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
         weeklyProgress: 0,
         monthlyProgress: 0,
         todoProgress: 0,
+        scheduleProgress: 0,
         budgetRemaining: 0,
         profitThisMonth: 0,
         financeCategoryData: [] as { name: string, value: number }[],
@@ -108,7 +109,8 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
 
                 const [
                     dailyTasksRes, weeklyTasksRes, monthlyTasksRes, todosRes,
-                    dailyHistoryRes, financeRecordsRes, businessRecordsRes, financeCategoriesRes, accountsRes
+                    dailyHistoryRes, financeRecordsRes, businessRecordsRes, financeCategoriesRes, accountsRes,
+                    weeklySchedulesRes, dailyScheduleLogsRes
                 ] = await Promise.all([
                     supabase.from('daily_tasks').select('*').eq('date', today),
                     supabase.from('weekly_tasks').select('*').eq('week_number', currentWeek).eq('year', currentYear),
@@ -118,11 +120,13 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
                     supabase.from('finance_records').select('*').gte('date', thirtyDaysAgoStr),
                     supabase.from('business_records').select('*'),
                     supabase.from('finance_categories').select('*'),
-                    supabase.from('wallet_accounts').select('*').or('is_archived.eq.false,is_archived.is.null')
+                    supabase.from('wallet_accounts').select('*').or('is_archived.eq.false,is_archived.is.null'),
+                    supabase.from('weekly_schedules').select('*'),
+                    supabase.from('daily_schedule_logs').select('*').gte('date', thirtyDaysAgoStr)
                 ]);
 
                 // Check for errors in any of the responses
-                const results = [dailyTasksRes, weeklyTasksRes, monthlyTasksRes, todosRes, dailyHistoryRes, financeRecordsRes, businessRecordsRes, financeCategoriesRes, accountsRes];
+                const results = [dailyTasksRes, weeklyTasksRes, monthlyTasksRes, todosRes, dailyHistoryRes, financeRecordsRes, businessRecordsRes, financeCategoriesRes, accountsRes, weeklySchedulesRes, dailyScheduleLogsRes];
                 const firstError = results.find(r => r.error)?.error;
                 if (firstError) throw firstError;
 
@@ -151,13 +155,25 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
                     .slice(0, 3);
                 setUpcomingTodos(upcoming);
 
+                const weeklySchedules: any[] = weeklySchedulesRes.data || [];
+                const dailyScheduleLogs: any[] = dailyScheduleLogsRes.data || [];
+                
+                const todayDayOfWeek = now.getDay();
+                const todaySchedules = weeklySchedules.filter(s => s.day_of_week === todayDayOfWeek);
+                const todayLogs = dailyScheduleLogs.filter(l => l.date === today);
+                const scheduleProgress = todaySchedules.length > 0 ? (todayLogs.filter(l => l.is_completed).length / todaySchedules.length) * 100 : 0;
+
                 const dailyHistoryData = [];
                 for (let i = 29; i >= 0; i--) {
                     const d = new Date();
                     d.setDate(d.getDate() - i);
                     const dateStr = d.toLocaleDateString('en-CA');
-                    const tasksForDay = (dailyHistoryRes.data || []).filter((t: any) => t.date === dateStr);
-                    const progress = tasksForDay.length > 0 ? (tasksForDay.filter((t: any) => t.is_checked).length / tasksForDay.length) * 100 : 0;
+                    const dayOfWeek = d.getDay();
+                    
+                    const daySchedules = weeklySchedules.filter(s => s.day_of_week === dayOfWeek);
+                    const logsForDay = dailyScheduleLogs.filter(l => l.date === dateStr);
+                    const progress = daySchedules.length > 0 ? (logsForDay.filter(l => l.is_completed).length / daySchedules.length) * 100 : 0;
+                    
                     dailyHistoryData.push({ name: getShortDateLabel(d), progress: Math.round(progress) });
                 }
 
@@ -249,7 +265,7 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
                 setRecentTransactions(allRecent);
 
                 setStats({
-                    dailyCompleted, totalDailyTasks, dailyProgress, weeklyProgress, monthlyProgress, todoProgress,
+                    dailyCompleted, totalDailyTasks, dailyProgress, weeklyProgress, monthlyProgress, todoProgress, scheduleProgress,
                     budgetRemaining, profitThisMonth, financeCategoryData, businessProfitData, dailyHistoryData, budgetVsSpendingData
                 });
             } catch (error) { console.error(error); } finally { setLoading(false); }
@@ -483,6 +499,7 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                     {[
+                        { title: 'Schedule', progress: stats.scheduleProgress, page: 'productivity', icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
                         { title: 'Productivity', progress: stats.dailyProgress, page: 'productivity', icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z' },
                         { title: 'To-Do List', progress: stats.todoProgress, page: 'todolist', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01' }
                     ].map((item, idx) => (
@@ -591,7 +608,7 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <Card className="border-slate-700/50">
                     <div className="flex items-center justify-between mb-6">
-                        <h2 className="font-bold text-lg text-light-text">Konsistensi Harian</h2>
+                        <h2 className="font-bold text-lg text-light-text">Konsistensi Schedule</h2>
                         <span className="text-xs text-medium-text bg-dark-bg px-2 py-1 rounded">30 Hari Terakhir</span>
                     </div>
                     <div style={{ width: '100%', height: 250 }}>

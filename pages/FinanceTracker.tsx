@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { PlusIcon, EditIcon, TrashIcon } from '../components/icons/Icons';
 import { supabase } from '../lib/supabaseClient';
 import { DEFAULT_FINANCE_CATEGORIES } from '../constants';
-import { getFormattedDate, getCurrentMonthName, getHijriDate } from '../lib/dateUtils';
+import { getFormattedDate, getCurrentMonthName, getHijriDate, isSameMonth } from '../lib/dateUtils';
 import { useToast } from '../contexts/ToastContext';
 
 const FinanceTracker: React.FC = () => {
@@ -38,23 +38,7 @@ const FinanceTracker: React.FC = () => {
     // Mengambil label bulan saat ini (Hijriyah atau Masehi sesuai setting)
     const currentMonthLabel = getCurrentMonthName();
 
-    // Helper untuk memfilter data berdasarkan bulan kalender yang aktif
-    const isSameMonth = (recordDateStr: string) => {
-        const pref = localStorage.getItem('date_preference') || 'gregorian';
-        const recordDate = new Date(recordDateStr);
-        const now = new Date();
-
-        if (pref === 'hijri') {
-            // Gunakan perhitungan manual Hijriyah yang sudah diperbaiki untuk mobile
-            const recH = getHijriDate(recordDate);
-            const nowH = getHijriDate(now);
-            return recH.monthIdx === nowH.monthIdx && recH.year === nowH.year;
-        }
-
-        // Default Gregorian
-        return recordDate.getMonth() === now.getMonth() && 
-               recordDate.getFullYear() === now.getFullYear();
-    };
+    // Helper removed, using dateUtils.isSameMonth instead
 
     useEffect(() => {
         const fetchData = async () => {
@@ -411,14 +395,16 @@ const FinanceTracker: React.FC = () => {
                 <h2 className="text-lg font-semibold mb-4 text-light-text">Monitoring Budget ({currentMonthLabel})</h2>
                 <div className="space-y-5">
                     {categories.filter(c => {
+                        const pref = localStorage.getItem('budget_calendar_type') as any || 'gregorian';
                         const spent = records
-                            .filter(r => r.type === 'expense' && r.category === c.name && isSameMonth(r.date))
+                            .filter(r => r.type === 'expense' && r.category === c.name && isSameMonth(r.date, pref))
                             .reduce((sum, r) => sum + r.amount, 0);
                         return c.budget > 0 || spent > 0;
                     }).map(c => {
+                        const pref = localStorage.getItem('budget_calendar_type') as any || 'gregorian';
                         // Hitung pengeluaran kategori ini dengan fungsi isSameMonth yang sadar kalender (Masehi/Hijri)
                         const spent = records
-                            .filter(r => r.type === 'expense' && r.category === c.name && isSameMonth(r.date))
+                            .filter(r => r.type === 'expense' && r.category === c.name && isSameMonth(r.date, pref))
                             .reduce((sum, r) => sum + r.amount, 0);
                         
                         const percentage = c.budget > 0 ? (spent / c.budget) * 100 : 0;

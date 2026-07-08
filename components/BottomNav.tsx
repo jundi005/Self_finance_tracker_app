@@ -68,7 +68,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activePage, setActivePage, isOpen, se
     return () => subscription.unsubscribe();
   }, []);
 
-  const navItems = [
+  const navItems: { page?: Page; label: string; isGroup?: boolean; items?: {page: Page, label: string}[] }[] = [
     { page: 'dashboard', label: 'Dashboard' },
     { page: 'productivity', label: 'Productivity' },
     { page: 'finance', label: 'Finance' },

@@ -205,6 +205,41 @@ const App: React.FC = () => {
                 });
             }
 
+            // Check Schedule Time Blocks
+            const currentDay = now.getDay();
+            const { data: todaySchedules } = await supabase
+                .from('weekly_schedules')
+                .select('*, schedule_time_blocks!inner(*)')
+                .eq('day_of_week', currentDay);
+
+            if (todaySchedules && todaySchedules.length > 0) {
+                const { data: completedSchedules } = await supabase
+                    .from('daily_schedule_logs')
+                    .select('schedule_id')
+                    .eq('date', dateStr)
+                    .eq('is_completed', true);
+                    
+                const completedScheduleIds = new Set(completedSchedules?.map(s => s.schedule_id) || []);
+
+                todaySchedules.forEach(schedule => {
+                    if (completedScheduleIds.has(schedule.id)) return; // Already completed
+                    if (!schedule.schedule_time_blocks.notification_time) return;
+
+                    const [sHour, sMin] = schedule.schedule_time_blocks.notification_time.split(':').map(Number);
+                    if (now.getHours() === sHour && now.getMinutes() >= sMin && now.getMinutes() < sMin + 5) {
+                        const notifKey = `schedule_notif_${schedule.id}_${dateStr}`;
+                        if (!localStorage.getItem(notifKey)) {
+                            triggerNotification(
+                                `Jadwal: ${schedule.activity_name}`,
+                                `Waktunya untuk jadwal "${schedule.activity_name}" sekarang!`,
+                                'info'
+                            );
+                            localStorage.setItem(notifKey, 'true');
+                        }
+                    }
+                });
+            }
+
             const lastReminderStr = localStorage.getItem('last_general_reminder_ts');
             const lastReminder = lastReminderStr ? parseInt(lastReminderStr) : 0;
             const twelveHoursInMs = 12 * 60 * 60 * 1000;

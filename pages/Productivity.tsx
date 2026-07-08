@@ -7,6 +7,9 @@ import {
   Todo,
   Idea,
   Agenda,
+  ScheduleTimeBlock,
+  WeeklySchedule,
+  DailyScheduleLog,
 } from "../types";
 import { DEFAULT_WEEKLY_TASKS, DEFAULT_MONTHLY_TASKS } from "../constants";
 import Card from "../components/Card";
@@ -17,12 +20,13 @@ import { motion, AnimatePresence } from "framer-motion";
 import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 import { getFormattedDate } from "../lib/dateUtils";
 import { sendTelegramMessage } from "../lib/telegram";
+import ScheduleEditor from "../components/ScheduleEditor";
 
 interface ProductivityProps {
   isWidgetMode?: boolean;
 }
 
-type TabType = "daily" | "weekly" | "monthly" | "todo" | "ideas";
+type TabType = "daily" | "schedule" | "weekly" | "monthly" | "todo" | "ideas";
 
 const Productivity: React.FC<ProductivityProps> = ({
   isWidgetMode = false,
@@ -50,6 +54,15 @@ const Productivity: React.FC<ProductivityProps> = ({
   const [todos, setTodos] = useState<Todo[]>([]);
   const [agendas, setAgendas] = useState<Agenda[]>([]);
   const [ideas, setIdeas] = useState<Idea[]>([]);
+
+  // Schedule State
+  const [timeBlocks, setTimeBlocks] = useState<ScheduleTimeBlock[]>([]);
+  const [weeklySchedules, setWeeklySchedules] = useState<WeeklySchedule[]>([]);
+  const [dailyScheduleLogs, setDailyScheduleLogs] = useState<DailyScheduleLog[]>([]);
+
+  // Schedule Editor State
+  const [showScheduleEditor, setShowScheduleEditor] = useState(false);
+  const [currentUser, setCurrentUser] = useState<any>(null);
 
   // Modal State
   const [showAddModal, setShowAddModal] = useState(false);
@@ -133,6 +146,7 @@ const Productivity: React.FC<ProductivityProps> = ({
       setLoading(false);
       return;
     }
+    setCurrentUser(user);
 
     // Fetch Daily
     const { data: dTemplates } = await supabase
@@ -216,7 +230,81 @@ const Productivity: React.FC<ProductivityProps> = ({
       .order("created_at", { ascending: false });
     if (iData) setIdeas(iData);
 
+    // Fetch Schedule
+    const { data: tbData } = await supabase
+      .from("schedule_time_blocks")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("order_index", { ascending: true });
+    if (tbData) setTimeBlocks(tbData);
+
+    const { data: wsData } = await supabase
+      .from("weekly_schedules")
+      .select("*")
+      .eq("user_id", user.id);
+    if (wsData) setWeeklySchedules(wsData);
+
+    const { data: dslData } = await supabase
+      .from("daily_schedule_logs")
+      .select("*")
+      .eq("user_id", user.id)
+      .eq("date", todayStr);
+    if (dslData) setDailyScheduleLogs(dslData);
+
     setLoading(false);
+  };
+
+  const handleToggleScheduleLog = async (
+    scheduleId: string,
+    currentStatus: boolean,
+  ) => {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return;
+
+    const existingLog = dailyScheduleLogs.find((l) => l.schedule_id === scheduleId);
+    const newStatus = !currentStatus;
+
+    if (existingLog) {
+      setDailyScheduleLogs(
+        dailyScheduleLogs.map((l) =>
+          l.id === existingLog.id ? { ...l, is_completed: newStatus } : l,
+        ),
+      );
+      await supabase
+        .from("daily_schedule_logs")
+        .update({ is_completed: newStatus })
+        .eq("id", existingLog.id);
+    } else {
+      const tempId = "temp-" + Date.now();
+      setDailyScheduleLogs([
+        ...dailyScheduleLogs,
+        {
+          id: tempId,
+          user_id: user.id,
+          schedule_id: scheduleId,
+          date: todayStr,
+          is_completed: newStatus,
+          created_at: new Date().toISOString(),
+        },
+      ]);
+      const { data } = await supabase
+        .from("daily_schedule_logs")
+        .insert({
+          user_id: user.id,
+          schedule_id: scheduleId,
+          date: todayStr,
+          is_completed: newStatus,
+        })
+        .select()
+        .single();
+      if (data) {
+        setDailyScheduleLogs((prev) =>
+          prev.map((l) => (l.id === tempId ? data : l)),
+        );
+      }
+    }
   };
 
   useEffect(() => {
@@ -595,6 +683,15 @@ const Productivity: React.FC<ProductivityProps> = ({
           dailyTemplates.length) *
         100
       );
+    } else if (activeTab === "schedule") {
+      const currentDay = now.getDay(); // 0-6
+      const todaySchedules = weeklySchedules.filter((ws) => ws.day_of_week === currentDay);
+      if (todaySchedules.length === 0) return 0;
+      return (
+        (dailyScheduleLogs.filter((l) => l.is_completed).length /
+          todaySchedules.length) *
+        100
+      );
     } else if (activeTab === "weekly") {
       const thisWeekTasks = weeklyTasks.filter(
         (t) => t.week_number === currentWeek,
@@ -669,13 +766,14 @@ const Productivity: React.FC<ProductivityProps> = ({
         </div>
       )}
 
-      <Card className="flex flex-row justify-between items-center gap-4 bg-gradient-to-r from-slate-800 to-slate-800/80 border border-slate-700/50 shadow-md p-4 sm:p-6">
-        <div className="flex-1 w-full">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="font-semibold text-lg text-light-text tracking-tight flex items-center gap-2">
-              Progress{" "}
-              {activeTab === "daily"
-                ? "Hari Ini"
+      <Card className="flex flex-col gap-4 bg-gradient-to-r from-slate-800 to-slate-800/80 border border-slate-700/50 shadow-md p-4 sm:p-6">
+        <div className="flex justify-between items-center w-full">
+          <h2 className="font-semibold text-lg text-light-text tracking-tight flex items-center gap-2">
+            Progress{" "}
+            {activeTab === "daily"
+              ? "Hari Ini"
+              : activeTab === "schedule"
+                ? "Schedule Harian"
                 : activeTab === "weekly"
                   ? "Minggu Ini"
                   : activeTab === "monthly"
@@ -683,24 +781,28 @@ const Productivity: React.FC<ProductivityProps> = ({
                     : activeTab === "todo"
                       ? "To-Do List"
                       : "Ideas"}
-            </h2>
+          </h2>
+          <div className="flex items-center gap-4">
             <span className="font-bold text-2xl text-primary drop-shadow-sm">
               {progress.toFixed(0)}%
             </span>
+            <button
+              onClick={handleOpenAddModal}
+              className="flex-shrink-0 flex items-center justify-center w-10 h-10 sm:w-12 sm:h-12 bg-primary rounded-full hover:bg-primary-dark hover:scale-105 transition-all shadow-md text-white"
+            >
+              <PlusIcon />
+            </button>
           </div>
+        </div>
+        <div className="w-full">
           <ProgressBar progress={progress} />
         </div>
-        <button
-          onClick={handleOpenAddModal}
-          className="flex-shrink-0 flex items-center justify-center w-14 h-14 bg-primary rounded-full hover:bg-primary-dark hover:scale-105 transition-all shadow-lg text-white"
-        >
-          <PlusIcon />
-        </button>
       </Card>
 
-      <div className="flex space-x-1 p-1.5 bg-slate-800/40 rounded-xl mb-6 overflow-x-auto custom-scrollbar border border-slate-700/50">
+      <div className="flex w-full space-x-1 p-1.5 bg-slate-800/40 rounded-xl mb-6 overflow-x-auto custom-scrollbar border border-slate-700/50">
         {[
-          { id: "daily", label: "Daily Checklist" },
+          { id: "schedule", label: "Schedule" },
+          { id: "daily", label: "Checklist" },
           { id: "weekly", label: "Weekly" },
           { id: "monthly", label: "Monthly" },
           { id: "todo", label: "To-Do List" },
@@ -708,7 +810,7 @@ const Productivity: React.FC<ProductivityProps> = ({
         ].map((tab) => (
           <button
             key={tab.id}
-            className={`flex-1 py-2.5 px-4 text-sm font-semibold rounded-lg transition-all whitespace-nowrap ${
+            className={`flex-1 min-w-[100px] py-2.5 px-4 text-sm font-semibold rounded-lg transition-all whitespace-nowrap ${
               activeTab === tab.id
                 ? "bg-slate-700 text-white shadow-sm"
                 : "text-slate-400 hover:text-slate-200 hover:bg-slate-700/40"
@@ -1094,6 +1196,83 @@ const Productivity: React.FC<ProductivityProps> = ({
         </div>
       )}
 
+      {activeTab === "schedule" && (
+        <div className="space-y-8">
+          <Card className="bg-slate-800/60 border border-slate-700/50">
+            <h3 className="text-xl font-bold text-light-text mb-4">Schedule Hari Ini</h3>
+            <div className="space-y-3">
+              {timeBlocks.length > 0 ? (
+                timeBlocks.map((block) => {
+                  const currentDay = now.getDay();
+                  const schedule = weeklySchedules.find(ws => ws.time_block_id === block.id && ws.day_of_week === currentDay);
+                  if (!schedule || !schedule.activity_name) return null;
+                  
+                  const log = dailyScheduleLogs.find(l => l.schedule_id === schedule.id);
+                  const isChecked = log ? log.is_completed : false;
+
+                  return (
+                    <div key={block.id} className="flex items-center p-3 rounded-lg bg-slate-700/30 border border-slate-700/50 transition-colors hover:bg-slate-700/50">
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={() => handleToggleScheduleLog(schedule.id, isChecked)}
+                        className="h-5 w-5 rounded-md border-2 bg-transparent border-slate-500 text-primary focus:ring-primary focus:ring-offset-slate-800 mr-4 cursor-pointer hover:border-primary checked:border-primary transition-all"
+                      />
+                      <div>
+                        <h4 className={`font-semibold text-lg ${isChecked ? "line-through text-slate-500" : "text-light-text"}`}>{schedule.activity_name}</h4>
+                        <p className="text-xs font-medium text-primary-light/80">{block.block_name}</p>
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <p className="text-medium-text text-sm">Belum ada schedule yang diatur. Silakan tambahkan blok waktu dan schedule melalui tombol Edit Schedule.</p>
+              )}
+            </div>
+          </Card>
+
+          <Card className="overflow-x-auto p-0 border border-slate-700/50">
+            <div className="w-[1380px] p-4 bg-slate-800/80 border-b border-slate-700/50 flex justify-between items-center">
+               <h3 className="text-lg font-bold text-light-text">Schedule Lengkap (Mingguan)</h3>
+               <button 
+                  onClick={() => setShowScheduleEditor(true)}
+                  className="px-3 py-1.5 bg-primary/20 text-primary-light hover:bg-primary/40 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
+                >
+                  <EditIcon />
+                  Edit Schedule
+                </button>
+            </div>
+            <table className="w-[1380px] text-center border-collapse min-w-max">
+              <thead>
+                <tr className="bg-slate-700/50 text-light-text text-sm">
+                  <th className="p-3 border border-slate-700/50">WAKTU</th>
+                  {['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'].map(day => (
+                    <th key={day} className="p-3 border border-slate-700/50 font-semibold">{day}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {timeBlocks.map((block) => (
+                  <tr key={block.id} className="border-b border-slate-700/50 text-sm">
+                    <td className="p-3 border border-slate-700/50 font-semibold bg-slate-800/50 text-light-text whitespace-nowrap">
+                      {block.block_name}
+                    </td>
+                    {[0, 1, 2, 3, 4, 5, 6].map(dayIdx => {
+                      const schedule = weeklySchedules.find(ws => ws.time_block_id === block.id && ws.day_of_week === dayIdx);
+                      return (
+                        <td key={dayIdx} className="p-2 border border-slate-700/50 bg-slate-800/30 text-light-text/90">
+                          {schedule ? schedule.activity_name : ''}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+        </div>
+      )}
+
       {activeTab === "ideas" && (
         <div className="space-y-4">
           <AnimatePresence>
@@ -1317,6 +1496,16 @@ const Productivity: React.FC<ProductivityProps> = ({
             </div>
           </motion.div>
         </div>
+      )}
+
+      {showScheduleEditor && currentUser && (
+        <ScheduleEditor
+          timeBlocks={timeBlocks}
+          weeklySchedules={weeklySchedules}
+          user={currentUser}
+          onClose={() => setShowScheduleEditor(false)}
+          onUpdate={fetchData}
+        />
       )}
     </div>
   );

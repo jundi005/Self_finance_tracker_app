@@ -171,3 +171,31 @@ export interface WalletTransfer {
     amount: number;
     created_at: string;
 }
+
+export interface ScheduleTimeBlock {
+  id: string;
+  user_id: string;
+  block_name: string;
+  order_index: number;
+  notification_time?: string;
+  created_at: string;
+}
+
+export interface WeeklySchedule {
+  id: string;
+  user_id: string;
+  time_block_id: string;
+  day_of_week: number;
+  activity_name: string;
+  category_color?: string;
+  created_at: string;
+}
+
+export interface DailyScheduleLog {
+  id: string;
+  user_id: string;
+  schedule_id: string;
+  date: string;
+  is_completed: boolean;
+  created_at: string;
+}
