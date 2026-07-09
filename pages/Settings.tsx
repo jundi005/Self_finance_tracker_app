@@ -249,7 +249,7 @@ const Settings: React.FC = () => {
                 await fetch('/api/update-profile', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ userId: currentUser.id, telegramChatId })
+                    body: JSON.stringify({ userId: currentUser.id, telegramChatId, telegramBotToken })
                 });
             } catch (err) {
                 console.error("Failed to update profile via API:", err);

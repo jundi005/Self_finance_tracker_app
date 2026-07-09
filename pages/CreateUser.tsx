@@ -106,6 +106,8 @@ CREATE TABLE profiles (
     status TEXT DEFAULT 'trial',
     trial_ends_at TIMESTAMP WITH TIME ZONE,
     premium_ends_at TIMESTAMP WITH TIME ZONE,
+    telegram_chat_id TEXT,
+    telegram_bot_token TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 

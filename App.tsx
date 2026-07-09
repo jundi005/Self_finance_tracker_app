@@ -368,8 +368,9 @@ const App: React.FC = () => {
         saveNotification(title, body, type);
 
         // --- TELEGRAM NOTIFICATION ---
-        const message = `<b>${title}</b>\n\n${body}`;
-        sendTelegramMessage(message);
+        // Dipindahkan ke server.ts agar berjalan di background
+        // const message = `<b>${title}</b>\n\n${body}`;
+        // sendTelegramMessage(message);
     };
 
     const intervalId = setInterval(checkNotifications, 60000);

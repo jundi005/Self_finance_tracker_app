@@ -78,45 +78,68 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({ onClose, onUpdat
     }
   };
 
-  const handleSave = async () => {
+    const handleSave = async () => {
     setLoading(true);
     try {
-      // Delete old data
-      await supabase.from('weekly_schedules').delete().eq('user_id', user.id);
-      await supabase.from('schedule_time_blocks').delete().eq('user_id', user.id);
+      // blocksToDelete: in timeBlocks but not in localBlocks
+      const blocksToDelete = timeBlocks.filter(ob => !localBlocks.find(lb => lb.id === ob.id));
+      // blocksToUpdate: in both
+      const blocksToUpdate = localBlocks.filter(lb => timeBlocks.find(ob => ob.id === lb.id));
+      // blocksToInsert: in localBlocks but not in timeBlocks
+      const blocksToInsert = localBlocks.filter(lb => !timeBlocks.find(ob => ob.id === lb.id));
 
-      // Insert blocks
-      const blocksToInsert = localBlocks.map((b, i) => ({
-        user_id: user.id,
-        block_name: b.block_name,
-        order_index: i,
-        notification_time: b.notification_time || null
+      if (blocksToDelete.length > 0) {
+          await supabase.from('schedule_time_blocks').delete().in('id', blocksToDelete.map(b => b.id));
+      }
+
+      const newIdMapping = {}; // temp ID to real ID
+
+      for (let i = 0; i < blocksToInsert.length; i++) {
+          const b = blocksToInsert[i];
+          const { data } = await supabase.from('schedule_time_blocks').insert({
+              user_id: user.id,
+              block_name: b.block_name,
+              order_index: localBlocks.findIndex(lb => lb.id === b.id),
+              notification_time: b.notification_time || null
+          }).select().single();
+          if (data) {
+              newIdMapping[b.id] = data.id;
+          }
+      }
+
+      for (let i = 0; i < blocksToUpdate.length; i++) {
+          const b = blocksToUpdate[i];
+          await supabase.from('schedule_time_blocks').update({
+              block_name: b.block_name,
+              order_index: localBlocks.findIndex(lb => lb.id === b.id),
+              notification_time: b.notification_time || null
+          }).eq('id', b.id);
+      }
+
+      // Schedules
+      const schedulesToDelete = weeklySchedules.filter(os => !localSchedules.find(ls => ls.id === os.id));
+      const schedulesToUpdate = localSchedules.filter(ls => weeklySchedules.find(os => os.id === ls.id));
+      const schedulesToInsert = localSchedules.filter(ls => !weeklySchedules.find(os => os.id === ls.id));
+
+      if (schedulesToDelete.length > 0) {
+          await supabase.from('weekly_schedules').delete().in('id', schedulesToDelete.map(s => s.id));
+      }
+
+      for (const s of schedulesToUpdate) {
+          await supabase.from('weekly_schedules').update({
+              activity_name: s.activity_name
+          }).eq('id', s.id);
+      }
+
+      const finalSchedulesToInsert = schedulesToInsert.map(s => ({
+          user_id: user.id,
+          time_block_id: newIdMapping[s.time_block_id] || s.time_block_id,
+          day_of_week: s.day_of_week,
+          activity_name: s.activity_name
       }));
 
-      if (blocksToInsert.length > 0) {
-        const { data: insertedBlocks } = await supabase.from('schedule_time_blocks').insert(blocksToInsert).select();
-        
-        if (insertedBlocks) {
-          const schedulesToInsert = [];
-          for (let i = 0; i < localBlocks.length; i++) {
-            const oldId = localBlocks[i].id;
-            const newId = insertedBlocks[i].id;
-            
-            const schedulesForBlock = localSchedules.filter(s => s.time_block_id === oldId);
-            for (const s of schedulesForBlock) {
-              schedulesToInsert.push({
-                user_id: user.id,
-                time_block_id: newId,
-                day_of_week: s.day_of_week,
-                activity_name: s.activity_name
-              });
-            }
-          }
-
-          if (schedulesToInsert.length > 0) {
-            await supabase.from('weekly_schedules').insert(schedulesToInsert);
-          }
-        }
+      if (finalSchedulesToInsert.length > 0) {
+          await supabase.from('weekly_schedules').insert(finalSchedulesToInsert);
       }
 
       onUpdate();
