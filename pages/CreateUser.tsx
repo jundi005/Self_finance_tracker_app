@@ -1,14 +1,15 @@
-
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import Card from '../components/Card';
-import { UserPlusIcon } from '../components/icons/Icons';
 
 interface Profile {
     id: string;
     email: string;
     full_name: string;
-    is_approved: boolean;
+    role: string;
+    status: string;
+    trial_ends_at: string;
+    premium_ends_at: string;
     created_at: string;
 }
 
@@ -17,6 +18,30 @@ const CreateUser: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [needsSql, setNeedsSql] = useState(false);
+
+  const getStatus = (profile: Profile) => {
+      if (profile.role === 'admin') return { text: 'Admin', color: 'bg-purple-500/20 text-purple-400' };
+      if (profile.status === 'premium') {
+          if (profile.premium_ends_at) {
+              const ends = new Date(profile.premium_ends_at);
+              const now = new Date();
+              if (now > ends) return { text: 'Premium Habis', color: 'bg-orange-500/20 text-orange-400' };
+              const diffDays = Math.ceil((ends.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+              return { text: `Premium (${diffDays} hari lagi)`, color: 'bg-emerald-500/20 text-emerald-400' };
+          }
+          return { text: 'Premium', color: 'bg-emerald-500/20 text-emerald-400' };
+      }
+      
+      if (profile.status === 'trial') {
+          const ends = new Date(profile.trial_ends_at);
+          const now = new Date();
+          if (now > ends) return { text: 'Trial Habis', color: 'bg-red-500/20 text-red-400' };
+          const diffDays = Math.ceil((ends.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+          return { text: `Trial (${diffDays} hari)`, color: 'bg-blue-500/20 text-blue-400' };
+      }
+      
+      return { text: 'Expired', color: 'bg-red-500/20 text-red-400' };
+  };
 
   const fetchProfiles = async () => {
       setLoading(true);
@@ -43,23 +68,44 @@ const CreateUser: React.FC = () => {
       fetchProfiles();
   }, []);
 
-  const handleToggleApproval = async (id: string, currentStatus: boolean) => {
+  const handleActivatePremium = async (id: string, currentStatus: string) => {
       try {
-          const { error } = await supabase.from('profiles').update({ is_approved: !currentStatus }).eq('id', id);
+          const newStatus = currentStatus === 'premium' ? 'trial' : 'premium';
+          const updateData: any = { status: newStatus };
+          
+          if (newStatus === 'premium') {
+              const d = new Date();
+              d.setDate(d.getDate() + 30);
+              updateData.premium_ends_at = d.toISOString();
+          } else {
+              updateData.premium_ends_at = null;
+          }
+          
+          const { error } = await supabase.from('profiles').update(updateData).eq('id', id);
           if (error) throw error;
-          setProfiles(profiles.map(p => p.id === id ? { ...p, is_approved: !currentStatus } : p));
+          
+          setProfiles(profiles.map(p => {
+              if (p.id === id) {
+                  return { ...p, status: newStatus, premium_ends_at: updateData.premium_ends_at };
+              }
+              return p;
+          }));
       } catch (e: any) {
           alert('Gagal mengubah status: ' + e.message);
       }
   };
 
-  const sqlCode = `
--- 1. Buat tabel profiles
-CREATE TABLE IF NOT EXISTS profiles (
+  const sqlCode = `-- 1. Buat tabel profiles (Hapus yang lama jika ada)
+DROP TABLE IF EXISTS profiles CASCADE;
+
+CREATE TABLE profiles (
     id UUID REFERENCES auth.users(id) ON DELETE CASCADE PRIMARY KEY,
     email TEXT,
     full_name TEXT,
-    is_approved BOOLEAN DEFAULT FALSE,
+    role TEXT DEFAULT 'user',
+    status TEXT DEFAULT 'trial',
+    trial_ends_at TIMESTAMP WITH TIME ZONE,
+    premium_ends_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -80,12 +126,14 @@ CREATE POLICY "Admin can update profiles" ON profiles
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS trigger AS $$
 BEGIN
-  INSERT INTO public.profiles (id, email, full_name, is_approved)
+  INSERT INTO public.profiles (id, email, full_name, role, status, trial_ends_at)
   VALUES (
     new.id, 
     new.email, 
     new.raw_user_meta_data->>'full_name',
-    CASE WHEN new.email = 'assuddy005@gmail.com' THEN true ELSE false END
+    CASE WHEN new.email = 'assuddy005@gmail.com' THEN 'admin' ELSE 'user' END,
+    CASE WHEN new.email = 'assuddy005@gmail.com' THEN 'premium' ELSE 'trial' END,
+    NOW() + INTERVAL '30 days'
   );
   RETURN new;
 END;
@@ -95,7 +143,7 @@ DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE PROCEDURE public.handle_new_user();
-  `;
+`;
 
   if (needsSql) {
       return (
@@ -155,17 +203,17 @@ CREATE TRIGGER on_auth_user_created
                                     <td className="p-4 text-sm text-medium-text">{profile.email}</td>
                                     <td className="p-4 text-sm text-medium-text">{new Date(profile.created_at).toLocaleDateString('id-ID')}</td>
                                     <td className="p-4 text-sm">
-                                        <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${profile.is_approved ? 'bg-emerald-500/20 text-emerald-400' : 'bg-yellow-500/20 text-yellow-400'}`}>
-                                            {profile.is_approved ? 'Disetujui' : 'Menunggu'}
+                                        <span className={`px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap ${getStatus(profile).color}`}>
+                                            {getStatus(profile).text}
                                         </span>
                                     </td>
                                     <td className="p-4 text-sm text-right">
                                         {profile.email !== 'assuddy005@gmail.com' && (
                                             <button
-                                                onClick={() => handleToggleApproval(profile.id, profile.is_approved)}
-                                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${profile.is_approved ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30' : 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30'}`}
+                                                onClick={() => handleActivatePremium(profile.id, profile.status)}
+                                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${profile.status === 'premium' ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30' : 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30'}`}
                                             >
-                                                {profile.is_approved ? 'Cabut Akses' : 'Setujui Akses'}
+                                                {profile.status === 'premium' ? 'Cabut Premium' : 'Aktivasi Premium'}
                                             </button>
                                         )}
                                     </td>
