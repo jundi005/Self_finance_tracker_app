@@ -13,6 +13,9 @@ const DebtTracker: React.FC = () => {
     const [selectedDebt, setSelectedDebt] = useState<Debt | null>(null);
     const [paymentAmount, setPaymentAmount] = useState<number | ''>('');
     const [showPaymentForm, setShowPaymentForm] = useState(false);
+    const [addToFinance, setAddToFinance] = useState(false);
+    const [paymentAddToFinance, setPaymentAddToFinance] = useState(false);
+    const [paymentWalletAccountId, setPaymentWalletAccountId] = useState<string>('');
     
     // Form state
     const [personName, setPersonName] = useState('');
@@ -40,6 +43,7 @@ const DebtTracker: React.FC = () => {
                 setAccounts(accountsRes.data);
                 if (accountsRes.data.length > 0) {
                     setWalletAccountId(accountsRes.data[0].id);
+                    setPaymentWalletAccountId(accountsRes.data[0].id);
                 }
             }
         }
@@ -72,30 +76,26 @@ const DebtTracker: React.FC = () => {
         if (!error && data) {
             setDebts([data, ...debts]);
             
-            // Create finance record
-            // If type is 'receivable' (Piutang - I lend money), it's an expense
-            // If type is 'payable' (Hutang - I borrow money), it's an income
-            const financeType = type === 'receivable' ? 'expense' : 'income';
-            const financeRecord = {
-                date: new Date().toLocaleDateString('en-CA'),
-                type: financeType,
-                category: 'Debt',
-                amount: Number(amount),
-                notes: `${type === 'receivable' ? 'Piutang ke' : 'Hutang dari'} ${personName} ${notes ? '- ' + notes : ''}`,
-                wallet_account_id: walletAccountId,
-                user_id: user.id,
-            };
-
-            const { error: financeError } = await supabase.from('finance_records').insert(financeRecord);
-            if (financeError) console.error("Error adding finance record:", financeError);
-
-            // Update wallet balance
-            const accountToUpdate = accounts.find(acc => acc.id === walletAccountId);
-            if (accountToUpdate) {
-                const newBalance = financeType === 'income' ? accountToUpdate.balance + Number(amount) : accountToUpdate.balance - Number(amount);
-                const { error: accountError } = await supabase.from('wallet_accounts').update({ balance: newBalance }).eq('id', walletAccountId);
-                if (accountError) console.error("Error updating balance:", accountError);
-                else setAccounts(prev => prev.map(acc => acc.id === walletAccountId ? { ...acc, balance: newBalance } : acc));
+            if (addToFinance && walletAccountId) {
+                const financeType = type === 'receivable' ? 'expense' : 'income';
+                const financeRecord = {
+                    date: new Date().toLocaleDateString('en-CA'),
+                    type: financeType,
+                    category: 'Debt',
+                    amount: Number(amount),
+                    notes: `${type === 'receivable' ? 'Piutang ke' : 'Hutang dari'} ${personName} ${notes ? '- ' + notes : ''}`,
+                    wallet_account_id: walletAccountId,
+                    user_id: user.id,
+                };
+                const { error: financeError } = await supabase.from('finance_records').insert(financeRecord);
+                if (financeError) console.error("Error adding finance record:", financeError);
+                const accountToUpdate = accounts.find(acc => acc.id === walletAccountId);
+                if (accountToUpdate) {
+                    const newBalance = financeType === 'income' ? accountToUpdate.balance + Number(amount) : accountToUpdate.balance - Number(amount);
+                    const { error: accountError } = await supabase.from('wallet_accounts').update({ balance: newBalance }).eq('id', walletAccountId);
+                    if (accountError) console.error("Error updating balance:", accountError);
+                    else setAccounts(prev => prev.map(acc => acc.id === walletAccountId ? { ...acc, balance: newBalance } : acc));
+                }
             }
 
             setShowForm(false);
@@ -118,12 +118,7 @@ const DebtTracker: React.FC = () => {
         setDebtToDelete(null);
     };
 
-    const handleMarkPaid = async (id: string) => {
-        const { error } = await supabase.from('debts').update({ status: 'paid', remaining_amount: 0 }).eq('id', id);
-        if (!error) {
-            setDebts(debts.map(d => d.id === id ? { ...d, status: 'paid', remaining_amount: 0 } : d));
-        }
-    };
+
 
     const handlePartialPayment = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -143,6 +138,32 @@ const DebtTracker: React.FC = () => {
             .eq('id', selectedDebt.id);
 
         if (!error) {
+            if (paymentAddToFinance && paymentWalletAccountId) {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (user) {
+                    const financeType = selectedDebt.type === 'receivable' ? 'income' : 'expense';
+                    const financeRecord = {
+                        date: new Date().toLocaleDateString('en-CA'),
+                        type: financeType,
+                        category: 'Debt',
+                        amount: Number(paymentAmount),
+                        notes: `Pembayaran ${selectedDebt.type === 'receivable' ? 'Piutang dari' : 'Hutang ke'} ${selectedDebt.person_name}`,
+                        wallet_account_id: paymentWalletAccountId,
+                        user_id: user.id,
+                    };
+                    const { error: financeError } = await supabase.from('finance_records').insert(financeRecord);
+                    if (financeError) console.error("Error adding finance record:", financeError);
+                    
+                    const accountToUpdate = accounts.find(acc => acc.id === paymentWalletAccountId);
+                    if (accountToUpdate) {
+                        const newBalance = financeType === 'income' ? accountToUpdate.balance + Number(paymentAmount) : accountToUpdate.balance - Number(paymentAmount);
+                        const { error: accountError } = await supabase.from('wallet_accounts').update({ balance: newBalance }).eq('id', paymentWalletAccountId);
+                        if (accountError) console.error("Error updating balance:", accountError);
+                        else setAccounts(prev => prev.map(acc => acc.id === paymentWalletAccountId ? { ...acc, balance: newBalance } : acc));
+                    }
+                }
+            }
+
             setDebts(debts.map(d => d.id === selectedDebt.id ? { ...d, remaining_amount: newRemaining, status } : d));
             setShowPaymentForm(false);
             setSelectedDebt(null);
@@ -166,7 +187,7 @@ const DebtTracker: React.FC = () => {
     return (
         <div className="space-y-6 pb-10">
             <div className="flex justify-between items-center">
-                <h1 className="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-primary-light to-primary tracking-tight">Debt</h1>
+                <h1 className="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-primary-light to-primary tracking-tight">Debt Tracker</h1>
                 <button 
                     onClick={() => setShowForm(!showForm)}
                     className="p-2 bg-primary text-white rounded-full hover:bg-primary-dark transition-colors shadow-lg"
@@ -284,6 +305,18 @@ const DebtTracker: React.FC = () => {
                                         />
                                     </div>
                                 </div>
+                                <div className="flex items-center gap-2 pt-2">
+                                    <input 
+                                        type="checkbox" 
+                                        checked={addToFinance} 
+                                        onChange={e => setAddToFinance(e.target.checked)} 
+                                        className="rounded border-slate-700 bg-dark-accent text-primary focus:ring-primary"
+                                        id="addToFinance"
+                                    />
+                                    <label htmlFor="addToFinance" className="text-sm text-medium-text cursor-pointer">
+                                        Tambahkan {type === 'receivable' ? 'pengeluaran piutang' : 'pemasukan hutang'} {personName ? `ke/dari ${personName}` : 'ini'} di finance?
+                                    </label>
+                                </div>
                                 <div className="flex justify-end pt-2">
                                     <button type="submit" className="bg-primary hover:bg-primary-dark text-white px-6 py-2.5 rounded-xl font-bold transition-all shadow-lg shadow-primary/20">
                                         Simpan
@@ -367,7 +400,8 @@ const DebtTracker: React.FC = () => {
                                             {debt.status === 'active' && (
                                                 <>
                                                     <button 
-                                                        onClick={() => {
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
                                                             setShowPaymentForm(!showPaymentForm);
                                                             setPaymentAmount('');
                                                             setDebtToDelete(null);
@@ -377,7 +411,12 @@ const DebtTracker: React.FC = () => {
                                                         Bayar Sebagian
                                                     </button>
                                                     <button 
-                                                        onClick={() => handleMarkPaid(debt.id)}
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setShowPaymentForm(true);
+                                                            setPaymentAmount(debt.remaining_amount);
+                                                            setDebtToDelete(null);
+                                                        }}
                                                         className="px-4 py-2 bg-primary/10 text-primary-light hover:bg-primary/20 border border-primary/20 rounded-lg font-medium transition-all text-sm shadow-sm"
                                                     >
                                                         Tandai Lunas
@@ -387,13 +426,13 @@ const DebtTracker: React.FC = () => {
                                             {debtToDelete === debt.id ? (
                                                 <div className="flex gap-2 w-full sm:w-auto mt-2 sm:mt-0">
                                                     <button 
-                                                        onClick={confirmDelete}
+                                                        onClick={(e) => { e.stopPropagation(); confirmDelete(); }}
                                                         className="px-4 py-2 bg-red-500/20 text-red-400 hover:bg-red-500/30 border border-red-500/30 rounded-lg font-medium transition-all text-sm shadow-sm flex-1 sm:flex-none"
                                                     >
                                                         Yakin Hapus?
                                                     </button>
                                                     <button 
-                                                        onClick={() => setDebtToDelete(null)}
+                                                        onClick={(e) => { e.stopPropagation(); setDebtToDelete(null); }}
                                                         className="px-4 py-2 bg-slate-800 text-light-text hover:bg-slate-700 border border-slate-700 rounded-lg font-medium transition-all text-sm shadow-sm flex-1 sm:flex-none"
                                                     >
                                                         Batal
@@ -401,7 +440,8 @@ const DebtTracker: React.FC = () => {
                                                 </div>
                                             ) : (
                                                 <button 
-                                                    onClick={() => {
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
                                                         setDebtToDelete(debt.id);
                                                         setShowPaymentForm(false);
                                                     }}
@@ -420,7 +460,7 @@ const DebtTracker: React.FC = () => {
                                                     exit={{ opacity: 0, height: 0 }}
                                                     className="overflow-hidden"
                                                 >
-                                                    <form onSubmit={handlePartialPayment} className="flex flex-col sm:flex-row gap-3 items-end bg-slate-800/30 p-4 rounded-xl border border-slate-700/30">
+                                                    <form onSubmit={handlePartialPayment} onClick={e => e.stopPropagation()} className="flex flex-col gap-3 bg-slate-800/30 p-4 rounded-xl border border-slate-700/30">
                                                         <div className="flex-1 w-full">
                                                             <label className="block text-sm font-medium text-slate-300 mb-1.5">Jumlah Pembayaran (Rp)</label>
                                                             <input 
@@ -433,7 +473,33 @@ const DebtTracker: React.FC = () => {
                                                                 max={debt.remaining_amount}
                                                             />
                                                         </div>
-                                                        <div className="flex gap-2 w-full sm:w-auto">
+                                                        <div className="flex items-center gap-2">
+                                                            <input 
+                                                                type="checkbox" 
+                                                                checked={paymentAddToFinance} 
+                                                                onChange={e => setPaymentAddToFinance(e.target.checked)} 
+                                                                className="rounded border-slate-700 bg-dark-accent text-primary focus:ring-primary"
+                                                                id={`paymentAddToFinance-${debt.id}`}
+                                                            />
+                                                            <label htmlFor={`paymentAddToFinance-${debt.id}`} className="text-sm text-medium-text cursor-pointer">
+                                                                Tambahkan {debt.type === 'receivable' ? 'pemasukan piutang' : 'pengeluaran hutang'} {debt.person_name} di finance?
+                                                            </label>
+                                                        </div>
+                                                        {paymentAddToFinance && (
+                                                            <div className="flex-1 w-full">
+                                                                <label className="block text-sm font-medium text-slate-300 mb-1.5">Pilih Rekening</label>
+                                                                <select
+                                                                    value={paymentWalletAccountId}
+                                                                    onChange={e => setPaymentWalletAccountId(e.target.value)}
+                                                                    className="w-full p-2.5 rounded-xl bg-dark-accent text-light-text border border-slate-700 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all"
+                                                                    required
+                                                                >
+                                                                    <option value="" disabled>Pilih Rekening</option>
+                                                                    {accounts.map(acc => <option key={acc.id} value={acc.id}>{acc.name} (Rp {acc.balance.toLocaleString('id-ID')})</option>)}
+                                                                </select>
+                                                            </div>
+                                                        )}
+                                                        <div className="flex gap-2 w-full sm:justify-end mt-2">
                                                             <button 
                                                                 type="button"
                                                                 onClick={() => {

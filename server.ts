@@ -141,9 +141,25 @@ const notifiedKeys = new Set();
 
 async function checkNotifications() {
     try {
-        const now = new Date();
-        const dateStr = now.toLocaleDateString('en-CA');
-        const currentDay = now.getDay();
+        // Use Asia/Jakarta timezone for checking since user is likely in Indonesia based on app language
+        const options: Intl.DateTimeFormatOptions = { timeZone: 'Asia/Jakarta', hour12: false };
+        const formatter = new Intl.DateTimeFormat('en-US', { ...options, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        
+        // This gives us a string like "MM/DD/YYYY, HH:mm:ss" in Jakarta time
+        const parts = formatter.formatToParts(new Date());
+        const getPart = (type: string) => parts.find(p => p.type === type)?.value;
+        
+        const year = getPart('year');
+        const month = getPart('month');
+        const day = getPart('day');
+        const hour = parseInt(getPart('hour') || '0', 10);
+        const minute = parseInt(getPart('minute') || '0', 10);
+        
+        const dateStr = `${year}-${month}-${day}`;
+        // Note: getDay() gives day of week (0-6) where 0 is Sunday.
+        // We have to parse it manually if we want Jakarta day of week.
+        const jktDate = new Date(`${year}-${month}-${day}T00:00:00Z`);
+        const currentDay = jktDate.getDay();
         
         // Fetch users with telegram config
         const { data: users, error: usersError } = await supabase
@@ -194,7 +210,7 @@ async function checkNotifications() {
                     if (!sched.schedule_time_blocks.notification_time) continue;
 
                     const [sHour, sMin] = sched.schedule_time_blocks.notification_time.split(':').map(Number);
-                    if (now.getHours() === sHour && now.getMinutes() >= sMin && now.getMinutes() < sMin + 5) {
+                    if (hour === sHour && minute >= sMin && minute < sMin + 5) {
                         const key = `sched_${sched.id}_${dateStr}`;
                         if (!notifiedKeys.has(key)) {
                             notifiedKeys.add(key);
@@ -215,14 +231,20 @@ async function checkNotifications() {
 
             if (todos) {
                 for (const todo of todos) {
-                    const dueDateTime = new Date(`${todo.due_date}T${todo.reminder_time}`);
-                    const diffMins = (dueDateTime.getTime() - now.getTime()) / 60000;
-                    
-                    if (diffMins > 0 && diffMins <= 6) {
-                        const key = `todo_${todo.id}_${dateStr}`;
-                        if (!notifiedKeys.has(key)) {
-                            notifiedKeys.add(key);
-                            await sendMsg(`<b>Tugas Segera: ${todo.text}</b>\n\nAkan jatuh tempo dalam 5 menit!`);
+                    // Compare simply by seeing if the target time is within 5 minutes ahead of our current Jakarta time
+                    if (todo.due_date === dateStr && todo.reminder_time) {
+                        const [tHour, tMin] = todo.reminder_time.split(':').map(Number);
+                        const currentTotalMins = hour * 60 + minute;
+                        const targetTotalMins = tHour * 60 + tMin;
+                        
+                        const diffMins = targetTotalMins - currentTotalMins;
+                        
+                        if (diffMins > 0 && diffMins <= 5) {
+                            const key = `todo_${todo.id}_${dateStr}`;
+                            if (!notifiedKeys.has(key)) {
+                                notifiedKeys.add(key);
+                                await sendMsg(`<b>Tugas Segera: ${todo.text}</b>\n\nAkan jatuh tempo dalam ${diffMins} menit!`);
+                            }
                         }
                     }
                 }

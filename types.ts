@@ -75,6 +75,7 @@ export interface FinanceRecord {
   amount: number;
   notes: string;
   wallet_account_id: string;
+  is_unbudgeted?: boolean;
   created_at: string;
 }
 

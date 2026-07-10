@@ -54,27 +54,20 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({ onClose, onUpdat
   const handleUpdateSchedule = (timeBlockId: string, dayOfWeek: number, activityName: string) => {
     const existingIndex = localSchedules.findIndex(s => s.time_block_id === timeBlockId && s.day_of_week === dayOfWeek);
     
-    if (activityName.trim() === "") {
-      if (existingIndex >= 0) {
-        const newSchedules = [...localSchedules];
-        newSchedules.splice(existingIndex, 1);
-        setLocalSchedules(newSchedules);
-      }
-      return;
-    }
-
     if (existingIndex >= 0) {
       const newSchedules = [...localSchedules];
       newSchedules[existingIndex].activity_name = activityName;
       setLocalSchedules(newSchedules);
     } else {
-      setLocalSchedules([...localSchedules, {
-        id: "temp-s-" + Date.now() + Math.random(),
-        user_id: user.id,
-        time_block_id: timeBlockId,
-        day_of_week: dayOfWeek,
-        activity_name: activityName
-      }]);
+      if (activityName.trim() !== "") {
+        setLocalSchedules([...localSchedules, {
+          id: "temp-s-" + Date.now() + Math.random(),
+          user_id: user.id,
+          time_block_id: timeBlockId,
+          day_of_week: dayOfWeek,
+          activity_name: activityName
+        }]);
+      }
     }
   };
 
@@ -117,9 +110,11 @@ export const ScheduleEditor: React.FC<ScheduleEditorProps> = ({ onClose, onUpdat
       }
 
       // Schedules
-      const schedulesToDelete = weeklySchedules.filter(os => !localSchedules.find(ls => ls.id === os.id));
-      const schedulesToUpdate = localSchedules.filter(ls => weeklySchedules.find(os => os.id === ls.id));
-      const schedulesToInsert = localSchedules.filter(ls => !weeklySchedules.find(os => os.id === ls.id));
+      const validLocalSchedules = localSchedules.filter(s => s.activity_name?.trim() !== "");
+      
+      const schedulesToDelete = weeklySchedules.filter(os => !validLocalSchedules.find(ls => ls.id === os.id));
+      const schedulesToUpdate = validLocalSchedules.filter(ls => weeklySchedules.find(os => os.id === ls.id));
+      const schedulesToInsert = validLocalSchedules.filter(ls => !weeklySchedules.find(os => os.id === ls.id));
 
       if (schedulesToDelete.length > 0) {
           await supabase.from('weekly_schedules').delete().in('id', schedulesToDelete.map(s => s.id));

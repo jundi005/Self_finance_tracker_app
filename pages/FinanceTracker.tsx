@@ -20,6 +20,7 @@ const FinanceTracker: React.FC = () => {
     const [amount, setAmount] = useState('');
     const [category, setCategory] = useState<FinanceCategory>('');
     const [notes, setNotes] = useState('');
+    const [isUnbudgeted, setIsUnbudgeted] = useState(false);
     const [walletAccountId, setWalletAccountId] = useState<string>('');
 
     const [editingCategory, setEditingCategory] = useState<FinanceCategoryWithBudget | null>(null);
@@ -150,11 +151,13 @@ const FinanceTracker: React.FC = () => {
             return;
         }
         
+        const finalNotes = (type === 'expense' && isUnbudgeted) ? `${notes} #unbudgeted`.trim() : notes;
+
         const recordData = {
             type,
             category: type === 'income' ? 'Pemasukan' : category,
             amount: Number(amount),
-            notes,
+            notes: finalNotes,
             wallet_account_id: walletAccountId,
             user_id: user.id,
         };
@@ -214,10 +217,10 @@ const FinanceTracker: React.FC = () => {
             // Smart Alerts Logic
             if (type === 'expense') {
                 const catData = categories.find(c => c.name === category);
-                if (catData && catData.budget > 0) {
+                if (catData && catData.budget > 0 && !isUnbudgeted) {
                     const pref = localStorage.getItem('budget_calendar_type') || 'gregorian';
                     const spentSoFar = records
-                        .filter(r => r.type === 'expense' && r.category === category && isSameMonth(r.date, pref))
+                        .filter(r => r.type === 'expense' && r.category === category && isSameMonth(r.date, pref as "gregorian" | "hijri") && !r.notes?.includes('#unbudgeted'))
                         .reduce((sum, r) => sum + r.amount, 0);
                     
                     const newTotal = spentSoFar + Number(amount);
@@ -245,6 +248,7 @@ const FinanceTracker: React.FC = () => {
 
         setAmount('');
         setNotes('');
+        setIsUnbudgeted(false);
         setIsEditMode(false);
         setEditingRecordId(null);
         setIsTransactionModalOpen(false);
@@ -274,7 +278,9 @@ const FinanceTracker: React.FC = () => {
         setType(record.type);
         setAmount(record.amount.toString());
         setCategory(record.category);
-        setNotes(record.notes || '');
+        const hasUnbudgeted = record.notes?.includes('#unbudgeted');
+        setIsUnbudgeted(!!hasUnbudgeted);
+        setNotes(record.notes ? record.notes.replace('#unbudgeted', '').trim() : '');
         setWalletAccountId(record.wallet_account_id);
         setIsOptionsModalOpen(false);
         setIsTransactionModalOpen(true);
@@ -286,6 +292,7 @@ const FinanceTracker: React.FC = () => {
         setType('expense');
         setAmount('');
         setNotes('');
+        setIsUnbudgeted(false);
         setIsTransactionModalOpen(true);
     };
 
@@ -378,6 +385,17 @@ const FinanceTracker: React.FC = () => {
                                             placeholder="Catatan (Opsional)" 
                                             className="w-full p-2 rounded bg-dark-accent text-light-text focus:outline-none focus:ring-2 focus:ring-primary" 
                                         />
+                                        {type === 'expense' && (
+                                            <label className="flex items-center gap-2 text-sm text-medium-text cursor-pointer">
+                                                <input 
+                                                    type="checkbox" 
+                                                    checked={isUnbudgeted}
+                                                    onChange={e => setIsUnbudgeted(e.target.checked)}
+                                                    className="rounded border-slate-700 bg-dark-accent text-primary focus:ring-primary"
+                                                />
+                                                Pengeluaran di luar budget (Unbudgeted)
+                                            </label>
+                                        )}
                                     </div>
 
                                     <button type="submit" className="w-full p-3 bg-primary hover:bg-primary-dark rounded-lg font-bold text-white transition-colors">
@@ -397,14 +415,14 @@ const FinanceTracker: React.FC = () => {
                     {categories.filter(c => {
                         const pref = localStorage.getItem('budget_calendar_type') as any || 'gregorian';
                         const spent = records
-                            .filter(r => r.type === 'expense' && r.category === c.name && isSameMonth(r.date, pref))
+                            .filter(r => r.type === 'expense' && r.category === c.name && isSameMonth(r.date, pref as "gregorian" | "hijri") && !r.notes?.includes('#unbudgeted'))
                             .reduce((sum, r) => sum + r.amount, 0);
                         return c.budget > 0 || spent > 0;
                     }).map(c => {
                         const pref = localStorage.getItem('budget_calendar_type') as any || 'gregorian';
                         // Hitung pengeluaran kategori ini dengan fungsi isSameMonth yang sadar kalender (Masehi/Hijri)
                         const spent = records
-                            .filter(r => r.type === 'expense' && r.category === c.name && isSameMonth(r.date, pref))
+                            .filter(r => r.type === 'expense' && r.category === c.name && isSameMonth(r.date, pref as "gregorian" | "hijri") && !r.notes?.includes('#unbudgeted'))
                             .reduce((sum, r) => sum + r.amount, 0);
                         
                         const percentage = c.budget > 0 ? (spent / c.budget) * 100 : 0;
@@ -432,7 +450,32 @@ const FinanceTracker: React.FC = () => {
                             </div>
                         )
                     })}
-                    {categories.length === 0 && <p className="text-medium-text text-center text-sm">Belum ada kategori budget.</p>}
+                                        {categories.length === 0 && <p className="text-medium-text text-center text-sm">Belum ada kategori budget.</p>}
+                    
+                    {(() => {
+                        const pref = localStorage.getItem('budget_calendar_type') as any || 'gregorian';
+                        const unbudgetedSpent = records
+                            .filter(r => r.type === 'expense' && r.notes?.includes('#unbudgeted') && isSameMonth(r.date, pref as "gregorian" | "hijri"))
+                            .reduce((sum, r) => sum + r.amount, 0);
+                            
+                        if (unbudgetedSpent > 0) {
+                            return (
+                                <div className="mt-6 pt-4 border-t border-slate-700/50">
+                                    <div className="flex justify-between text-sm mb-1">
+                                        <span className="text-light-text font-medium flex items-center gap-2">
+                                            <svg className="w-4 h-4 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                                            Tak Terduga (Unbudgeted)
+                                        </span>
+                                        <span className="text-orange-400 font-bold">
+                                            {formatCurrency(unbudgetedSpent)}
+                                        </span>
+                                    </div>
+                                    <p className="text-xs text-medium-text mt-1">Pengeluaran di luar budget yang direncanakan</p>
+                                </div>
+                            );
+                        }
+                        return null;
+                    })()}
                 </div>
             </Card>
 
@@ -452,7 +495,7 @@ const FinanceTracker: React.FC = () => {
                             className="flex justify-between items-center p-3 bg-slate-700/50 rounded-lg border border-slate-700/50 hover:border-slate-500 transition-colors cursor-pointer"
                         >
                             <div>
-                                <p className="font-semibold text-light-text">{record.notes || record.category}</p>
+                                <p className="font-semibold text-light-text">{record.notes ? record.notes.replace('#unbudgeted', '').trim() || record.category : record.category}</p>
                                 <p className="text-sm text-medium-text">
                                     {record.category} - {getFormattedDate(record.date, 'medium')}
                                 </p>
@@ -505,7 +548,7 @@ const FinanceTracker: React.FC = () => {
                         >
                             <div className="p-4 border-b border-slate-700/50">
                                 <h3 className="text-lg font-semibold text-light-text text-center">Opsi Transaksi</h3>
-                                <p className="text-sm text-medium-text text-center mt-1">{selectedRecord.notes || selectedRecord.category}</p>
+                                <p className="text-sm text-medium-text text-center mt-1">{selectedRecord.notes ? selectedRecord.notes.replace('#unbudgeted', '').trim() || selectedRecord.category : selectedRecord.category}</p>
                             </div>
                             <div className="flex flex-col">
                                 <button 

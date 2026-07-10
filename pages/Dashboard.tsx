@@ -36,6 +36,8 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
     const [recentTransactions, setRecentTransactions] = useState<(FinanceRecord | BusinessRecord)[]>([]);
     const [isFabOpen, setIsFabOpen] = useState(false);
     
+    const [todaysSchedules, setTodaysSchedules] = useState<any[]>([]);
+    
     // State for Quick Action Dialogs
     const [isFinanceDialogOpen, setIsFinanceDialogOpen] = useState(false);
     const [financeDialogType, setFinanceDialogType] = useState<'income' | 'expense'>('income');
@@ -63,6 +65,8 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
         monthlyProgress: 0,
         todoProgress: 0,
         scheduleProgress: 0,
+        completedSchedules: 0,
+        totalSchedules: 0,
         budgetRemaining: 0,
         profitThisMonth: 0,
         financeCategoryData: [] as { name: string, value: number }[],
@@ -110,7 +114,7 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
                 const [
                     dailyTasksRes, weeklyTasksRes, monthlyTasksRes, todosRes,
                     dailyHistoryRes, financeRecordsRes, businessRecordsRes, financeCategoriesRes, accountsRes,
-                    weeklySchedulesRes, dailyScheduleLogsRes
+                    weeklySchedulesRes, dailyScheduleLogsRes, timeBlocksRes
                 ] = await Promise.all([
                     supabase.from('daily_tasks').select('*').eq('date', today),
                     supabase.from('weekly_tasks').select('*').eq('week_number', currentWeek).eq('year', currentYear),
@@ -122,7 +126,8 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
                     supabase.from('finance_categories').select('*'),
                     supabase.from('wallet_accounts').select('*').or('is_archived.eq.false,is_archived.is.null'),
                     supabase.from('weekly_schedules').select('*'),
-                    supabase.from('daily_schedule_logs').select('*').gte('date', thirtyDaysAgoStr)
+                    supabase.from('daily_schedule_logs').select('*').gte('date', thirtyDaysAgoStr),
+                    supabase.from('schedule_time_blocks').select('*')
                 ]);
 
                 // Check for errors in any of the responses
@@ -152,7 +157,7 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
                 const upcoming = todos
                     .filter(t => !t.is_completed && t.due_date)
                     .sort((a, b) => new Date(a.due_date!).getTime() - new Date(b.due_date!).getTime())
-                    .slice(0, 3);
+                    .slice(0, 4);
                 setUpcomingTodos(upcoming);
 
                 const weeklySchedules: any[] = weeklySchedulesRes.data || [];
@@ -161,7 +166,26 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
                 const todayDayOfWeek = now.getDay();
                 const todaySchedules = weeklySchedules.filter(s => s.day_of_week === todayDayOfWeek);
                 const todayLogs = dailyScheduleLogs.filter(l => l.date === today);
-                const scheduleProgress = todaySchedules.length > 0 ? (todayLogs.filter(l => l.is_completed).length / todaySchedules.length) * 100 : 0;
+                const completedSchedules = todayLogs.filter(l => l.is_completed).length;
+                const totalSchedules = todaySchedules.length;
+                const scheduleProgress = totalSchedules > 0 ? (completedSchedules / totalSchedules) * 100 : 0;
+
+                const timeBlocks = timeBlocksRes?.data || [];
+                
+                const formattedTodaysSchedules = todaySchedules.map(sched => {
+                    const block = timeBlocks.find(b => b.id === sched.time_block_id);
+                    const log = todayLogs.find(l => l.schedule_id === sched.id);
+                    return {
+                        id: sched.id,
+                        activity_name: sched.activity_name,
+                        block_name: block ? block.block_name : 'Unknown Block',
+                        notification_time: block ? block.notification_time : null,
+                        order_index: block ? block.order_index : 0,
+                        is_completed: log ? log.is_completed : false
+                    };
+                }).sort((a, b) => a.order_index - b.order_index);
+                
+                setTodaysSchedules(formattedTodaysSchedules);
 
                 const dailyHistoryData = [];
                 for (let i = 29; i >= 0; i--) {
@@ -266,6 +290,7 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
 
                 setStats({
                     dailyCompleted, totalDailyTasks, dailyProgress, weeklyProgress, monthlyProgress, todoProgress, scheduleProgress,
+                    completedSchedules, totalSchedules,
                     budgetRemaining, profitThisMonth, financeCategoryData, businessProfitData, dailyHistoryData, budgetVsSpendingData
                 });
             } catch (error) { console.error(error); } finally { setLoading(false); }
@@ -365,6 +390,43 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
         }
     };
 
+    const handleToggleScheduleLog = async (scheduleId: string, currentStatus: boolean) => {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+        
+        const newStatus = !currentStatus;
+        const now = new Date();
+        const today = now.toLocaleDateString('en-CA');
+        
+        // Optimistic update
+        setTodaysSchedules(prev => prev.map(s => s.id === scheduleId ? { ...s, is_completed: newStatus } : s));
+        
+        // Check if log exists
+        const { data: existingLog } = await supabase
+            .from('daily_schedule_logs')
+            .select('id')
+            .eq('user_id', user.id)
+            .eq('schedule_id', scheduleId)
+            .eq('date', today)
+            .single();
+            
+        if (existingLog) {
+            await supabase
+                .from('daily_schedule_logs')
+                .update({ is_completed: newStatus })
+                .eq('id', existingLog.id);
+        } else {
+            await supabase
+                .from('daily_schedule_logs')
+                .insert({
+                    user_id: user.id,
+                    schedule_id: scheduleId,
+                    date: today,
+                    is_completed: newStatus
+                });
+        }
+    };
+
     const handleTodoSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (todoText.trim() === '') return;
@@ -386,7 +448,7 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
         if (newTodo.due_date) {
             setUpcomingTodos(prev => {
                 const updated = [...prev, newTodo].sort((a, b) => new Date(a.due_date!).getTime() - new Date(b.due_date!).getTime());
-                return updated.slice(0, 3);
+                return updated.slice(0, 4);
             });
         }
         
@@ -438,23 +500,7 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
             </motion.div>
 
             {/* Top Stats Row */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-                    <Card className="!p-6 relative overflow-hidden group border-slate-700/50 hover:border-primary/50 transition-colors">
-                        <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-                            <svg className="w-16 h-16 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
-                        </div>
-                        <p className="text-medium-text text-sm font-medium mb-1 relative z-10">Tugas Harian Selesai</p>
-                        <div className="flex items-end gap-2 relative z-10">
-                            <p className="text-4xl font-black text-light-text">{stats.dailyCompleted}</p>
-                            <p className="text-lg text-medium-text mb-1">/ {stats.totalDailyTasks}</p>
-                        </div>
-                        <div className="mt-4 relative z-10">
-                            <ProgressBar progress={stats.dailyProgress} />
-                        </div>
-                    </Card>
-                </motion.div>
-
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
                     <Card className="!p-6 relative overflow-hidden group border-slate-700/50 hover:border-primary/50 transition-colors">
                         <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
@@ -497,13 +543,13 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
                     <svg className="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
                     Progress Tracker
                 </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 w-full">
                     {[
-                        { title: 'Schedule', progress: stats.scheduleProgress, page: 'productivity', icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
+                        { title: `Schedule Selesai ${stats.completedSchedules} / ${stats.totalSchedules}`, progress: stats.scheduleProgress, page: 'productivity', icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
                         { title: 'Productivity', progress: stats.dailyProgress, page: 'productivity', icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z' },
                         { title: 'To-Do List', progress: stats.todoProgress, page: 'todolist', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01' }
                     ].map((item, idx) => (
-                        <motion.div key={item.title} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1 * idx }}>
+                        <motion.div key={item.title} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.1 * idx }} className={idx === 2 ? "md:col-span-2 lg:col-span-1" : ""}>
                             <Card 
                                 className="cursor-pointer h-full flex flex-col justify-between hover:bg-dark-accent/80 hover:border-primary/50 transition-all border-slate-700/50 group" 
                                 onClick={() => setActivePage(item.page as Page)}
@@ -524,39 +570,102 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
                 </div>
             </div>
 
-            {/* Upcoming Deadlines & Recent Transactions */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Schedule Konsistensi & Terdekat */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <Card className="lg:col-span-2 border-slate-700/50">
+                    <div className="flex items-center justify-between mb-6">
+                        <h2 className="font-bold text-lg text-light-text">Konsistensi Schedule</h2>
+                        <span className="text-xs text-medium-text bg-dark-bg px-2 py-1 rounded">30 Hari Terakhir</span>
+                    </div>
+                    <div className="w-full h-[250px] md:h-[300px]">
+                        <ResponsiveContainer>
+                            <LineChart data={stats.dailyHistoryData} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
+                                <defs>
+                                    <linearGradient id="colorProgress" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.3}/>
+                                        <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0}/>
+                                    </linearGradient>
+                                </defs>
+                                <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
+                                <XAxis dataKey="name" stroke={axisColor} tick={{fontSize: 10}} axisLine={false} tickLine={false} />
+                                <YAxis stroke={axisColor} domain={[0, 100]} tickFormatter={(val) => `${val}%`} axisLine={false} tickLine={false} />
+                                <Tooltip 
+                                    contentStyle={{ backgroundColor: '#0f172a', border: `1px solid ${gridColor}`, borderRadius: '8px', color: '#fff', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }} 
+                                    itemStyle={{ color: '#c4b5fd' }}
+                                />
+                                <Line type="monotone" dataKey="progress" stroke="#8b5cf6" strokeWidth={3} dot={false} activeDot={{ r: 6, fill: '#8b5cf6', stroke: '#fff', strokeWidth: 2 }} />
+                            </LineChart>
+                        </ResponsiveContainer>
+                    </div>
+                </Card>
+
                 <Card className="border-slate-700/50 flex flex-col">
                     <div className="flex items-center justify-between mb-4">
                         <h2 className="font-bold text-lg text-light-text flex items-center gap-2">
                             <svg className="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                            Jatuh Tempo Terdekat
+                            Schedule Terdekat
                         </h2>
-                        <button onClick={() => setActivePage('todolist')} className="text-xs text-primary hover:text-primary-light transition-colors">Lihat Semua</button>
+                        <button onClick={() => setActivePage('productivity')} className="text-xs text-primary hover:text-primary-light transition-colors">Lihat Semua</button>
                     </div>
-                    <div className="flex-1 flex flex-col gap-3">
-                        {upcomingTodos.length > 0 ? (
-                            upcomingTodos.map(todo => {
-                                const isOverdue = new Date(todo.due_date!) < new Date();
-                                return (
-                                    <div key={todo.id} className="flex items-center justify-between p-3 bg-dark-bg rounded-lg border border-slate-700/50">
-                                        <div className="flex-1 min-w-0 pr-4">
-                                            <p className="text-sm font-medium text-light-text truncate">{todo.text}</p>
-                                            <p className={`text-xs mt-1 ${isOverdue ? 'text-red-400' : 'text-medium-text'}`}>
-                                                {isOverdue ? 'Terlewat: ' : 'Tenggat: '}
-                                                {getFormattedDate(todo.due_date!, 'medium')} {todo.reminder_time && ` - ${todo.reminder_time}`}
+                    <div className="flex-1 flex flex-col gap-3 pr-2">
+                        {todaysSchedules.filter(s => !s.is_completed).slice(0, 4).length > 0 ? (
+                            todaysSchedules.filter(s => !s.is_completed).slice(0, 4).map((schedule, idx) => (
+                                <motion.div 
+                                    key={schedule.id}
+                                    initial={{ opacity: 0, x: -10 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    transition={{ delay: idx * 0.05 }}
+                                    className={`flex items-center justify-between p-3 rounded-lg border ${schedule.is_completed ? 'bg-slate-800/30 border-slate-700/30' : 'bg-dark-bg border-slate-700/50 hover:border-primary/50'} transition-colors`}
+                                >
+                                    <div className="flex items-center gap-3">
+                                        <input 
+                                            type="checkbox"
+                                            checked={schedule.is_completed}
+                                            onChange={() => handleToggleScheduleLog(schedule.id, schedule.is_completed)}
+                                            className="h-4 w-4 rounded-md border-2 bg-transparent border-slate-500 text-primary focus:ring-primary focus:ring-offset-slate-800 cursor-pointer hover:border-primary checked:border-primary transition-all"
+                                        />
+                                        <div>
+                                            <p className={`text-sm font-medium ${schedule.is_completed ? 'line-through text-slate-500' : 'text-light-text'}`}>{schedule.activity_name}</p>
+                                            <p className="text-xs mt-1 text-medium-text">
+                                                {schedule.block_name} {schedule.notification_time ? `(${schedule.notification_time.substring(0, 5)})` : ''}
                                             </p>
                                         </div>
-                                        <div className="w-2 h-2 rounded-full bg-primary-light flex-shrink-0"></div>
                                     </div>
-                                );
-                            })
+                                    {!schedule.is_completed && <div className="w-2 h-2 rounded-full bg-primary flex-shrink-0 shadow-[0_0_8px_rgba(139,92,246,0.8)]"></div>}
+                                </motion.div>
+                            ))
                         ) : (
                             <div className="flex-1 flex flex-col items-center justify-center text-medium-text text-sm py-6">
                                 <svg className="w-10 h-10 text-slate-600 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M5 13l4 4L19 7"></path></svg>
-                                Tidak ada tugas mendesak
+                                Tidak ada schedule hari ini
                             </div>
                         )}
+                    </div>
+                </Card>
+            </div>
+
+            {/* Budget & Transaksi Terakhir */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <Card className="lg:col-span-2 border-slate-700/50">
+                    <div className="flex items-center justify-between mb-6">
+                        <h2 className="font-bold text-lg text-light-text">Budget vs Pengeluaran</h2>
+                        <span className="text-xs text-medium-text bg-dark-bg px-2 py-1 rounded">{currentMonthLabel}</span>
+                    </div>
+                    <div className="w-full h-[250px] md:h-[300px]">
+                        <ResponsiveContainer>
+                            <BarChart data={stats.budgetVsSpendingData} margin={{ top: 5, right: 5, left: -20, bottom: 0 }} barGap={2}>
+                                <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
+                                <XAxis dataKey="name" stroke={axisColor} tick={{fontSize: 10}} axisLine={false} tickLine={false} />
+                                <YAxis stroke={axisColor} tickFormatter={(value) => `${value / 1000}k`} axisLine={false} tickLine={false} />
+                                <Tooltip 
+                                    contentStyle={{ backgroundColor: '#0f172a', border: `1px solid ${gridColor}`, borderRadius: '8px', color: '#fff' }}
+                                    cursor={{fill: '#1e293b', opacity: 0.4}}
+                                />
+                                <Legend iconType="circle" wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
+                                <Bar dataKey="budget" name="Budget" fill="#334155" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                                <Bar dataKey="spending" name="Aktual" fill="#8b5cf6" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                            </BarChart>
+                        </ResponsiveContainer>
                     </div>
                 </Card>
 
@@ -570,7 +679,7 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
                     </div>
                     <div className="flex-1 flex flex-col gap-3">
                         {recentTransactions.length > 0 ? (
-                            recentTransactions.map((t, idx) => {
+                            recentTransactions.slice(0, 4).map((t, idx) => {
                                 const isIncome = t.type === 'income';
                                 const title = 'business_name' in t ? t.business_name : t.category;
                                 return (
@@ -603,67 +712,13 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
                     </div>
                 </Card>
             </div>
-
-            {/* Charts Section */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <Card className="border-slate-700/50">
-                    <div className="flex items-center justify-between mb-6">
-                        <h2 className="font-bold text-lg text-light-text">Konsistensi Schedule</h2>
-                        <span className="text-xs text-medium-text bg-dark-bg px-2 py-1 rounded">30 Hari Terakhir</span>
-                    </div>
-                    <div style={{ width: '100%', height: 250 }}>
-                        <ResponsiveContainer>
-                            <LineChart data={stats.dailyHistoryData} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
-                                <defs>
-                                    <linearGradient id="colorProgress" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.3}/>
-                                        <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0}/>
-                                    </linearGradient>
-                                </defs>
-                                <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
-                                <XAxis dataKey="name" stroke={axisColor} tick={{fontSize: 10}} axisLine={false} tickLine={false} />
-                                <YAxis stroke={axisColor} domain={[0, 100]} tickFormatter={(val) => `${val}%`} axisLine={false} tickLine={false} />
-                                <Tooltip 
-                                    contentStyle={{ backgroundColor: '#0f172a', border: `1px solid ${gridColor}`, borderRadius: '8px', color: '#fff', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }} 
-                                    itemStyle={{ color: '#c4b5fd' }}
-                                />
-                                <Line type="monotone" dataKey="progress" stroke="#8b5cf6" strokeWidth={3} dot={false} activeDot={{ r: 6, fill: '#8b5cf6', stroke: '#fff', strokeWidth: 2 }} />
-                            </LineChart>
-                        </ResponsiveContainer>
-                    </div>
-                </Card>
-                
-                <Card className="border-slate-700/50">
-                    <div className="flex items-center justify-between mb-6">
-                        <h2 className="font-bold text-lg text-light-text">Budget vs Pengeluaran</h2>
-                        <span className="text-xs text-medium-text bg-dark-bg px-2 py-1 rounded">{currentMonthLabel}</span>
-                    </div>
-                    <div style={{ width: '100%', height: 250 }}>
-                        <ResponsiveContainer>
-                            <BarChart data={stats.budgetVsSpendingData} margin={{ top: 5, right: 5, left: -20, bottom: 0 }} barGap={2}>
-                                <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
-                                <XAxis dataKey="name" stroke={axisColor} tick={{fontSize: 10}} axisLine={false} tickLine={false} />
-                                <YAxis stroke={axisColor} tickFormatter={(value) => `${value / 1000}k`} axisLine={false} tickLine={false} />
-                                <Tooltip 
-                                    contentStyle={{ backgroundColor: '#0f172a', border: `1px solid ${gridColor}`, borderRadius: '8px', color: '#fff' }}
-                                    cursor={{fill: '#1e293b', opacity: 0.4}}
-                                />
-                                <Legend iconType="circle" wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
-                                <Bar dataKey="budget" name="Budget" fill="#334155" radius={[4, 4, 0, 0]} maxBarSize={40} />
-                                <Bar dataKey="spending" name="Aktual" fill="#8b5cf6" radius={[4, 4, 0, 0]} maxBarSize={40} />
-                            </BarChart>
-                        </ResponsiveContainer>
-                    </div>
-                </Card>
-            </div>
-
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <Card className="border-slate-700/50">
                     <div className="flex items-center justify-between mb-6">
                         <h2 className="font-bold text-lg text-light-text">Proporsi Pengeluaran</h2>
                         <span className="text-xs text-medium-text bg-dark-bg px-2 py-1 rounded">{currentMonthLabel}</span>
                     </div>
-                    <div style={{ width: '100%', height: 250 }} className="flex items-center justify-center">
+                    <div className="w-full h-[250px] md:h-[300px] flex items-center justify-center">
                         {stats.financeCategoryData.filter(d => d.value > 0).length > 0 ? (
                             <ResponsiveContainer>
                                 <PieChart>
@@ -699,7 +754,7 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
                         <h2 className="font-bold text-lg text-light-text">Profit per Bisnis</h2>
                         <span className="text-xs text-medium-text bg-dark-bg px-2 py-1 rounded">{currentMonthLabel}</span>
                     </div>
-                     <div style={{ width: '100%', height: 250 }}>
+                     <div className="w-full h-[250px] md:h-[300px]">
                         {stats.businessProfitData.length > 0 ? (
                             <ResponsiveContainer>
                                 <BarChart data={stats.businessProfitData} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>

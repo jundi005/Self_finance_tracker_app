@@ -72,7 +72,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activePage, setActivePage, isOpen, se
     { page: 'dashboard', label: 'Dashboard' },
     { page: 'productivity', label: 'Productivity' },
     { page: 'finance', label: 'Finance' },
-    { page: 'debt', label: 'Hutang Piutang' },
+    { page: 'debt', label: 'Debt Tracker' },
     { page: 'business', label: 'Business' },
     { page: 'wallet', label: 'Wallet' },
     { page: 'reports', label: 'Reports' },
