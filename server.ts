@@ -139,6 +139,11 @@ async function startServer() {
 // Background Notification Polling
 const notifiedKeys = new Set();
 
+app.get('/api/cron/check-notifications', async (req, res) => {
+    await checkNotifications();
+    res.json({ success: true, message: 'Notifications checked' });
+});
+
 async function checkNotifications() {
     try {
         // Use Asia/Jakarta timezone for checking since user is likely in Indonesia based on app language
