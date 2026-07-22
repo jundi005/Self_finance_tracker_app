@@ -76,7 +76,11 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
     });
 
     const isSameMonth = (dateString: string, calendarType: 'gregorian' | 'islamic-umalqura') => {
-        const date = new Date(dateString);
+        let date = new Date(dateString);
+        if (typeof dateString === 'string' && dateString.length === 10 && dateString.indexOf('-') === 4) {
+            const parts = dateString.split('-');
+            date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        }
         const now = new Date();
         if (calendarType === 'islamic-umalqura') {
             const dateHijri = getHijriDate(date);
@@ -98,7 +102,7 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
             const calendarType = pref === 'hijri' ? 'islamic-umalqura' : 'gregorian';
 
             const thirtyDaysAgoDate = new Date();
-            thirtyDaysAgoDate.setDate(thirtyDaysAgoDate.getDate() - 30);
+            thirtyDaysAgoDate.setDate(thirtyDaysAgoDate.getDate() - 45);
             const thirtyDaysAgoStr = thirtyDaysAgoDate.toLocaleDateString('en-CA');
 
             try {
@@ -252,7 +256,7 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
                 const thisMonthBusinessRecords = businessRecords.filter(r => isSameMonth(r.date, calendarType));
 
                 const totalBudget = categoriesWithMonthlyBudget.reduce((sum, c) => sum + c.budget, 0);
-                const spending = thisMonthFinanceRecords.filter(r => r.type === 'expense').reduce((sum, r) => sum + r.amount, 0);
+                const spending = thisMonthFinanceRecords.filter(r => r.type === 'expense' && !r.notes?.includes('#unbudgeted')).reduce((sum, r) => sum + r.amount, 0);
                 const budgetRemaining = totalBudget - spending;
 
                 const bIncome = thisMonthBusinessRecords.filter(r => r.type === 'income').reduce((s, r) => s + r.amount, 0);
@@ -260,7 +264,7 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
                 const profitThisMonth = bIncome - bExpense;
 
                 const monitoredCategories = categoriesWithMonthlyBudget.filter(cat => {
-                    const spent = thisMonthFinanceRecords.filter(r => r.type === 'expense' && r.category === cat.name).reduce((s, r) => s + r.amount, 0);
+                    const spent = thisMonthFinanceRecords.filter(r => r.type === 'expense' && r.category === cat.name && !r.notes?.includes('#unbudgeted')).reduce((s, r) => s + r.amount, 0);
                     return cat.budget > 0 || spent > 0;
                 });
 
@@ -271,7 +275,7 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
 
                 const budgetVsSpendingData = monitoredCategories.map(cat => ({
                     name: cat.name,
-                    spending: thisMonthFinanceRecords.filter(r => r.type === 'expense' && r.category === cat.name).reduce((s, r) => s + r.amount, 0),
+                    spending: thisMonthFinanceRecords.filter(r => r.type === 'expense' && r.category === cat.name && !r.notes?.includes('#unbudgeted')).reduce((s, r) => s + r.amount, 0),
                     budget: cat.budget
                 }));
 
@@ -344,7 +348,7 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
         if (financeDialogType === 'expense') {
             const catData = financeCategories.find(c => c.name === financeCategory);
             if (catData && catData.budget > 0) {
-                const pref = localStorage.getItem('budget_calendar_type') || 'gregorian';
+                const pref = localStorage.getItem('date_preference') || 'gregorian';
                 // Calculate spent so far for this category in the current month
                 // We need to fetch it or estimate it from existing stats.
                 // Since we have budgetVsSpendingData in stats, we can use it.
@@ -383,9 +387,16 @@ const Dashboard: React.FC<{ setActivePage: (page: Page) => void }> = ({ setActiv
         
         if (isSameMonth(recordToInsert.date, calendarType)) {
             setStats(prev => {
-                const newSpending = financeDialogType === 'expense' ? prev.budgetVsSpendingData.reduce((s,c)=>s+c.spending,0) + Number(financeAmount) : prev.budgetVsSpendingData.reduce((s,c)=>s+c.spending,0);
-                const newBudgetRemaining = prev.budgetVsSpendingData.reduce((s,c)=>s+c.budget,0) - newSpending;
-                return { ...prev, budgetRemaining: newBudgetRemaining };
+                let updatedData = [...prev.budgetVsSpendingData];
+                if (financeDialogType === 'expense' && !financeNotes.includes('#unbudgeted')) {
+                    const idx = updatedData.findIndex(c => c.name === financeCategory);
+                    if (idx >= 0) {
+                        updatedData[idx] = { ...updatedData[idx], spending: updatedData[idx].spending + Number(financeAmount) };
+                    }
+                }
+                const newSpending = updatedData.reduce((s,c)=>s+c.spending,0);
+                const newBudgetRemaining = updatedData.reduce((s,c)=>s+c.budget,0) - newSpending;
+                return { ...prev, budgetRemaining: newBudgetRemaining, budgetVsSpendingData: updatedData };
             });
         }
     };

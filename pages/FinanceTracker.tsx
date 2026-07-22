@@ -160,6 +160,7 @@ const FinanceTracker: React.FC = () => {
             notes: finalNotes,
             wallet_account_id: walletAccountId,
             user_id: user.id,
+            date: new Date().toLocaleDateString('en-CA'),
         };
 
         if (isEditMode && editingRecordId) {
@@ -218,7 +219,7 @@ const FinanceTracker: React.FC = () => {
             if (type === 'expense') {
                 const catData = categories.find(c => c.name === category);
                 if (catData && catData.budget > 0 && !isUnbudgeted) {
-                    const pref = localStorage.getItem('budget_calendar_type') || 'gregorian';
+                    const pref = localStorage.getItem('date_preference') || 'gregorian';
                     const spentSoFar = records
                         .filter(r => r.type === 'expense' && r.category === category && isSameMonth(r.date, pref as "gregorian" | "hijri") && !r.notes?.includes('#unbudgeted'))
                         .reduce((sum, r) => sum + r.amount, 0);
@@ -413,13 +414,13 @@ const FinanceTracker: React.FC = () => {
                 <h2 className="text-lg font-semibold mb-4 text-light-text">Monitoring Budget ({currentMonthLabel})</h2>
                 <div className="space-y-5">
                     {categories.filter(c => {
-                        const pref = localStorage.getItem('budget_calendar_type') as any || 'gregorian';
+                        const pref = localStorage.getItem('date_preference') as any || 'gregorian';
                         const spent = records
                             .filter(r => r.type === 'expense' && r.category === c.name && isSameMonth(r.date, pref as "gregorian" | "hijri") && !r.notes?.includes('#unbudgeted'))
                             .reduce((sum, r) => sum + r.amount, 0);
                         return c.budget > 0 || spent > 0;
                     }).map(c => {
-                        const pref = localStorage.getItem('budget_calendar_type') as any || 'gregorian';
+                        const pref = localStorage.getItem('date_preference') as any || 'gregorian';
                         // Hitung pengeluaran kategori ini dengan fungsi isSameMonth yang sadar kalender (Masehi/Hijri)
                         const spent = records
                             .filter(r => r.type === 'expense' && r.category === c.name && isSameMonth(r.date, pref as "gregorian" | "hijri") && !r.notes?.includes('#unbudgeted'))
@@ -453,7 +454,7 @@ const FinanceTracker: React.FC = () => {
                                         {categories.length === 0 && <p className="text-medium-text text-center text-sm">Belum ada kategori budget.</p>}
                     
                     {(() => {
-                        const pref = localStorage.getItem('budget_calendar_type') as any || 'gregorian';
+                        const pref = localStorage.getItem('date_preference') as any || 'gregorian';
                         const unbudgetedSpent = records
                             .filter(r => r.type === 'expense' && r.notes?.includes('#unbudgeted') && isSameMonth(r.date, pref as "gregorian" | "hijri"))
                             .reduce((sum, r) => sum + r.amount, 0);

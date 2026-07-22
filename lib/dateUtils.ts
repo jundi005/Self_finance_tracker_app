@@ -17,78 +17,24 @@ const DAYS_ID = ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 /**
  * Mendapatkan Julian Day (JD) dari objek Date.
  */
-const getJD = (date: Date): number => {
-    let y = date.getFullYear();
-    let m = date.getMonth() + 1;
-    let d = date.getDate();
-    if (m <= 2) { y -= 1; m += 12; }
-    let a = Math.floor(y / 100);
-    let b = 2 - a + Math.floor(a / 4);
-    return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + b - 1524.5;
-};
-
-/**
- * Algoritma konversi Hijriyah Tabular yang telah diperbaiki.
- * Menggunakan Epoch 1948439.5 (1 Muharram 1 H).
- */
 const getManualHijriDate = (date: Date) => {
-    const jd = getJD(date);
+    const parts = new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura', {
+        day: 'numeric', month: 'numeric', year: 'numeric'
+    }).formatToParts(date);
     
-    // Perhitungan Hijriyah Tabular (Standard Ku-Waiti)
-    // Penyesuaian offset untuk mendapatkan 6 Rajab 1447 pada Feb 2025 sesuai permintaan user
-    const l = Math.floor(jd - 1948440 + 10632); 
-    const n = Math.floor((l - 1) / 10631);
-    const j = l - 10631 * n;
-    
-    let y = Math.floor((j - 1) / 354.36667);
-    let r = j - Math.floor(y * 354.36667 + 0.5);
-    let m = Math.floor((r - 1) / 29.5);
-    let d = r - Math.floor(m * 29.5 + 0.5);
-    
-    // Tahun Hijriyah = (Jumlah siklus * 30) + tahun dalam siklus
-    let hYear = 30 * n + y + 1;
-    
-    // KOREKSI KHUSUS: User melaporkan 1477 padahal 1447. 
-    // Jika tahun melonjak ke siklus berikutnya karena floating point math, kita kurangi 30.
-    if (hYear > 1470 && date.getFullYear() < 2030) {
-        hYear -= 30;
+    let day = 1, month = 1, year = 1448;
+    for (const p of parts) {
+        if (p.type === 'day') day = parseInt(p.value, 10);
+        if (p.type === 'month') month = parseInt(p.value, 10);
+        if (p.type === 'year') year = parseInt(p.value, 10);
     }
-
+    
     return {
-        day: Math.max(1, Math.floor(d)),
-        monthIdx: Math.min(11, Math.max(0, Math.floor(m))),
-        year: hYear,
+        day,
+        monthIdx: month - 1,
+        year,
         dayName: DAYS_ID[date.getDay()]
     };
-};
-
-/**
- * Konversi Hijriyah ke Gregorian untuk filter database.
- */
-export const hijriToGregorian = (d: number, mIdx: number, y: number): Date => {
-    const m = mIdx + 1;
-    // EPOCH: 1948440
-    // Balikkan perhitungan n untuk mendapatkan JD yang benar
-    const jd = Math.floor((11 * y + 3) / 30) + 354 * y + 30 * m - Math.floor((m - 1) / 2) + d + 1948440 - 385;
-    
-    let b = 0;
-    if (jd > 2299160) {
-        let a = Math.floor((jd - 1867216.25) / 36524.25);
-        b = jd + 1 + a - Math.floor(a / 4);
-    } else {
-        b = jd;
-    }
-    
-    let c = b + 1524;
-    let de = Math.floor((c - 122.1) / 365.25);
-    let e = Math.floor(365.25 * de);
-    let g = Math.floor((c - e) / 30.6001);
-    
-    const day = c - e - Math.floor(30.6001 * g);
-    const month = (g < 14) ? g - 2 : g - 14;
-    const year = (month > 1) ? de - 4716 : de - 4715;
-    
-    return new Date(year, month, day);
 };
 
 export const getHijriDate = (date: Date) => {
@@ -96,7 +42,11 @@ export const getHijriDate = (date: Date) => {
 };
 
 export const getFormattedDate = (dateInput: string | Date, style: 'full' | 'long' | 'medium' | 'short' = 'full'): string => {
-    const date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
+    let date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
+    if (typeof dateInput === 'string' && dateInput.length === 10 && dateInput.indexOf('-') === 4) {
+        const parts = dateInput.split('-');
+        date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    }
     const pref = localStorage.getItem('date_preference') || 'gregorian';
 
     if (pref === 'hijri') {
@@ -114,7 +64,11 @@ export const getFormattedDate = (dateInput: string | Date, style: 'full' | 'long
 };
 
 export const getShortDateLabel = (dateInput: string | Date): string => {
-    const date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
+    let date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
+    if (typeof dateInput === 'string' && dateInput.length === 10 && dateInput.indexOf('-') === 4) {
+        const parts = dateInput.split('-');
+        date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    }
     const pref = localStorage.getItem('date_preference') || 'gregorian';
 
     if (pref === 'hijri') {
@@ -138,7 +92,11 @@ export const getCurrentMonthName = (): string => {
 };
 
 export const isSameMonth = (dateStr: string, calendarType: 'gregorian' | 'hijri' = 'gregorian'): boolean => {
-    const date = new Date(dateStr);
+    let date = new Date(dateStr);
+    if (typeof dateStr === 'string' && dateStr.length === 10 && dateStr.indexOf('-') === 4) {
+        const parts = dateStr.split('-');
+        date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    }
     const now = new Date();
     
     if (calendarType === 'hijri') {
@@ -148,4 +106,43 @@ export const isSameMonth = (dateStr: string, calendarType: 'gregorian' | 'hijri'
     }
     
     return date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
+};
+
+export const hijriToGregorian = (d: number, mIdx: number, y: number): Date => {
+    // Rough estimate using tabular
+    const m = mIdx + 1;
+    const jd = Math.floor((11 * y + 3) / 30) + 354 * y + 30 * m - Math.floor((m - 1) / 2) + d + 1948440 - 385 - 28; // subtracted 28 days for rough umalqura align
+    
+    let b = jd;
+    if (jd > 2299160) {
+        let a = Math.floor((jd - 1867216.25) / 36524.25);
+        b = jd + 1 + a - Math.floor(a / 4);
+    }
+    
+    let c = b + 1524;
+    let de = Math.floor((c - 122.1) / 365.25);
+    let e = Math.floor(365.25 * de);
+    let g = Math.floor((c - e) / 30.6001);
+    
+    let day = c - e - Math.floor(30.6001 * g);
+    let month = (g < 14) ? g - 2 : g - 14;
+    let year = (month > 1) ? de - 4716 : de - 4715;
+    
+    let guess = new Date(year, month, day);
+    
+    // Binary search to find exact match or closest
+    for (let i = 0; i < 60; i++) {
+        let h = getHijriDate(guess);
+        if (h.year === y && h.monthIdx === mIdx && h.day === d) {
+            return guess;
+        }
+        
+        let diff = (y - h.year) * 354 + (mIdx - h.monthIdx) * 29.5 + (d - h.day);
+        if (Math.abs(diff) < 1 && (h.year !== y || h.monthIdx !== mIdx || h.day !== d)) {
+            diff = diff > 0 ? 1 : -1; // force move
+        }
+        if (diff === 0) break;
+        guess = new Date(guess.getTime() + Math.round(diff) * 86400000);
+    }
+    return guess;
 };
