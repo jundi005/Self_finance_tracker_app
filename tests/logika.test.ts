@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { amounts, categoryOf, dueOf, parse } from '../supabase/functions/_shared/parse.ts';
 import { monthOf, todayIn } from '../supabase/functions/_shared/kalender.ts';
-import { addDays, dueText, hijri, monday, periodOf, shiftPeriod, today } from '../src/lib/dates.ts';
+import { addDays, dayNumber, dueText, hijri, monday, monthShort, shortDate, yearStart, periodOf, shiftPeriod, today } from '../src/lib/dates.ts';
 import { digits, rp, short, signed, waLabel, waLink, withDots } from '../src/lib/format.ts';
 import { isDue, logDate, scheduleText, type Routine } from '../src/lib/routines.ts';
 
@@ -40,6 +40,12 @@ describe('pesan Telegram', () => {
 describe('tanggal', () => {
   it('awal tahun tidak mundur sehari', () => { vi.useFakeTimers(); vi.setSystemTime(new Date(2027, 0, 1, 1, 0)); expect(today()).toBe('2027-01-01'); expect(periodOf(today(), 'gregorian').label).toBe('Januari 2027'); expect(dueText('2027-01-02')).toBe('besok'); });
   it('zona waktu bot', () => { const n = new Date('2026-12-31T17:30:00Z'); expect(todayIn('Asia/Jakarta', n)).toBe('2027-01-01'); expect(todayIn('Asia/Jayapura', new Date('2026-12-31T15:30:00Z'))).toBe('2027-01-01'); expect(todayIn('Asia/Jakarta', new Date('2026-12-31T15:30:00Z'))).toBe('2026-12-31'); });
+  it('bulan Hijriah tidak rancu', () => {
+    const p = periodOf('2026-10-01', 'hijri'); let q = periodOf(yearStart('2026-12-23', 'hijri'), 'hijri'); const names = new Set<string>();
+    for (let i = 0; i < 12; i++) { names.add(monthShort(q.start, 'hijri')); q = shiftPeriod(q, 1); }
+    expect(names.size).toBe(12); expect(shortDate(p.start, 'hijri')).toBe('1 Rabiul Akhir'.replace('Akhir', p.label.includes('Akhir') ? 'Akhir' : 'Awal')); expect(dayNumber('2026-12-23', 'hijri')).toBe(14);
+    expect(hijri(yearStart('2026-12-23', 'hijri'))).toEqual({ day: 1, month: 1, year: 1448 }); expect(yearStart('2026-12-23', 'gregorian')).toBe('2026-01-01');
+  });
   it('Senin', () => { expect(monday('2026-12-27')).toBe('2026-12-21'); expect(monday('2026-12-21')).toBe('2026-12-21'); });
   it('bulan Hijriah utuh dan sama antara aplikasi dan bot, 6 tahun', () => {
     let p = periodOf('2024-07-10', 'hijri');

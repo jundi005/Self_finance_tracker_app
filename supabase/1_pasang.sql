@@ -317,13 +317,14 @@ begin
   end if;
 
   if coalesce(trim(p_business), '') <> '' then
-    insert into business_records (id, user_id, date, type, business_name, amount, notes, wallet_account_id, created_at)
-    values (p_id, p_user, p_date, p_type, trim(p_business), p_amount, left(trim(coalesce(p_notes, '')), 500), p_wallet, coalesce(o_created, now()))
-    on conflict (id) do nothing;
+    -- Jenis ditulis lewat format(%L) supaya cocok dengan kolom bertipe teks maupun pilihan tetap (enum).
+    execute format('insert into business_records (id, user_id, date, type, business_name, amount, notes, wallet_account_id, created_at)
+      values ($1, $2, $3, %L, $4, $5, $6, $7, $8) on conflict (id) do nothing', p_type)
+      using p_id, p_user, p_date, trim(p_business), p_amount, left(trim(coalesce(p_notes, '')), 500), p_wallet, coalesce(o_created, now());
   else
-    insert into finance_records (id, user_id, date, type, category, amount, notes, wallet_account_id, created_at)
-    values (p_id, p_user, p_date, p_type, trim(p_category), p_amount, left(trim(coalesce(p_notes, '')), 500), p_wallet, coalesce(o_created, now()))
-    on conflict (id) do nothing;
+    execute format('insert into finance_records (id, user_id, date, type, category, amount, notes, wallet_account_id, created_at)
+      values ($1, $2, $3, %L, $4, $5, $6, $7, $8) on conflict (id) do nothing', p_type)
+      using p_id, p_user, p_date, trim(p_category), p_amount, left(trim(coalesce(p_notes, '')), 500), p_wallet, coalesce(o_created, now());
   end if;
   get diagnostics n = row_count;
   if n = 1 then perform _wallet_add(p_user, p_wallet, case when p_type = 'income' then p_amount else -p_amount end); end if;

@@ -84,4 +84,4 @@ export const MoneyField = ({ label, hideLabel, value, onChange, className = '' }
 export const Two = ({ children }: { children: ReactNode }) => <div className="grid grid-cols-2 gap-2.5">{children}</div>;
 export const Empty = ({ children, action }: { children: ReactNode; action?: ReactNode }) => <div className="flex flex-col items-start gap-2 py-3 text-body"><p>{children}</p>{action}</div>;
 export const Loading = () => <div role="status" className="py-10 text-center text-muted">Memuat…</div>;
-export const Failed = ({ retry }: { retry: () => void }) => <div role="alert" className="card flex flex-col items-start gap-3"><p>Data belum bisa dimuat. Periksa koneksi internet Anda.</p><button type="button" className="btn-2" onClick={retry}>Coba lagi</button></div>;
+export const Failed = ({ retry }: { retry: () => void }) => <div role="alert" className="card flex flex-col items-start gap-3"><p>{navigator.onLine ? 'Data belum bisa dimuat karena ada gangguan di server. Coba lagi sebentar lagi.' : 'Internet sedang terputus. Periksa koneksi Anda, lalu coba lagi.'}</p><button type="button" className="btn-2" onClick={retry}>Coba lagi</button></div>;

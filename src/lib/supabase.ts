@@ -36,5 +36,5 @@ export function errorText(e: unknown): string {
   if (/different from the old/i.test(m)) return 'Kata sandi baru harus berbeda dari yang lama.';
   if (/password/i.test(m)) return 'Kata sandi minimal 8 karakter.';
   if (err?.code === 'P0001' && m) return m + '.';
-  return 'Terjadi kendala. Coba lagi sebentar lagi.';
+  return `Terjadi kendala${err?.code ? ` (kode ${err.code})` : ''}. Coba lagi. Bila tetap gagal, kirim pesan ini ke admin.`;
 }

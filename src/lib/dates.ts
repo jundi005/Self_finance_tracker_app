@@ -2,6 +2,7 @@ export type Calendar = 'gregorian' | 'hijri';
 export interface Period { calendar: Calendar; month: number; year: number; start: string; end: string; label: string }
 
 const HIJRI = ['Muharram', 'Safar', 'Rabiul Awal', 'Rabiul Akhir', 'Jumadil Awal', 'Jumadil Akhir', 'Rajab', 'Syaban', 'Ramadhan', 'Syawal', 'Dzulqadah', 'Dzulhijjah'];
+const HIJRI_PENDEK = ['Muh', 'Safar', 'Rabi I', 'Rabi II', 'Jum I', 'Jum II', 'Rajab', 'Syaban', 'Ramad', 'Syawal', 'Dzulq', 'Dzulh'];
 const MASEHI = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const HARI = ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 export const HARI_PENDEK = ['Ahd', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
@@ -43,7 +44,7 @@ export function dayLabel(s: string, calendar: Calendar) {
   return n === 0 ? 'Hari ini' : n === 1 ? 'Kemarin' : dateText(s, calendar, true);
 }
 export function shortDate(s: string, calendar: Calendar = 'gregorian') {
-  if (calendar === 'hijri') { const h = hijri(s); return `${h.day} ${HIJRI[h.month - 1].slice(0, 5).trim()}`; }
+  if (calendar === 'hijri') { const h = hijri(s); return `${h.day} ${HIJRI[h.month - 1]}`; }
   const d = toDate(s); return `${d.getDate()} ${MASEHI[d.getMonth()].slice(0, 3)}`;
 }
 export function dueText(s: string) {
@@ -51,3 +52,12 @@ export function dueText(s: string) {
   return n === 0 ? 'hari ini' : n === 1 ? 'besok' : n > 0 ? `${n} hari lagi` : `lewat ${-n} hari`;
 }
 export const clock = (t: string | null) => (t ? t.slice(0, 5).replace(':', '.') : '');
+/** Singkatan bulan untuk grafik. Rabiul Awal dan Akhir tetap bisa dibedakan. */
+export const monthShort = (s: string, calendar: Calendar) => (calendar === 'hijri' ? HIJRI_PENDEK[hijri(s).month - 1] : MASEHI[toDate(s).getMonth()].slice(0, 3));
+/** Angka tanggal menurut kalender yang dipilih. */
+export const dayNumber = (s: string, calendar: Calendar) => (calendar === 'hijri' ? hijri(s).day : toDate(s).getDate());
+export function yearStart(s: string, calendar: Calendar) {
+  let p = periodOf(s, calendar);
+  while (p.month > 1) p = shiftPeriod(p, -1);
+  return p.start;
+}
