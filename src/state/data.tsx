@@ -1,0 +1,71 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { fetchAll, supabase } from '../lib/supabase.ts';
+import { periodOf, today, type Period } from '../lib/dates.ts';
+import type { Budget, Business, Category, Debt, Transaction, Wallet } from '../types.ts';
+import { useAuth } from './auth.tsx';
+
+interface Data {
+  wallets: Wallet[]; open: Wallet[]; categories: Category[]; businesses: Business[]; debts: Debt[]; budgets: Budget[]; period: Period;
+  status: 'memuat' | 'gagal' | 'siap'; rev: number; reload: () => Promise<void>; walletName: (id: string | null) => string;
+}
+const Ctx = createContext<Data>(null!);
+export const useData = () => useContext(Ctx);
+
+export function DataProvider({ children }: { children: ReactNode }) {
+  const { settings } = useAuth();
+  const [d, setD] = useState<Pick<Data, 'wallets' | 'categories' | 'businesses' | 'debts' | 'budgets'>>({ wallets: [], categories: [], businesses: [], debts: [], budgets: [] });
+  const [status, setStatus] = useState<Data['status']>('memuat');
+  const [rev, setRev] = useState(0);
+  const day = today();
+  const period = useMemo(() => periodOf(day, settings.calendar), [day, settings.calendar]);
+
+  const reload = useCallback(async () => {
+    const r = await Promise.all([
+      supabase.from('wallet_accounts').select('id,name,kind,balance,is_archived,created_at').order('created_at'),
+      supabase.from('finance_categories').select('id,name').order('name'),
+      supabase.from('business_names').select('id,name').order('name'),
+      supabase.from('debts').select('*').order('due_date', { nullsFirst: false }),
+      supabase.from('monthly_budgets').select('category_id,amount,month,year,calendar_type').eq('month', period.month).eq('year', period.year).eq('calendar_type', period.calendar),
+    ]).catch(() => null);
+    if (!r || r.some((x) => x.error)) { setStatus((s) => (s === 'siap' ? s : 'gagal')); return; }
+    setD({ wallets: r[0].data as Wallet[], categories: r[1].data as Category[], businesses: r[2].data as Business[], debts: r[3].data as Debt[], budgets: r[4].data as Budget[] });
+    setStatus('siap'); setRev((n) => n + 1);
+  }, [period]);
+  useEffect(() => { void reload(); }, [reload]);
+  // Muat ulang saat aplikasi dibuka kembali, supaya perubahan dari perangkat lain atau Telegram terlihat.
+  useEffect(() => {
+    let last = Date.now();
+    const f = () => { if (document.visibilityState === 'visible' && Date.now() - last > 30000) { last = Date.now(); void reload(); } };
+    document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f);
+  }, [reload]);
+
+  const value = useMemo<Data>(() => ({ ...d, open: d.wallets.filter((w) => !w.is_archived), period, status, rev, reload, walletName: (id) => d.wallets.find((w) => w.id === id)?.name ?? 'Tanpa rekening' }), [d, period, status, rev, reload]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** Mengambil data halaman; dimuat ulang otomatis setiap ada perubahan data. */
+export function useQuery<T>(fn: () => Promise<T>, deps: unknown[]) {
+  const { rev } = useData();
+  const [s, setS] = useState<{ data: T | null; failed: boolean }>({ data: null, failed: false });
+  const [again, setAgain] = useState(0);
+  const turn = useRef(0);
+  useEffect(() => {
+    const my = ++turn.current;
+    fn().then((data) => { if (my === turn.current) setS({ data, failed: false }); }, () => { if (my === turn.current) setS((o) => ({ data: o.data, failed: true })); });
+  }, [...deps, rev, again]);
+  return { ...s, retry: () => { setS((o) => ({ ...o, failed: false })); setAgain((n) => n + 1); }, set: (data: T) => setS({ data, failed: false }) };
+}
+
+export const loadTransactions = (start: string, end: string) =>
+  fetchAll<Transaction>((a, b) => supabase.from('transactions').select('*').gte('date', start).lte('date', end).order('date', { ascending: false }).order('created_at', { ascending: false }).order('id').range(a, b));
+
+export const sum = <T,>(rows: T[], f: (r: T) => number) => rows.reduce((n, r) => n + f(r), 0);
+/** Pinjaman dan pelunasan lama (is_debt) tidak dihitung sebagai pemasukan atau pengeluaran. */
+export function totals(rows: Transaction[]) {
+  const r = rows.filter((t) => !t.is_debt);
+  const masuk = sum(r.filter((t) => t.type === 'income'), (t) => t.amount), keluar = sum(r.filter((t) => t.type === 'expense'), (t) => t.amount);
+  return { masuk, keluar, selisih: masuk - keluar };
+}
+export interface BudgetLine { id: string; name: string; budget: number; used: number }
+export const budgetLines = (cats: Category[], budgets: Budget[], rows: Transaction[]): BudgetLine[] =>
+  cats.map((c) => ({ id: c.id, name: c.name, budget: Number(budgets.find((b) => b.category_id === c.id)?.amount ?? 0), used: sum(rows.filter((t) => t.kind === 'personal' && t.type === 'expense' && t.category === c.name), (t) => t.amount) }));

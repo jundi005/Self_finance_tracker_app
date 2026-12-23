@@ -1,0 +1,210 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { errorText, rpc, supabase } from '../lib/supabase.ts';
+import { rp, waLabel, waLink } from '../lib/format.ts';
+import { dateText, diffDays, iso, today } from '../lib/dates.ts';
+import { biometricAvailable, clearDevice, disableBiometric, enableBiometric, hasBiometric, hasPin, removePin, setPin } from '../lib/pin.ts';
+import { exportAll } from '../lib/export.ts';
+import type { Settings, Subscription } from '../types.ts';
+import { useAuth } from '../state/auth.tsx';
+import { sum, useData, useQuery } from '../state/data.tsx';
+import { canNotify, useAlerts } from '../state/alerts.ts';
+import { useToast } from '../state/toast.tsx';
+import { Card, Empty, Failed, Field, Icon, Loading, Password, Pick, Row, Seg, Toggle } from '../ui/kit.tsx';
+import { FormError, need, Sheet } from '../ui/forms.tsx';
+import { Do, Grid, Page } from '../ui/shell.tsx';
+import { useTasks } from './produktivitas.tsx';
+
+const localDate = (t: string) => iso(new Date(t));
+export const daysLeft = (t: string) => Math.max(0, Math.ceil((new Date(t).getTime() - Date.now()) / 864e5));
+const Chevron = <span className="text-muted"><Icon name="next" size={18} /></span>;
+interface TgLink { telegram_name: string | null; reminders: boolean; linked_at: string }
+const loadLink = async (uid: string) => { const { data, error } = await supabase.from('telegram_links').select('telegram_name,reminders,linked_at').eq('user_id', uid).maybeSingle(); if (error) throw error; return { link: data as TgLink | null }; };
+
+function useDownload() {
+  const toast = useToast();
+  return async () => { try { await exportAll(); toast('Data sudah diunduh.'); } catch (e) { toast(errorText(e), true); } };
+}
+function useStatusText() {
+  const { profile, active, endsAt } = useAuth();
+  if (profile?.role === 'admin') return 'Admin, aktif tanpa batas waktu';
+  const kind = profile?.status === 'premium' ? 'Aktif' : 'Trial';
+  return !active ? (kind === 'Trial' ? 'Trial sudah berakhir' : 'Masa aktif sudah berakhir') : endsAt ? `${kind}, sisa ${daysLeft(endsAt)} hari` : 'Aktif tanpa batas waktu';
+}
+
+export function Lainnya() {
+  const d = useData(), { app, session, profile, signOut } = useAuth(), status = useStatusText(), nav = useNavigate();
+  const tg = useQuery(() => loadLink(session!.user.id), []);
+  const live = d.debts.filter((x) => x.remaining_amount > 0), soon = live.filter((x) => x.due_date && diffDays(x.due_date, today()) <= 3).length, budget = sum(d.budgets, (b) => Number(b.amount));
+  const item = (to: string, title: string, sub: string) => <Link key={to} to={to} className="block text-ink"><Row title={title} sub={sub} right={Chevron} /></Link>;
+  return (
+    <Page title="Lainnya">
+      <Grid>
+        <section><h2 className="mb-1.5 px-1 text-sm text-muted">Keuangan</h2><div className="card">
+          {item('/rekening', 'Rekening', d.open.length ? `${d.open.length} rekening, ${rp(sum(d.open, (w) => Number(w.balance)))}` : 'Belum ada rekening')}
+          {item('/hutang', 'Hutang dan piutang', soon ? `${soon} perlu diperhatikan` : live.length ? `${live.length} masih berjalan` : 'Tidak ada yang berjalan')}
+          {item('/laporan', 'Laporan', 'Ringkasan dan ekspor')}
+          {item('/budget', 'Budget dan kategori', budget ? `${rp(budget)} untuk ${d.period.label}` : 'Belum diatur')}
+          {item('/bisnis', 'Bisnis', d.businesses.length ? d.businesses.slice(0, 3).map((b) => b.name).join(', ') : 'Belum ada bisnis')}
+        </div></section>
+        <section><h2 className="mb-1.5 px-1 text-sm text-muted">Akun</h2><div className="card">
+          {item('/telegram', 'Telegram', tg.data ? (tg.data.link ? 'Terhubung' : 'Belum terhubung') : 'Catat lewat chat')}
+          {item('/langganan', 'Langganan', status)}
+          {item('/profil', 'Profil dan keamanan', 'Kata sandi, PIN, kalender Hijriah')}
+          <a href={waLink(app.whatsapp, 'Assalamu’alaikum, saya butuh bantuan soal Self Finance Tracker.')} target="_blank" rel="noopener noreferrer" className="block text-ink"><Row title="Bantuan" sub={`WhatsApp ${waLabel(app.whatsapp)}`} right={Chevron} /></a>
+          {profile?.role === 'admin' && <>{item('/admin', 'Admin: pengguna', 'Perpanjang masa aktif')}{item('/admin/pembayaran', 'Admin: pembayaran', 'Rekening, harga, dan bot')}</>}
+        </div></section>
+      </Grid>
+      <Do className="btn-danger lg:hidden" run={async () => { await signOut(); nav('/masuk', { replace: true }); }}>Keluar</Do>
+    </Page>
+  );
+}
+
+const CHAT: [boolean, string][] = [[true, 'Makan siang 25rb'], [false, 'Tercatat: Makan siang, Rp25.000. Kategori Jajan, rekening Tunai.'], [true, 'todo: kirim proposal besok'], [false, 'Tugas tersimpan: kirim proposal, tenggat besok.'], [true, 'saldo'], [false, 'Total saldo Rp4.765.000. Sisa budget Rp516.000.']];
+export const ChatSample = () => <div className="card flex flex-col gap-2">{CHAT.map(([me, t]) => <div key={t} className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm ${me ? 'self-end bg-deep' : 'self-start bg-line'}`}>{t}</div>)}</div>;
+
+export function Telegram() {
+  const { session, app, settings, saveSettings } = useAuth(), toast = useToast(); const uid = session!.user.id;
+  const q = useQuery(() => loadLink(uid), [uid]); const link = q.data?.link;
+  const [code, setCode] = useState(''), [waiting, setWaiting] = useState(false), [failed, setFailed] = useState(false); const bot = app.bot_username.replace(/^@/, '');
+  const needCode = !!q.data && !link && !!bot;
+  // Kode disiapkan lebih dulu supaya tombolnya tautan biasa: browser ponsel memblokir jendela yang dibuka belakangan.
+  useEffect(() => { if (!needCode) return; const get = () => rpc<string>('create_telegram_code').then((c) => { setCode(c); setFailed(false); }, () => setFailed(true)); void get(); const t = setInterval(() => void get(), 13 * 60000); return () => clearInterval(t); }, [needCode]);
+  const { set } = q;
+  useEffect(() => { if (!waiting || link) return; const t = setInterval(() => { loadLink(uid).then((r) => { if (r.link) { set(r); setWaiting(false); toast('Telegram terhubung.'); } }, () => {}); }, 3000); return () => clearInterval(t); }, [waiting, link, uid]); // eslint-disable-line
+  if (q.failed) return <Page title="Telegram" back="/lainnya"><Failed retry={q.retry} /></Page>;
+  if (!q.data) return <Page title="Telegram" back="/lainnya"><Loading /></Page>;
+  if (link) return (
+    <Page title="Telegram" back="/lainnya">
+      <Grid>
+        <div className="flex flex-col gap-3 lg:gap-5">
+          <Card><Row title="Terhubung ke Telegram" sub={`${link.telegram_name ? link.telegram_name + ', sejak ' : 'Sejak '}${dateText(localDate(link.linked_at), settings.calendar)}`} right={<span className="text-up">Aktif</span>} />{bot && <a href={`https://t.me/${bot}`} target="_blank" rel="noopener noreferrer" className="btn-2 mt-2 w-full">Buka @{bot}</a>}</Card>
+          <Card>
+            <Toggle title="Kirim pengingat ke Telegram" sub="Rutinitas, budget, dan jatuh tempo" on={link.reminders} onChange={async (on) => { set({ link: { ...link, reminders: on } }); const { error } = await supabase.from('telegram_links').update({ reminders: on }).eq('user_id', uid); if (error) { set({ link }); toast(errorText(error), true); } }} />
+            <Toggle title="Ringkasan mingguan" sub="Setiap Ahad jam 20.00" on={settings.weekly_summary && link.reminders} disabled={!link.reminders} onChange={(on) => void saveSettings({ weekly_summary: on }).catch((e) => toast(errorText(e), true))} />
+          </Card>
+          <Do className="btn-danger" confirm="Putuskan Telegram? Anda tidak bisa mencatat lewat chat sampai dihubungkan lagi." run={async () => { const { error } = await supabase.from('telegram_links').delete().eq('user_id', uid); if (error) toast(errorText(error), true); else { set({ link: null }); toast('Telegram diputuskan.'); } }}>Putuskan Telegram</Do>
+        </div>
+        <Card title="Contoh pesan">{[['Makan siang 25rb', 'Mencatat pengeluaran'], ['masuk 500rb jualan', 'Mencatat pemasukan'], ['todo: kirim proposal besok', 'Menambah tugas'], ['ide: konten reels', 'Menyimpan ide'], ['saldo', 'Melihat saldo dan sisa budget'], ['batal', 'Membatalkan catatan terakhir dari chat']].map(([a, b]) => <Row key={a} title={a} sub={b} />)}</Card>
+      </Grid>
+    </Page>
+  );
+  return (
+    <Page title="Telegram" back="/lainnya">
+      <Grid>
+        <div className="flex flex-col gap-3">
+          <h2 className="text-[22px] leading-7">Catat pengeluaran lewat chat</h2>
+          {bot ? <><p className="text-body">Tekan tombol di bawah, lalu tekan Start di Telegram. Akun langsung terhubung.</p>
+            {failed ? <p role="alert" className="text-down">Tautan belum bisa dibuat. Muat ulang halaman ini.</p> : <a href={code ? `https://t.me/${bot}?start=${code}` : undefined} aria-disabled={!code} target="_blank" rel="noopener noreferrer" onClick={() => setWaiting(true)} className="btn">Hubungkan Telegram</a>}
+            {waiting && <p role="status" className="muted">Menunggu Anda menekan Start di Telegram…</p>}
+            <p className="muted">Bot resmi: @{bot}. Bila nominal tidak jelas, bot bertanya dulu sebelum mencatat.</p></>
+            : <p className="text-body">Bot Telegram sedang disiapkan. Sementara ini, catat langsung dari aplikasi.</p>}
+        </div>
+        <ChatSample />
+      </Grid>
+    </Page>
+  );
+}
+
+export function Langganan() {
+  const { app, active, profile, session, settings } = useAuth(), status = useStatusText(), download = useDownload(); const [plan, setPlan] = useState<'year' | 'month'>('year');
+  const q = useQuery(async () => { const { data, error } = await supabase.from('payments').select('id,plan,amount,ends_at,created_at').eq('user_id', session!.user.id).order('created_at', { ascending: false }).limit(24); if (error) throw error; return data as Subscription[]; }, []);
+  const save = app.monthly_price * 12 - app.yearly_price, price = plan === 'year' ? app.yearly_price : app.monthly_price, name = plan === 'year' ? 'Tahunan' : 'Bulanan';
+  const card = (v: 'year' | 'month', t: string, sub: string, p: number, per: string) => <label className={`flex cursor-pointer items-center gap-3.5 rounded-[18px] border-2 bg-card px-4 py-3.5 ${plan === v ? 'border-accent' : 'border-line2'}`}><input type="radio" name="paket" checked={plan === v} onChange={() => setPlan(v)} className="h-5 w-5 accent-[#a78bfa]" /><span className="flex-1"><span className="block text-base font-semibold">{t}</span><span className="muted">{sub}</span></span><span className="text-right"><span className="block text-lg font-bold">{rp(p)}</span><span className="muted">{per}</span></span></label>;
+  const wa = <a className="btn" target="_blank" rel="noopener noreferrer" href={waLink(app.whatsapp, `Assalamu’alaikum, saya ingin mengaktifkan paket ${name} (${rp(price)}) Self Finance Tracker. Email akun: ${profile?.email ?? ''}`)}>Konfirmasi ke {waLabel(app.whatsapp)}</a>;
+  return (
+    <Page title="Langganan" sub={active ? status : undefined} back="/lainnya" actions={<Do className="btn-2" run={download}>Unduh data saya</Do>}>
+      {!active && <div><h2 className="text-[22px] leading-7">{status}</h2><p className="mt-1 text-body">Data Anda tetap aman. Pilih paket untuk mencatat lagi.</p></div>}
+      <Grid>
+        <fieldset className="flex flex-col gap-3"><legend className="sr-only">Pilih paket</legend>{card('year', 'Tahunan', save > 0 ? `Hemat ${rp(save)}` : 'Sekali bayar setahun', app.yearly_price, 'per tahun')}{card('month', 'Bulanan', 'Bisa berhenti kapan saja', app.monthly_price, 'per bulan')}<p className="muted">Kedua paket berisi semua fitur.</p></fieldset>
+        <div className="flex flex-col gap-3">
+          <Card title="Cara membayar"><ol className="list-inside list-decimal text-body [&>li]:py-0.5">{app.bank_account ? <><li>Transfer {rp(price)} ke {app.bank_name} <strong className="select-all text-ink">{app.bank_account}</strong>{app.bank_holder ? `, atas nama ${app.bank_holder}` : ''}</li><li>Kirim bukti lewat WhatsApp</li></> : <li>Hubungi admin lewat WhatsApp untuk cara pembayaran</li>}<li>Admin mengaktifkan paket</li></ol></Card>
+          {wa}<p className="muted">Masa aktif baru ditambahkan ke sisa masa aktif Anda.</p>
+        </div>
+      </Grid>
+      <Card title="Riwayat pembayaran">{q.failed ? <Failed retry={q.retry} /> : q.data?.length ? q.data.map((p) => <Row key={p.id} title={p.plan === 'year' ? 'Paket tahunan' : 'Paket bulanan'} sub={`${dateText(localDate(p.created_at), settings.calendar)}, berlaku sampai ${dateText(localDate(p.ends_at), settings.calendar)}`} right={rp(p.amount)} />) : <Empty>Belum ada pembayaran.</Empty>}</Card>
+      <Do className="btn-text lg:hidden" run={download}>Unduh data saya</Do>
+    </Page>
+  );
+}
+
+async function shrink(file: File) {
+  const img = await createImageBitmap(file), k = Math.min(1, 512 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+  return new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('gambar'))), 'image/jpeg', 0.85));
+}
+type Dialog = '' | 'pin' | 'sandi' | 'hapus';
+export function Profil() {
+  const { profile, settings, saveSettings, reload, session } = useAuth(), toast = useToast(), download = useDownload(); const uid = session!.user.id;
+  const [name, setName] = useState(profile?.full_name ?? ''), [open, setOpen] = useState<Dialog>(''), [, redraw] = useState(0), [bio, setBio] = useState(false), [busy, setBusy] = useState(false); const pick = useRef<HTMLInputElement>(null);
+  useEffect(() => { void biometricAvailable().then(setBio); }, []);
+  const put = (s: Partial<Settings>) => void saveSettings(s).then(() => toast('Tersimpan.'), (e) => toast(errorText(e), true));
+  const save = async () => { try { await rpc('save_profile', { p_name: name }); await reload(); toast('Tersimpan.'); } catch (e) { toast(errorText(e), true); } };
+  const photo = async (f?: File) => {
+    if (!f) return; setBusy(true);
+    try {
+      const blob = await shrink(f).catch(() => { throw new FormError('Gambar tidak bisa dibaca. Pakai JPG atau PNG.'); }), path = `${uid}/foto-${Date.now()}.jpg`, box = supabase.storage.from('avatars');
+      const { data: old } = await box.list(uid); const { error } = await box.upload(path, blob, { contentType: 'image/jpeg' }); if (error) throw new FormError('Foto gagal diunggah. Coba lagi.');
+      await rpc('save_profile', { p_name: name.trim() || profile?.full_name || 'Pengguna', p_avatar: box.getPublicUrl(path).data.publicUrl });
+      if (old?.length) await box.remove(old.map((o) => `${uid}/${o.name}`)); await reload(); toast('Foto diperbarui.');
+    } catch (e) { toast(e instanceof FormError ? e.message : errorText(e), true); } finally { setBusy(false); if (pick.current) pick.current.value = ''; }
+  };
+  const pin = hasPin(uid);
+  return (
+    <Page title="Profil dan keamanan" back="/lainnya">
+      <div className="grid items-start gap-3 lg:grid-cols-2 lg:gap-5">
+        <div className="flex flex-col gap-3 lg:gap-5">
+          <Card title="Data diri"><div className="flex flex-col gap-3">
+            {profile?.avatar_url && <img src={profile.avatar_url} alt="Foto profil" width={72} height={72} className="h-[72px] w-[72px] rounded-full object-cover" />}
+            <Field label="Nama" value={name} maxLength={80} autoComplete="name" onChange={(e) => setName(e.target.value)} />
+            <Field label="Email" value={profile?.email ?? session?.user.email ?? ''} readOnly className="field text-muted" />
+            <input ref={pick} type="file" accept="image/*" aria-label="Pilih foto" className="hidden" onChange={(e) => void photo(e.target.files?.[0])} />
+            {name.trim() !== (profile?.full_name ?? '') && <Do run={save}>Simpan nama</Do>}
+            <button type="button" className="btn-2" disabled={busy} onClick={() => pick.current?.click()}>{busy ? 'Mengunggah…' : 'Ganti foto'}</button></div></Card>
+          <Card title="Tampilan dan waktu"><div className="flex flex-col gap-3"><div><div className="mb-1.5 text-sm">Kalender</div><Seg label="Kalender" value={settings.calendar} onChange={(calendar) => put({ calendar })} options={[['gregorian', 'Masehi'], ['hijri', 'Hijriah']]} /></div>
+            <Pick label="Zona waktu" value={settings.timezone} onChange={(timezone) => put({ timezone })} options={[['Asia/Jakarta', 'WIB'], ['Asia/Makassar', 'WITA'], ['Asia/Jayapura', 'WIT']]} /></div></Card>
+        </div>
+        <div className="flex flex-col gap-3 lg:gap-5">
+          <Card title="Pengingat"><Toggle title="Peringatan budget" sub="Saat terpakai 80% dan 100%" on={settings.remind_budget} onChange={(v) => put({ remind_budget: v })} /><Toggle title="Rutinitas harian" sub="Setiap hari jam 20.00 lewat Telegram" on={settings.remind_routine} onChange={(v) => put({ remind_routine: v })} /><Toggle title="Jatuh tempo hutang" sub="3 hari dan 1 hari sebelumnya, serta di harinya" on={settings.remind_debt} onChange={(v) => put({ remind_debt: v })} /></Card>
+          <Card title="Keamanan">
+            <Toggle title="Kunci dengan PIN" sub="Di perangkat ini, terkunci lagi setelah 5 menit" on={pin} onChange={(on) => { if (on) setOpen('pin'); else if (window.confirm('Matikan kunci PIN?')) { removePin(uid); redraw((n) => n + 1); toast('Kunci PIN dimatikan.'); } }} />
+            {bio && <Toggle title="Sidik jari atau wajah" sub={pin ? 'Sebagai pengganti PIN' : 'Nyalakan PIN lebih dulu'} disabled={!pin} on={hasBiometric(uid)} onChange={async (on) => { if (on) { try { await enableBiometric(uid, profile?.email ?? 'akun'); } catch { toast('Sidik jari atau wajah belum bisa dinyalakan.', true); } } else disableBiometric(uid); redraw((n) => n + 1); }} />}
+            <button type="button" className="btn-2 mt-2 w-full" onClick={() => setOpen('sandi')}>Ganti kata sandi</button></Card>
+          <Card title="Data Anda"><div className="flex flex-col"><Do className="btn-2 mt-1" run={download}>Unduh semua data</Do><button type="button" className="btn-danger mt-1" onClick={() => setOpen('hapus')}>Hapus akun</button><div className="flex justify-center gap-5 text-sm"><Link to="/privasi" className="btn-text text-sm">Kebijakan privasi</Link><Link to="/ketentuan" className="btn-text text-sm">Ketentuan</Link></div></div></Card>
+        </div>
+      </div>
+      {open === 'pin' && <PinSheet close={() => { setOpen(''); redraw((n) => n + 1); }} />}{open === 'sandi' && <PasswordSheet close={() => setOpen('')} />}{open === 'hapus' && <DeleteSheet close={() => setOpen('')} />}
+    </Page>
+  );
+}
+function PinSheet({ close }: { close: () => void }) {
+  const { session } = useAuth(); const [a, setA] = useState(''), [b, setB] = useState(''); const p = { inputMode: 'numeric' as const, type: 'password', maxLength: 6, autoComplete: 'off' }, d = (s: string) => s.replace(/\D/g, '');
+  return <Sheet title="Buat PIN" submit="Nyalakan PIN" onClose={close} onSubmit={async () => { need(a.length === 6, 'PIN harus 6 angka.'); need(a === b, 'Kedua PIN belum sama.'); await setPin(session!.user.id, a); return 'Kunci PIN dinyalakan.'; }}><Field label="PIN 6 angka" value={a} onChange={(e) => setA(d(e.target.value))} autoFocus {...p} /><Field label="Ulangi PIN" value={b} onChange={(e) => setB(d(e.target.value))} {...p} /><p className="muted">PIN hanya mengunci layar aplikasi di perangkat ini. Bila lupa, keluar lalu masuk lagi dengan kata sandi.</p></Sheet>;
+}
+function PasswordSheet({ close }: { close: () => void }) {
+  const { session } = useAuth(); const [o, setO] = useState(''), [a, setA] = useState(''), [b, setB] = useState('');
+  return <Sheet title="Ganti kata sandi" submit="Simpan kata sandi" onClose={close} onSubmit={async () => {
+    need(o, 'Isi kata sandi sekarang.'); need(a.length >= 8, 'Kata sandi baru minimal 8 karakter.'); need(a === b, 'Kedua kata sandi baru belum sama.');
+    const chk = await supabase.auth.signInWithPassword({ email: session!.user.email!, password: o }); if (chk.error) throw /credentials/i.test(chk.error.message) ? new FormError('Kata sandi sekarang salah.') : chk.error;
+    const { error } = await supabase.auth.updateUser({ password: a }); if (error) throw error; await supabase.auth.signOut({ scope: 'others' }); return 'Kata sandi diganti. Perangkat lain sudah keluar.';
+  }}><Password label="Kata sandi sekarang" autoComplete="current-password" value={o} onChange={(e) => setO(e.target.value)} /><Password label="Kata sandi baru" autoComplete="new-password" value={a} onChange={(e) => setA(e.target.value)} /><Password label="Ulangi kata sandi baru" autoComplete="new-password" value={b} onChange={(e) => setB(e.target.value)} /></Sheet>;
+}
+function DeleteSheet({ close }: { close: () => void }) {
+  const [t, setT] = useState('');
+  return <Sheet title="Hapus akun" submit="Hapus akun selamanya" onClose={close} onSubmit={async () => {
+    need(t.trim().toUpperCase() === 'HAPUS', 'Ketik HAPUS untuk melanjutkan.'); const { error } = await supabase.functions.invoke('hapus-akun', { body: {} }); if (error) throw new FormError('Akun belum terhapus. Coba lagi, atau hubungi admin.');
+    clearDevice(); await supabase.auth.signOut({ scope: 'local' }); window.location.assign('/');
+  }}><p className="text-body">Semua catatan keuangan, rutinitas, dan sambungan Telegram dihapus dan tidak bisa dikembalikan. Unduh data Anda lebih dulu bila masih dibutuhkan.</p><Field label="Ketik HAPUS" value={t} autoComplete="off" onChange={(e) => setT(e.target.value)} /></Sheet>;
+}
+
+export function Notifikasi() {
+  const alerts = useAlerts(), tasks = useTasks(), toast = useToast(); const [perm, setPerm] = useState(canNotify() ? Notification.permission : 'denied');
+  const left = tasks.today.filter((x) => !x.on);
+  return (
+    <Page title="Notifikasi" back="/beranda">
+      <Card title="Perlu diperhatikan">{alerts.length ? alerts.map((a) => <Link key={a.key} to={a.to} className="block text-ink"><Row title={a.title} sub={a.sub} right={Chevron} /></Link>) : <Empty>Tidak ada yang perlu diperhatikan sekarang.</Empty>}</Card>
+      <Card title="Belum selesai hari ini">{left.length ? left.map((x) => <Link key={x.key} to="/produktivitas" className="block text-ink"><Row title={x.title} right={<span className="font-normal text-muted">{x.right}</span>} /></Link>) : <Empty>Semua rutinitas dan tugas hari ini sudah selesai.</Empty>}</Card>
+      {canNotify() && perm === 'default' && <Card title="Pengingat di perangkat ini"><p className="mb-3 text-body">Muncul selama aplikasi terbuka. Supaya tetap diingatkan saat aplikasi tertutup, hubungkan Telegram.</p><Do className="btn-2" run={async () => { const p = await Notification.requestPermission(); setPerm(p); toast(p === 'granted' ? 'Notifikasi diizinkan.' : 'Notifikasi tidak diizinkan.', p !== 'granted'); }}>Izinkan notifikasi</Do></Card>}
+    </Page>
+  );
+}
