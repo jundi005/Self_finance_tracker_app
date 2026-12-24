@@ -102,6 +102,12 @@ Buka situsnya dan masuk dengan akun Anda. Cocokkan saldo tiap rekening. Bila mas
 
 Yang terbiasa dengan terminal bisa memakai `npx supabase functions deploy --use-api --project-ref nktuilefqcwkuixesfup`.
 
+### B6b. Pembaruan 24 Desember 2026
+
+1. SQL Editor: jalankan seluruh isi `supabase/5_pembaruan.sql`. Hasil yang benar: baris 1 sampai 13 LOLOS. Pemasangan baru lewat `1_pasang.sql` sudah memuat isi ini.
+2. Edge Functions: tempel ulang isi `telegram-webhook`, `pengingat`, dan `hapus-akun` dari folder `supabase/siap-tempel/`, lalu Deploy.
+3. Menu Admin, Pengaturan pembayaran: isi rekening bank. Tombol **Kirim bukti transfer** baru muncul di halaman pelanggan setelah nomor rekening terisi.
+
 ### B7. Bot Telegram (boleh menyusul)
 1. Di Telegram, buka **@BotFather**, kirim `/newbot`, lalu ikuti petunjuknya.
 2. Di Supabase, buka **Edge Functions > Secrets**, tambahkan `TELEGRAM_BOT_TOKEN` berisi token dari BotFather. Jangan kirim token itu ke siapa pun.
@@ -116,6 +122,10 @@ Bot milik tiap pengguna di versi lama tidak dipakai lagi. Pengguna lama perlu me
 2. Kirim berkas APK ke HP, buka, lalu izinkan pemasangan dari sumber itu.
 3. Tekan lama layar utama, pilih **Widget > Kashari**, letakkan, lalu tekan **Hubungkan akun**.
 4. Alamat website tertanam di APK. Bila domain berubah, ganti `situs` di `android/app/build.gradle` dan buat APK baru dengan kunci tanda tangan yang sama.
+
+Merilis versi Android berikutnya: naikkan `versionCode`, `versionName`, dan angka `apk=` di `android/app/build.gradle` serta `AndroidManifest.xml`, ganti `public/unduh/Kashari.apk`, lalu naikkan `APK` di `src/lib/tanya.ts`. Pengguna versi lama melihat pemberitahuan di Beranda.
+
+Bila alamat website berganti, ubah di `src/lib/tanya.ts`, `scripts/depan.mjs`, `index.html`, `public/robots.txt`, `public/sitemap.xml`, `android/app/build.gradle`, dan `URL_APP` di `supabase/functions/pengingat/index.ts`.
 
 ### B8. Isi data penjualan
 Di **Admin > Pembayaran**, isi bank, nomor rekening, dan atas nama. Selama nomor rekening kosong, pelanggan hanya melihat tombol WhatsApp.
