@@ -272,6 +272,32 @@ select u.id, u.email, u.raw_user_meta_data->>'full_name', 'user', 'trial', now()
 insert into user_settings (user_id, onboarded)
 select u.id, exists (select 1 from wallet_accounts w where w.user_id = u.id) from auth.users u on conflict do nothing;
 
+-- Sistem saldo lama: pemicu otomatis dan fungsi kembar yang bertabrakan dengan yang baru.
+-- Kode aslinya disalin dulu ke cadangan.kode_lama, jadi bisa dilihat atau dikembalikan.
+create schema if not exists cadangan;
+create table if not exists cadangan.kode_lama (nama text primary key, isi text not null, disimpan timestamptz not null default now());
+revoke all on schema cadangan from public;
+do $lama$
+declare x record; f regprocedure; n text;
+begin
+  for x in select t.tgname, t.tgrelid::regclass as tabel, pg_get_triggerdef(t.oid) as isi from pg_trigger t join pg_class c on c.oid = t.tgrelid
+    where not t.tgisinternal and c.relnamespace = 'public'::regnamespace and t.tgname in
+      ('trg_business_name_after','trg_business_name_before','trg_business_records_balance','trg_finance_category_after','trg_finance_category_before',
+       'trg_finance_records_balance','trg_finance_records_debt_guard','trg_wallet_delete_guard') loop
+    insert into cadangan.kode_lama (nama, isi) values ('pemicu ' || x.tabel || ' / ' || x.tgname, x.isi) on conflict (nama) do nothing;
+    execute format('drop trigger %I on %s', x.tgname, x.tabel);
+  end loop;
+  foreach n in array array['get_balance_history(integer)','create_debt(text,text,numeric,date,text,uuid)','delete_debt(uuid,boolean)','pay_debt(uuid,numeric,uuid)',
+      '_apply_record_to_balance()','_business_name_after()','_business_name_before()','_finance_category_after()','_finance_category_before()',
+      '_guard_debt_linked_record()','_guard_wallet_delete()','_signed_amount(text,numeric)'] loop
+    f := to_regprocedure('public.' || n);
+    if f is not null then
+      insert into cadangan.kode_lama (nama, isi) values ('fungsi ' || n, pg_get_functiondef(f)) on conflict (nama) do nothing;
+      execute 'drop function ' || f;
+    end if;
+  end loop;
+end $lama$;
+
 -- ---------------------------------------------------------------------
 -- 3. SALDO
 -- Semua perubahan uang lewat fungsi di bawah: transaksi dan saldo berubah

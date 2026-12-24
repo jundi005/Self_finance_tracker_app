@@ -1,6 +1,34 @@
--- Memperbaiki pencatatan transaksi di database yang sudah dipasangi 1_pasang.sql, lalu menguji semua fitur.
+-- Mematikan sistem saldo lama yang membuat transaksi gagal disimpan, lalu menguji semua fitur.
 -- Jalankan seluruh isinya sekaligus di Supabase > SQL Editor. Aman dijalankan ulang.
--- Pengujian memakai akun tiruan dan selalu dibatalkan di akhir, jadi data asli tidak berubah.
+-- Tidak mengubah saldo atau catatan. Kode lama disalin ke cadangan.kode_lama sebelum dihapus.
+-- Pengujian memakai akun tiruan dan selalu dibatalkan di akhir.
+begin;
+
+-- Sistem saldo lama: pemicu otomatis dan fungsi kembar yang bertabrakan dengan yang baru.
+-- Kode aslinya disalin dulu ke cadangan.kode_lama, jadi bisa dilihat atau dikembalikan.
+create schema if not exists cadangan;
+create table if not exists cadangan.kode_lama (nama text primary key, isi text not null, disimpan timestamptz not null default now());
+revoke all on schema cadangan from public;
+do $lama$
+declare x record; f regprocedure; n text;
+begin
+  for x in select t.tgname, t.tgrelid::regclass as tabel, pg_get_triggerdef(t.oid) as isi from pg_trigger t join pg_class c on c.oid = t.tgrelid
+    where not t.tgisinternal and c.relnamespace = 'public'::regnamespace and t.tgname in
+      ('trg_business_name_after','trg_business_name_before','trg_business_records_balance','trg_finance_category_after','trg_finance_category_before',
+       'trg_finance_records_balance','trg_finance_records_debt_guard','trg_wallet_delete_guard') loop
+    insert into cadangan.kode_lama (nama, isi) values ('pemicu ' || x.tabel || ' / ' || x.tgname, x.isi) on conflict (nama) do nothing;
+    execute format('drop trigger %I on %s', x.tgname, x.tabel);
+  end loop;
+  foreach n in array array['get_balance_history(integer)','create_debt(text,text,numeric,date,text,uuid)','delete_debt(uuid,boolean)','pay_debt(uuid,numeric,uuid)',
+      '_apply_record_to_balance()','_business_name_after()','_business_name_before()','_finance_category_after()','_finance_category_before()',
+      '_guard_debt_linked_record()','_guard_wallet_delete()','_signed_amount(text,numeric)'] loop
+    f := to_regprocedure('public.' || n);
+    if f is not null then
+      insert into cadangan.kode_lama (nama, isi) values ('fungsi ' || n, pg_get_functiondef(f)) on conflict (nama) do nothing;
+      execute 'drop function ' || f;
+    end if;
+  end loop;
+end $lama$;
 
 create or replace function _save_transaction(p_user uuid, p_id uuid, p_date date, p_type text, p_amount numeric, p_wallet uuid,
   p_category text, p_business text, p_notes text, p_edit boolean) returns uuid
@@ -43,6 +71,9 @@ begin
   return p_id;
 end $$;
 
+notify pgrst, 'reload schema';
+commit;
+
 create or replace function pg_temp.uji_semua() returns table (nomor int, pemeriksaan text, hasil text) language plpgsql set search_path = public as $uji$
 declare
   u uuid := gen_random_uuid(); w1 uuid := gen_random_uuid(); w2 uuid := gen_random_uuid(); t1 uuid := gen_random_uuid(); t2 uuid := gen_random_uuid();
@@ -50,7 +81,7 @@ declare
   langkah text; catatan text[] := '{}'; i int;
 begin
   begin
-    for i in 1..18 loop
+    for i in 1..19 loop
       harap := null; dapat := null;
       begin
         if i = 1 then langkah := 'Pendaftaran akun baru';
@@ -80,7 +111,10 @@ begin
           harap := '0'; dapat := ((select count(*) from wallet_accounts where user_id <> u) + (select count(*) from transactions where user_id <> u) + (select count(*) from profiles where id <> u))::text;
         elsif i = 16 then langkah := 'Hubungkan Telegram dan simpan profil'; kode := create_telegram_code(); perform save_profile('Nama uji'); harap := 'true'; dapat := _telegram_link(kode, 'uji-' || u, 'uji')::text; perform count(*) from _due_reminders();
         elsif i = 17 then langkah := 'Saldo cocok dengan riwayat'; harap := '0'; dapat := (select count(*) from wallet_check where user_id = u and difference <> 0)::text;
-        elsif i = 18 then langkah := 'Hapus akun'; perform _delete_user_data(u); delete from auth.users where id = u; harap := '0'; dapat := (select count(*) from wallet_accounts where user_id = u)::text;
+        elsif i = 18 then langkah := 'Hapus kategori dan bisnis yang sudah dipakai'; perform save_transaction(gen_random_uuid(), current_date, 'expense', 1000, w1, 'Transport'); perform save_transaction(gen_random_uuid(), current_date, 'expense', 1000, w1, null, 'Bisnis uji');
+          perform set_config('role', 'authenticated', true); delete from finance_categories where user_id = u and name = 'Transport'; delete from business_names where user_id = u and name = 'Bisnis uji';
+          harap := '2 transaksi tetap ada'; dapat := (select count(*) from transactions where category = 'Transport' or business = 'Bisnis uji') || ' transaksi tetap ada';
+        elsif i = 19 then langkah := 'Hapus akun'; perform _delete_user_data(u); delete from auth.users where id = u; harap := '0'; dapat := (select count(*) from wallet_accounts where user_id = u)::text;
         end if;
         perform set_config('role', 'none', true);
         if dapat is null then select string_agg(balance::bigint::text, '/' order by name desc) into dapat from wallet_accounts where user_id = u; end if;
@@ -98,5 +132,7 @@ begin
 end $uji$;
 
 select * from pg_temp.uji_semua()
-union all select 19, 'Saldo semua rekening asli cocok', case when count(*) = 0 then 'LOLOS' else 'GAGAL: ' || count(*) || ' rekening selisih' end from wallet_check where difference <> 0
+union all select 20, 'Saldo semua rekening asli cocok', case when count(*) = 0 then 'LOLOS' else 'GAGAL: ' || count(*) || ' rekening selisih' end from wallet_check where difference <> 0
+union all select 21, 'Sistem lama sudah mati', case when count(*) = 0 then 'LOLOS' else 'GAGAL: masih ada ' || string_agg(tgname, ', ') end
+  from pg_trigger t join pg_class c on c.oid = t.tgrelid where not t.tgisinternal and c.relnamespace = 'public'::regnamespace
 order by 1;
