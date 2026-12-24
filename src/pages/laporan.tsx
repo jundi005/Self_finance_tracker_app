@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { rp, short, signed } from '../lib/format.ts';
-import { addDays, dateText, diffDays, periodOf, shiftPeriod, shortDate, today } from '../lib/dates.ts';
+import { addDays, dateText, dayNumber, diffDays, periodOf, monthShort, shiftPeriod, today, yearStart } from '../lib/dates.ts';
 import { toExcel, toPdf, transactionTable } from '../lib/export.ts';
 import type { Transaction } from '../types.ts';
 import { useAuth } from '../state/auth.tsx';
@@ -15,18 +15,20 @@ const BLANK = { kind: '', type: '', category: '', wallet: '' };
 
 function buckets(rows: Transaction[], start: string, end: string, cal: 'gregorian' | 'hijri') {
   const out: { label: string; from: string; to: string }[] = [], long = diffDays(end, start) > 62;
-  for (let a = start; a <= end; ) { const p = periodOf(a, cal), z = long ? (p.end < end ? p.end : end) : addDays(a, 6) < end ? addDays(a, 6) : end; out.push({ from: a, to: z, label: long ? p.label.slice(0, 3) : `${shortDate(a, cal).split(' ')[0]}–${shortDate(z, cal)}` }); a = addDays(z, 1); }
-  return out.map((b) => ({ ...b, ...totals(rows.filter((r) => r.date >= b.from && r.date <= b.to)) }));
+  for (let a = start; a <= end; ) { const p = periodOf(a, cal), z = long ? (p.end < end ? p.end : end) : addDays(a, 6) < end ? addDays(a, 6) : end; out.push({ from: a, to: z, label: long ? monthShort(a, cal) : `${dayNumber(a, cal)}–${dayNumber(z, cal)} ${monthShort(z, cal)}` }); a = addDays(z, 1); }
+  const all = out.map((b) => ({ ...b, ...totals(rows.filter((r) => r.date >= b.from && r.date <= b.to)) }));
+  // Bulan kosong sebelum catatan pertama tidak perlu memenuhi grafik.
+  const first = all.findIndex((b) => b.masuk || b.keluar); return long && first > 0 ? all.slice(first) : all;
 }
 const byCategory = (rows: Transaction[]) => { const m = new Map<string, number>(); for (const r of rows) if (r.type === 'expense' && !r.is_debt) { const k = r.kind === 'business' ? 'Bisnis' : r.category; m.set(k, (m.get(k) ?? 0) + Number(r.amount)); } return m; };
 
 export function Laporan() {
-  const d = useData(), { settings } = useAuth(), toast = useToast(); const cal = settings.calendar, now = d.period, prev = shiftPeriod(now, -1), year = `${today().slice(0, 4)}-01-01`;
+  const d = useData(), { settings } = useAuth(), toast = useToast(); const cal = settings.calendar, now = d.period, prev = shiftPeriod(now, -1), year = yearStart(today(), cal);
   const [range, setRange] = useState<Range>('ini'), [custom, setCustom] = useState({ from: now.start, to: today() }), [f, setF] = useState(BLANK), [open, setOpen] = useState(false);
   const [from, to, bFrom, bTo, bLabel] = useMemo((): [string, string, string, string, string] => {
     if (range === 'ini') return [now.start, today(), prev.start, prev.end, 'Bulan lalu'];
     if (range === 'lalu') { const p = shiftPeriod(prev, -1); return [prev.start, prev.end, p.start, p.end, 'Bulan sebelumnya']; }
-    if (range === 'tahun') { const y = Number(year.slice(0, 4)) - 1; return [year, today(), `${y}-01-01`, `${y}-12-31`, 'Tahun lalu']; }
+    if (range === 'tahun') { const end = addDays(year, -1); return [year, today(), yearStart(end, cal), end, 'Tahun lalu']; }
     const n = diffDays(custom.to, custom.from) + 1; return [custom.from, custom.to, addDays(custom.from, -n), addDays(custom.from, -1), 'Periode sebelumnya'];
   }, [range, now.start, custom, year]); // eslint-disable-line
   const q = useQuery(async () => { const [a, b] = await Promise.all([loadTransactions(from, to), loadTransactions(bFrom, bTo)]); return { a, b }; }, [from, to, bFrom, bTo]);
