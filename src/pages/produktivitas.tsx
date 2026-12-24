@@ -45,15 +45,22 @@ export function useTasks() {
   const routines = data?.routines ?? [], todos = data?.todos ?? [], ideas = data?.ideas ?? [];
   const fixed = (r: Routine) => r.frequency === 'daily' || !!r.days?.length || !!r.day_of_month;
   const dueR = routines.filter((r) => fixed(r) && isDue(r, day)), dueT = todos.filter((t) => t.due_date && t.due_date <= day && (!t.is_completed || t.due_date === day));
-  return { ...q, routines, todos, ideas, day, mon, done, mark, rItem, tItem, iItem, dueR, dueT, today: [...dueR.map((r) => rItem(r, clock(r.time))), ...dueT.map(tItem)] };
+  // Yang tanpa hari tertentu: cukup sekali dalam sepekan atau sebulan.
+  const free = (['weekly', 'monthly'] as const).map((k) => routines.filter((r) => !fixed(r) && r.frequency === k).map((r) => rItem(r, '')).sort((a, b) => Number(a.on) - Number(b.on)));
+  return { ...q, routines, freeWeek: free[0], freeMonth: free[1], todos, ideas, day, mon, done, mark, rItem, tItem, iItem, dueR, dueT, today: [...dueR.map((r) => rItem(r, clock(r.time))), ...dueT.map(tItem)] };
 }
 
 const List = ({ items }: { items: Item[] }) => <>{items.map((x) => <Check key={x.key} on={x.on} title={x.title} right={x.right} onToggle={x.toggle} onOpen={x.open} />)}</>;
 
+/** Rutinitas bebas, dipisah supaya tidak memenuhi daftar hari ini. */
+function Free({ title, items }: { title: string; items: Item[] }) {
+  const [all, setAll] = useState(false); if (!items.length) return null;
+  return <Card title={title} action={<span className="muted">{items.filter((x) => x.on).length} dari {items.length} selesai</span>}><List items={all ? items : items.slice(0, 4)} />{items.length > 4 && <button type="button" aria-expanded={all} aria-label={`${all ? 'Ringkas' : 'Lihat semua'}: ${title}`} className="btn-text text-sm" onClick={() => setAll(!all)}>{all ? 'Ringkas' : `Lihat semua (${items.length})`}</button>}</Card>;
+}
+
 export function Produktivitas() {
   const t = useTasks(), form = useForm(), { settings } = useAuth(); const [tab, setTab] = useState<'hari' | 'rutin' | 'tugas'>('hari'), [all, setAll] = useState(false);
   const openTodos = useMemo(() => t.todos.filter((x) => !x.is_completed), [t.todos]), doneTodos = t.todos.filter((x) => x.is_completed), openIdeas = t.ideas.filter((x) => !x.is_checked);
-  const free = t.routines.filter((r) => (r.frequency === 'weekly' && !r.days?.length) || (r.frequency === 'monthly' && !r.day_of_month));
   const groups = [...new Set(openTodos.map((x) => x.agenda || ''))].sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)));
   const add = (jenis: string) => form.open('tugas', { jenis });
   const cls = (n: string, extra = '') => `${tab === n ? '' : 'hidden'} lg:block ${extra}`;
@@ -67,8 +74,10 @@ export function Produktivitas() {
       <div className="grid items-start gap-3 lg:grid-cols-3 lg:gap-5">
         <div className={cls('hari')}><Card title={<span><span className="lg:hidden">Rutinitas</span><span className="hidden lg:inline">Rutinitas hari ini</span></span>}>{t.dueR.length ? <List items={t.dueR.map((r) => t.rItem(r, clock(r.time)))} /> : <Empty>Tidak ada rutinitas hari ini.</Empty>}</Card></div>
         <div className={cls('hari', 'lg:!hidden')}><Card title="Tugas">{t.dueT.length ? <List items={t.dueT.map(t.tItem)} /> : <Empty>Tidak ada tugas yang jatuh tempo hari ini.</Empty>}</Card></div>
+        {tab === 'hari' && <div className="flex flex-col gap-3 lg:hidden"><Free title="Pekan ini" items={t.freeWeek} /><Free title="Bulan ini" items={t.freeMonth} /></div>}
         <div className={cls('tugas', 'flex flex-col gap-3')}>{openTodos.length ? groups.map((g) => <Card key={g} title={g || 'Tugas'} className="mb-3 last:mb-0"><List items={openTodos.filter((x) => (x.agenda || '') === g).map(t.tItem)} /></Card>) : <Card title="Tugas"><Empty>Semua tugas sudah selesai.</Empty></Card>}
-          {doneTodos.length > 0 && <button type="button" aria-expanded={all} className="btn-text" onClick={() => setAll(!all)}>{all ? 'Sembunyikan' : 'Lihat'} yang selesai ({doneTodos.length})</button>}{all && <Card><List items={doneTodos.slice(0, 100).map(t.tItem)} /></Card>}</div>
+          {doneTodos.length > 0 && <button type="button" aria-expanded={all} className="btn-text" onClick={() => setAll(!all)}>{all ? 'Sembunyikan' : 'Lihat'} yang selesai ({doneTodos.length})</button>}{all && <Card><List items={doneTodos.slice(0, 100).map(t.tItem)} /></Card>}
+          <div className="mt-5 hidden flex-col gap-5 lg:flex"><Free title="Pekan ini" items={t.freeWeek} /><Free title="Bulan ini" items={t.freeMonth} /></div></div>
         <div className={cls('tugas')}><Card title="Ide">{ideaRows}</Card></div>
       </div>
       <div className={cls('rutin')}>
@@ -76,7 +85,7 @@ export function Produktivitas() {
         <Card title="Jadwal pekan ini" className="hidden overflow-x-auto lg:block"><p className="muted mb-3">{shortDate(week[0], settings.calendar)} sampai {dateText(week[6], settings.calendar)}</p>
           {table.length ? <table className="t"><thead><tr><th scope="col">Rutinitas</th><th scope="col">Jam</th>{week.map((d) => <th key={d} scope="col" className={d === t.day ? '!text-link' : ''}>{HARI_PENDEK[weekday(d)]} {dayNumber(d, settings.calendar)}</th>)}</tr></thead>
             <tbody>{table.map((r) => <tr key={r.id}><td className="font-semibold"><button type="button" aria-label={`Ubah ${r.name}`} className="min-h-[36px] text-left [overflow-wrap:anywhere]" onClick={() => form.open('rutinitas-ubah', { id: r.id })}>{r.name}</button></td><td>{clock(r.time) || '–'}</td>{week.map((d) => <td key={d}>{isDue(r, d) ? <button type="button" role="checkbox" aria-checked={t.done(r, d)} disabled={d > t.day} aria-label={`${r.name}, ${dateText(d)}`} onClick={() => void t.mark(r, d)} className="-ml-2 grid h-9 w-9 place-items-center disabled:opacity-40"><span className={`h-5 w-5 rounded-md ${t.done(r, d) ? 'bg-accent' : 'border-2 border-[#8b9bb8]'}`} /></button> : <span className="text-muted">–</span>}</td>)}</tr>)}</tbody></table> : <Empty action={<button type="button" className="btn-text" onClick={() => add('rutinitas')}>Tambah rutinitas</button>}>Belum ada rutinitas harian atau mingguan.</Empty>}</Card>
-        {(free.length > 0 || t.routines.some((r) => r.day_of_month)) && <Card title="Mingguan bebas dan bulanan" className="mt-5 hidden lg:block"><List items={t.routines.filter((r) => free.includes(r) || r.frequency === 'monthly').map((r) => t.rItem(r, scheduleText(r)))} /></Card>}
+        {t.routines.some((r) => r.frequency === 'monthly' && r.day_of_month) && <Card title="Bulanan" className="mt-5 hidden lg:block"><List items={t.routines.filter((r) => r.frequency === 'monthly' && r.day_of_month).map((r) => t.rItem(r, scheduleText(r)))} /></Card>}
       </div>
       <button type="button" className="btn-2 lg:hidden" onClick={() => add(tab === 'tugas' ? 'tugas' : 'rutinitas')}>{tab === 'rutin' ? 'Tambah rutinitas' : tab === 'tugas' ? 'Tambah tugas atau ide' : 'Tambah rutinitas atau tugas'}</button>
     </Page>

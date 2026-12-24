@@ -86,5 +86,25 @@ select pg_temp.sama('pengingat hutang', (select message from _due_reminders('202
 select pg_temp.sama('pengingat budget', (select message from _due_reminders('2026-12-23 12:00+07') where key like 'budget%'), 'Budget Camilan sudah terpakai 93%: Rp150.000 dari Rp160.000.');
 insert into routine_logs values ('f0000000-0000-0000-0000-000000000001', :A, '2026-12-23');
 select pg_temp.sama('rutinitas selesai tidak diingatkan', (select count(*) from _due_reminders('2026-12-23 16:03+07') where key like 'rutin%'), 0::bigint);
+-- Tugas, masa aktif, budget otomatis, dan notifikasi HP
+insert into todos (user_id, text, due_date) values (:A, 'Kirim proposal', '2026-12-23'), (:A, 'Bayar listrik', '2026-12-21'), (:A, 'Nanti', '2026-12-30');
+select pg_temp.sama('pengingat tugas', (select message from _due_reminders('2026-12-23 07:03+07') where key like 'tugas%'), 'Tugas hari ini (1): Kirim proposal. Terlambat (1): Bayar listrik.');
+update user_settings set remind_task = false where user_id = :A; select pg_temp.sama('pengingat tugas dimatikan', (select count(*) from _due_reminders('2026-12-23 07:03+07') where key like 'tugas%'), 0::bigint);
+update debts set remind = false where user_id = :A; select pg_temp.sama('pengingat satu hutang dimatikan', (select count(*) from _due_reminders('2026-12-23 08:03+07') where key like 'hutang%'), 0::bigint);
+update profiles set premium_ends_at = '2026-12-24 15:00+07' where id = :A;
+select pg_temp.sama('masa aktif besok', (select message from _due_reminders('2026-12-23 09:03+07') where key like 'masa%'), 'Masa aktif Kashari berakhir besok. Pilih paket supaya tetap bisa mencatat.');
+select pg_temp.sama('masa aktif 2 hari lagi tidak dikirim', (select count(*) from _due_reminders('2026-12-22 09:03+07') where key like 'masa%'), 0::bigint);
+update profiles set premium_ends_at = now() + interval '1 year' where id = :A;
+select pg_temp.sama('budget terbawa', _carry_budgets(:A, 2, 2027, 'gregorian'), 1); select pg_temp.sama('budget tidak terbawa dua kali', _carry_budgets(:A, 2, 2027, 'gregorian'), 0);
+select pg_temp.sama('budget kalender lain tidak ikut', _carry_budgets(:A, 7, 1448, 'hijri'), 0);
+set local role authenticated; select pg_temp.jadi(:A);
+select save_budgets(jsonb_build_array(jsonb_build_object('category_id', (select id from finance_categories where name = 'Camilan'), 'amount', 0)), 3, 2027, 'gregorian');
+select pg_temp.sama('budget yang dikosongkan tidak terisi lagi', carry_budgets(3, 2027, 'gregorian'), 0);
+select save_push('https://fcm.googleapis.com/fcm/send/abc', repeat('A', 87), repeat('B', 22));
+select pg_temp.tolak('alamat notifikasi asing', $$select save_push('https://jahat.example/x', repeat('A', 87), repeat('B', 22))$$, 'violates check');
+select pg_temp.tolak('kunci server tertutup', 'select * from _rahasia', 'permission denied'); select pg_temp.tolak('daftar perangkat tertutup', 'select * from push_subscriptions', 'permission denied');
+select pg_temp.jadi(:B); select delete_push('https://fcm.googleapis.com/fcm/send/abc'); reset role;
+select pg_temp.sama('B tidak bisa mematikan notifikasi A', (select count(*) from push_subscriptions), 1::bigint);
+delete from telegram_links where user_id = :A; select pg_temp.sama('pengingat tanpa Telegram', (select count(*) from _due_reminders('2026-12-24 16:03+07') where key like 'rutin%' and chat_id is null), 1::bigint);
 select _delete_user_data(:A); select pg_temp.sama('hapus akun bersih', (select count(*) from transactions where user_id = :A) + (select count(*) from wallet_accounts where user_id = :A), 0::bigint);
 rollback;

@@ -27,6 +27,7 @@ export function Beranda() {
   const rows = q.data ?? [], t = totals(rows), lines = budgetLines(d.categories, d.budgets, rows).filter((l) => l.budget > 0);
   const budget = sum(lines, (l) => l.budget), left = budget - sum(lines, (l) => l.used), over = lines.filter((l) => l.used > l.budget), days = diffDays(d.period.end, today());
   const isNew = latest.data?.length === 0, todo = tasks.today;
+  const open = (x: { on: boolean }[]) => x.filter((y) => !y.on).length, rest = [[open(tasks.freeWeek), 'rutinitas pekan ini'], [open(tasks.freeMonth), 'rutinitas bulan ini']].filter((x) => x[0]).map((x) => x.join(' ')).join(' dan ');
   const name = profile?.full_name?.split(' ')[0];
   return (
     <Page title={`Assalamu’alaikum${name ? ', ' + name : ''}`} sub={dateText(today(), settings.calendar, true)}>
@@ -52,6 +53,7 @@ export function Beranda() {
         ) : <Card title="Budget bulan ini"><Empty action={<Link to="/budget" className="btn-text">Atur budget</Link>}>Belum ada budget untuk {d.period.label}.</Empty></Card>}
         <div className="lg:order-1"><Card title={todo.length ? `Hari ini, ${todo.filter((x) => x.on).length} dari ${todo.length} selesai` : 'Hari ini'} action={<Link to="/produktivitas" className="py-1.5 text-[13px]">Lihat semua</Link>}>
           {tasks.failed ? <Failed retry={tasks.retry} /> : todo.length ? [...todo].sort((a, b) => Number(a.on) - Number(b.on)).slice(0, 4).map((x) => <Check key={x.key} on={x.on} title={x.title} right={x.right} onToggle={x.toggle} />) : <Empty>Tidak ada rutinitas atau tugas untuk hari ini.</Empty>}
+          {rest && <Link to="/produktivitas" className="mt-1 block border-t border-line pt-2.5 text-[13px] text-muted">{rest} belum selesai</Link>}
         </Card></div>
         <Card title="Transaksi terakhir" action={<Link to="/transaksi" className="py-1.5 text-[13px]">Lihat semua</Link>}>
           {latest.data?.length ? latest.data.map((x) => <TrxRow key={x.id} t={x} />) : latest.data ? <Empty>Belum ada transaksi. Tekan tombol Catat transaksi untuk mencatat yang pertama.</Empty> : <Loading />}
@@ -194,7 +196,7 @@ export function BudgetPage() {
           {!lines.length && <Empty>Belum ada kategori.</Empty>}
           <div className="flex flex-col gap-2.5 pt-3 lg:flex-row">{saver}<button type="button" className="btn-2" onClick={() => form.open('kategori')}>Tambah kategori</button><div className="contents lg:hidden">{copy}</div></div>
         </Card>
-        <p className="muted">Mengganti nama kategori ikut mengubah transaksi lamanya. Kategori tanpa budget tetap bisa dipakai.</p></>}
+        <p className="muted">Budget bulan baru otomatis mengikuti bulan sebelumnya. Mengganti nama kategori ikut mengubah transaksi lamanya. Kategori tanpa budget tetap bisa dipakai.</p></>}
     </Page>
   );
 }

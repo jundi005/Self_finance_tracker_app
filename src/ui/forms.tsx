@@ -62,7 +62,7 @@ export function Forms() {
 }
 function Load<T>({ id, table, render }: { id: string; table: string; render: (r: T) => ReactNode }) {
   const [r, setR] = useState<T | null>(null); const f = useForm(); const toast = useToast();
-  useEffect(() => { supabase.from(table).select('*').eq('id', id).maybeSingle().then(({ data }) => { if (data) setR(data as T); else { toast('Data tidak ditemukan.', true); f.close(); } }); }, [id, table]); // eslint-disable-line
+  useEffect(() => { supabase.from(table).select('*').eq('id', id).maybeSingle().then(({ data, error }) => { if (data) setR(data as T); else { toast(error ? errorText(error) : 'Data ini sudah dihapus.', true); f.close(); } }, (e) => { toast(errorText(e), true); f.close(); }); }, [id, table]); // eslint-disable-line
   return r ? <>{render(r)}</> : <div className="fixed inset-0 z-40 bg-bg/80"><Loading /></div>;
 }
 

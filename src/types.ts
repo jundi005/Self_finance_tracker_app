@@ -9,6 +9,6 @@ export interface Payment { id: string; debt_id: string; amount: number; date: st
 export interface Todo { id: string; text: string; is_completed: boolean | null; due_date: string | null; agenda: string | null; created_at: string }
 export interface Idea { id: string; title: string; description: string | null; is_checked: boolean | null; created_at: string }
 export interface Profile { id: string; email: string; full_name: string | null; avatar_url?: string | null; role: string; status: string; trial_ends_at: string | null; premium_ends_at: string | null; created_at: string }
-export interface Settings { calendar: Calendar; timezone: string; remind_budget: boolean; remind_routine: boolean; remind_debt: boolean; weekly_summary: boolean; onboarded: boolean }
+export interface Settings { calendar: Calendar; timezone: string; remind_budget: boolean; remind_routine: boolean; remind_debt: boolean; remind_task?: boolean; weekly_summary: boolean; onboarded: boolean }
 export interface AppSettings { monthly_price: number; yearly_price: number; trial_days: number; whatsapp: string; bank_name?: string; bank_account?: string; bank_holder?: string; bot_username: string }
 export interface Subscription { id: string; user_id: string; plan: 'month' | 'year'; amount: number; ends_at: string; created_at: string }

@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { syncPush } from '../lib/push.ts';
 import { useAuth } from '../state/auth.tsx';
 import { useToast } from '../state/toast.tsx';
 import { useData } from '../state/data.tsx';
@@ -34,9 +35,11 @@ const GROUPS: [string, [string, string][]][] = [
 const LAINNYA = ['/lainnya', '/rekening', '/hutang', '/budget', '/bisnis', '/laporan', '/telegram', '/langganan', '/profil', '/admin'];
 
 export function Shell() {
-  const { signOut, profile, state, reload, active } = useAuth();
+  const { signOut, session, profile, state, reload, active } = useAuth();
   const data = useData(); const form = useForm(); const nav = useNavigate();
   useLocalReminders();
+  const uid = session?.user.id;
+  useEffect(() => { if (uid) void syncPush(uid).catch(() => {}); }, [uid]);
   const path = useLocation().pathname;
   useEffect(() => { window.scrollTo(0, 0); }, [path]);
   const out = async () => { await signOut(); nav('/masuk', { replace: true }); };

@@ -1,13 +1,16 @@
--- Menjalankan pengingat Telegram tiap 5 menit. Pasang setelah Edge Function "pengingat" aktif.
--- Ganti KODE_PROYEK dan KUNCI_CRON (sama dengan secret CRON_SECRET).
-create extension if not exists pg_cron;
-create extension if not exists pg_net;
-select cron.schedule('pengingat-telegram', '*/5 * * * *', $$
-  select net.http_post(
-    url := 'https://KODE_PROYEK.supabase.co/functions/v1/pengingat',
-    headers := '{"Content-Type":"application/json","x-cron-secret":"KUNCI_CRON"}'::jsonb,
-    body := '{}'::jsonb)
-$$);
--- Jadwal lama yang memanggil "cron-schedule-reminder" perlu dihentikan. Lihat daftarnya:
-select jobid, jobname, schedule, command from cron.job;
--- lalu: select cron.unschedule(NOMOR_JOBID);
+-- Menjalankan pengingat tiap 5 menit. Sudah termasuk di 2_perbarui.sql; pakai berkas ini hanya untuk pemasangan baru.
+-- Bila proyek Supabase berbeda, ganti kode "nktuilefqcwkuixesfup".
+-- Jadwal pengingat tiap 5 menit. Tidak apa-apa dijalankan sebelum fungsi server dipasang.
+do $jadwal$
+begin
+  create extension if not exists pg_cron;
+  create extension if not exists pg_net;
+  perform cron.schedule('pengingat-kashari', '*/5 * * * *', $isi$
+    select net.http_post(url := 'https://nktuilefqcwkuixesfup.supabase.co/functions/v1/pengingat', timeout_milliseconds := 60000,
+      headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', (select r.isi from public._rahasia r where r.nama = 'cron')), body := '{}'::jsonb)
+  $isi$);
+exception when others then raise notice 'Jadwal belum terpasang: %', sqlerrm;
+end $jadwal$;
+
+-- Lihat semua jadwal. Yang memanggil "cron-schedule-reminder" milik versi lama: select cron.unschedule(NOMOR_JOBID);
+select jobid, jobname, schedule from cron.job;

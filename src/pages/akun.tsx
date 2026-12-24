@@ -5,10 +5,11 @@ import { rp, waLabel, waLink } from '../lib/format.ts';
 import { dateText, diffDays, iso, today } from '../lib/dates.ts';
 import { biometricAvailable, clearDevice, disableBiometric, enableBiometric, hasBiometric, hasPin, removePin, setPin } from '../lib/pin.ts';
 import { exportAll } from '../lib/export.ts';
+import { disablePush, enablePush, forgetPush, pushState, type PushState } from '../lib/push.ts';
 import type { Settings, Subscription } from '../types.ts';
 import { useAuth } from '../state/auth.tsx';
 import { sum, useData, useQuery } from '../state/data.tsx';
-import { canNotify, useAlerts } from '../state/alerts.ts';
+import { useAlerts } from '../state/alerts.ts';
 import { useToast } from '../state/toast.tsx';
 import { Card, ChatSample, Empty, Failed, Field, Icon, Loading, Password, Pick, Row, Seg, Toggle } from '../ui/kit.tsx';
 import { FormError, need, Sheet } from '../ui/forms.tsx';
@@ -78,7 +79,7 @@ export function Telegram() {
         <div className="flex flex-col gap-3 lg:gap-5">
           <Card><Row title="Terhubung ke Telegram" sub={`${link.telegram_name ? link.telegram_name + ', sejak ' : 'Sejak '}${dateText(localDate(link.linked_at), settings.calendar)}`} right={<span className="text-up">Aktif</span>} />{bot && <a href={`https://t.me/${bot}`} target="_blank" rel="noopener noreferrer" className="btn-2 mt-2 w-full">Buka @{bot}</a>}</Card>
           <Card>
-            <Toggle title="Kirim pengingat ke Telegram" sub="Rutinitas, budget, dan jatuh tempo" on={link.reminders} onChange={async (on) => { set({ link: { ...link, reminders: on } }); const { error } = await supabase.from('telegram_links').update({ reminders: on }).eq('user_id', uid); if (error) { set({ link }); toast(errorText(error), true); } }} />
+            <Toggle title="Kirim pengingat ke Telegram" sub="Rutinitas, tugas, budget, dan jatuh tempo" on={link.reminders} onChange={async (on) => { set({ link: { ...link, reminders: on } }); const { error } = await supabase.from('telegram_links').update({ reminders: on }).eq('user_id', uid); if (error) { set({ link }); toast(errorText(error), true); } }} />
             <Toggle title="Ringkasan mingguan" sub="Setiap Ahad jam 20.00" on={settings.weekly_summary && link.reminders} disabled={!link.reminders} onChange={(on) => void saveSettings({ weekly_summary: on }).catch((e) => toast(errorText(e), true))} />
           </Card>
           <Do className="btn-danger" confirm="Putuskan Telegram? Anda tidak bisa mencatat lewat chat sampai dihubungkan lagi." run={async () => { const { error } = await supabase.from('telegram_links').delete().eq('user_id', uid); if (error) toast(errorText(error), true); else { set({ link: null }); toast('Telegram diputuskan.'); } }}>Putuskan Telegram</Do>
@@ -163,7 +164,7 @@ export function Profil() {
             <Pick label="Zona waktu" value={settings.timezone} onChange={(timezone) => put({ timezone })} options={[['Asia/Jakarta', 'WIB'], ['Asia/Makassar', 'WITA'], ['Asia/Jayapura', 'WIT']]} /></div></Card>
         </div>
         <div className="flex flex-col gap-3 lg:gap-5">
-          <Card title="Pengingat"><Toggle title="Peringatan budget" sub="Saat terpakai 80% dan 100%" on={settings.remind_budget} onChange={(v) => put({ remind_budget: v })} /><Toggle title="Rutinitas harian" sub="Setiap hari jam 20.00 lewat Telegram" on={settings.remind_routine} onChange={(v) => put({ remind_routine: v })} /><Toggle title="Jatuh tempo hutang" sub="3 hari dan 1 hari sebelumnya, serta di harinya" on={settings.remind_debt} onChange={(v) => put({ remind_debt: v })} /></Card>
+          <Card title="Pengingat"><PushToggle /><Toggle title="Peringatan budget" sub="Saat terpakai 80% dan 100%" on={settings.remind_budget} onChange={(v) => put({ remind_budget: v })} /><Toggle title="Rutinitas harian" sub="Yang belum selesai, setiap jam 20.00" on={settings.remind_routine} onChange={(v) => put({ remind_routine: v })} />{settings.remind_task !== undefined && <Toggle title="Tugas" sub="Hari ini dan yang terlambat, setiap jam 07.00" on={settings.remind_task} onChange={(v) => put({ remind_task: v })} />}<Toggle title="Jatuh tempo hutang" sub="3 hari dan 1 hari sebelumnya, serta di harinya" on={settings.remind_debt} onChange={(v) => put({ remind_debt: v })} /></Card>
           <Card title="Keamanan">
             <Toggle title="Kunci dengan PIN" sub="Di perangkat ini, terkunci lagi setelah 5 menit" on={pin} onChange={(on) => { if (on) setOpen('pin'); else if (window.confirm('Matikan kunci PIN?')) { removePin(uid); redraw((n) => n + 1); toast('Kunci PIN dimatikan.'); } }} />
             {bio && <Toggle title="Sidik jari atau wajah" sub={pin ? 'Sebagai pengganti PIN' : 'Nyalakan PIN lebih dulu'} disabled={!pin} on={hasBiometric(uid)} onChange={async (on) => { if (on) { try { await enableBiometric(uid, profile?.email ?? 'akun'); } catch { toast('Sidik jari atau wajah belum bisa dinyalakan.', true); } } else disableBiometric(uid); redraw((n) => n + 1); }} />}
@@ -191,18 +192,35 @@ function DeleteSheet({ close }: { close: () => void }) {
   const [t, setT] = useState('');
   return <Sheet title="Hapus akun" submit="Hapus akun selamanya" onClose={close} onSubmit={async () => {
     need(t.trim().toUpperCase() === 'HAPUS', 'Ketik HAPUS untuk melanjutkan.'); const { error } = await supabase.functions.invoke('hapus-akun', { body: {} }); if (error) throw new FormError('Akun belum terhapus. Coba lagi, atau hubungi admin.');
-    clearDevice(); await supabase.auth.signOut({ scope: 'local' }); window.location.assign('/');
+    await forgetPush(); clearDevice(); await supabase.auth.signOut({ scope: 'local' }); window.location.assign('/');
   }}><p className="text-body">Semua catatan keuangan, rutinitas, dan sambungan Telegram dihapus dan tidak bisa dikembalikan. Unduh data Anda lebih dulu bila masih dibutuhkan.</p><Field label="Ketik HAPUS" value={t} autoComplete="off" onChange={(e) => setT(e.target.value)} /></Sheet>;
 }
 
+const PUSH: Record<PushState, string> = {
+  memuat: 'Memeriksa perangkat…', nyala: 'Pengingat tetap masuk walau aplikasi ditutup', mati: 'Pengingat masuk walau aplikasi ditutup',
+  'belum-siap': 'Sedang disiapkan. Coba lagi nanti.', ditolak: 'Diblokir di browser. Izinkan notifikasi untuk situs ini di pengaturan browser, lalu buka lagi halaman ini.',
+  iphone: 'Di iPhone, tambahkan dulu Kashari ke layar utama lewat tombol Bagikan, lalu buka dari sana.', 'tidak-bisa': 'Browser ini belum mendukung notifikasi. Coba lewat Chrome.',
+};
+function PushToggle() {
+  const { session } = useAuth(), toast = useToast(), uid = session!.user.id; const [s, setS] = useState<PushState>('memuat'), [busy, setBusy] = useState(false);
+  useEffect(() => { let on = true; void pushState(uid).then((x) => { if (on) setS(x); }, () => { if (on) setS('belum-siap'); }); return () => { on = false; }; }, [uid]);
+  const change = async (on: boolean) => {
+    setBusy(true);
+    try { if (on) { const r = await enablePush(uid); setS(r === 'ditolak' && Notification.permission === 'default' ? 'mati' : r); toast(r === 'nyala' ? 'Notifikasi dinyalakan.' : r === 'ditolak' ? 'Notifikasi belum diizinkan.' : 'Notifikasi sedang disiapkan.', r !== 'nyala'); } else { await disablePush(); setS('mati'); toast('Notifikasi dimatikan.'); } }
+    catch { toast('Notifikasi belum bisa dinyalakan. Periksa internet, lalu coba lagi.', true); } finally { setBusy(false); }
+  };
+  const test = async () => { const { data, error } = await supabase.functions.invoke('pengingat', { body: { uji: true } }); toast(error || !data?.terkirim ? 'Contoh belum terkirim. Coba matikan lalu nyalakan lagi.' : 'Contoh dikirim. Lihat notifikasi HP Anda.', !!error || !data?.terkirim); };
+  return <><Toggle title="Notifikasi di perangkat ini" sub={PUSH[s]} on={s === 'nyala'} disabled={busy || (s !== 'nyala' && s !== 'mati')} onChange={(v) => void change(v)} />{s === 'nyala' && <Do className="btn-text text-sm" run={test}>Kirim contoh</Do>}</>;
+}
+
 export function Notifikasi() {
-  const alerts = useAlerts(), tasks = useTasks(), toast = useToast(); const [perm, setPerm] = useState(canNotify() ? Notification.permission : 'denied');
+  const alerts = useAlerts(), tasks = useTasks();
   const left = tasks.today.filter((x) => !x.on);
   return (
     <Page title="Notifikasi" back="/beranda">
       <Card title="Perlu diperhatikan">{alerts.length ? alerts.map((a) => <Link key={a.key} to={a.to} className="block text-ink"><Row title={a.title} sub={a.sub} right={Chevron} /></Link>) : <Empty>Tidak ada yang perlu diperhatikan sekarang.</Empty>}</Card>
       <Card title="Belum selesai hari ini">{left.length ? left.map((x) => <Link key={x.key} to="/produktivitas" className="block text-ink"><Row title={x.title} right={<span className="font-normal text-muted">{x.right}</span>} /></Link>) : <Empty>Semua rutinitas dan tugas hari ini sudah selesai.</Empty>}</Card>
-      {canNotify() && perm === 'default' && <Card title="Pengingat di perangkat ini"><p className="mb-3 text-body">Muncul selama aplikasi terbuka. Supaya tetap diingatkan saat aplikasi tertutup, hubungkan Telegram.</p><Do className="btn-2" run={async () => { const p = await Notification.requestPermission(); setPerm(p); toast(p === 'granted' ? 'Notifikasi diizinkan.' : 'Notifikasi tidak diizinkan.', p !== 'granted'); }}>Izinkan notifikasi</Do></Card>}
+      <Card title="Pengingat"><PushToggle /><Link to="/profil" className="btn-text text-sm">Atur jenis pengingat</Link></Card>
     </Page>
   );
 }

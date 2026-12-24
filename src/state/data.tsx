@@ -11,11 +11,14 @@ interface Data {
 const Ctx = createContext<Data>(null!);
 export const useData = () => useContext(Ctx);
 
+const budgetsOf = (p: Period) => supabase.from('monthly_budgets').select('category_id,amount,month,year,calendar_type').eq('month', p.month).eq('year', p.year).eq('calendar_type', p.calendar);
+
 export function DataProvider({ children }: { children: ReactNode }) {
-  const { settings } = useAuth();
+  const { settings, active } = useAuth();
   const [d, setD] = useState<Pick<Data, 'wallets' | 'categories' | 'businesses' | 'debts' | 'budgets'>>({ wallets: [], categories: [], businesses: [], debts: [], budgets: [] });
   const [status, setStatus] = useState<Data['status']>('memuat');
   const [rev, setRev] = useState(0);
+  const carried = useRef('');
   const day = today();
   const period = useMemo(() => periodOf(day, settings.calendar), [day, settings.calendar]);
 
@@ -25,13 +28,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
       supabase.from('finance_categories').select('id,name').order('name'),
       supabase.from('business_names').select('id,name').order('name'),
       supabase.from('debts').select('*').order('due_date', { nullsFirst: false }),
-      supabase.from('monthly_budgets').select('category_id,amount,month,year,calendar_type').eq('month', period.month).eq('year', period.year).eq('calendar_type', period.calendar),
+      budgetsOf(period),
     ]).catch(() => null);
     if (!r || r.some((x) => x.error)) { setStatus((s) => (s === 'siap' ? s : 'gagal')); return; }
     setD({ wallets: r[0].data as Wallet[], categories: r[1].data as Category[], businesses: r[2].data as Business[], debts: r[3].data as Debt[], budgets: r[4].data as Budget[] });
     setStatus('siap'); setRev((n) => n + 1);
   }, [period]);
   useEffect(() => { void reload(); }, [reload]);
+  // Bulan baru tanpa budget mengikuti bulan sebelumnya. Dicoba sekali per bulan, dan boleh gagal.
+  const month = `${period.calendar} ${period.year}-${period.month}`, empty = status === 'siap' && !d.budgets.length;
+  useEffect(() => {
+    if (!active || !empty || carried.current === month) return; carried.current = month;
+    supabase.rpc('carry_budgets', { p_month: period.month, p_year: period.year, p_calendar: period.calendar }).then(({ data }) => { if (data) void reload(); }, () => { carried.current = ''; });
+  }, [active, empty, month, period, reload]);
   // Muat ulang saat aplikasi dibuka kembali, supaya perubahan dari perangkat lain atau Telegram terlihat.
   useEffect(() => {
     let last = Date.now();

@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { supabase } from '../lib/supabase.ts';
 import { clearDevice } from '../lib/pin.ts';
+import { forgetPush } from '../lib/push.ts';
 import type { AppSettings, Profile, Settings } from '../types.ts';
 
 const DEFAULTS: Settings = { calendar: 'gregorian', timezone: 'Asia/Jakarta', remind_budget: true, remind_routine: true, remind_debt: true, weekly_summary: false, onboarded: true };
@@ -67,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { error } = await supabase.from('user_settings').upsert({ user_id: uid, ...old, ...patch });
       if (error) { setSettings(old); throw error; }
     },
-    signOut: async () => { clearDevice(); await supabase.auth.signOut({ scope: 'local' }); setProfile(null); },
+    signOut: async () => { await forgetPush(); clearDevice(); await supabase.auth.signOut({ scope: 'local' }); setProfile(null); },
   }), [session, ready, recovery, profile, settings, app, state, load, uid]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

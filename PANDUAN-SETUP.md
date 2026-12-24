@@ -90,34 +90,26 @@ Pastikan Framework Preset `Vite`, Build Command `npm run build`, dan Output Dire
 
 Buka situsnya dan masuk dengan akun Anda. Cocokkan saldo tiap rekening. Bila masih muncul tampilan lama, tutup semua tab lalu buka lagi.
 
-### B6. Bot Telegram
-1. Di Telegram, buka **@BotFather**, kirim `/newbot`, lalu ikuti petunjuknya. Simpan tokennya.
-2. Buat dua kata rahasia panjang dan acak. Pakai huruf dan angka saja, masing-masing sekitar 40 karakter.
-3. Di Supabase, buka **Edge Functions > Secrets**, isi:
-   - `TELEGRAM_BOT_TOKEN`: token dari BotFather
-   - `TELEGRAM_WEBHOOK_SECRET`: kata rahasia pertama
-   - `CRON_SECRET`: kata rahasia kedua
-4. Di folder proyek, pasang ketiga fungsi server. Ganti `KODE_PROYEK` dengan kode di alamat dashboard Supabase Anda:
-   ```
-   npx supabase login
-   npx supabase functions deploy --use-api --project-ref KODE_PROYEK
-   ```
-   Bila versi CLI menolak `--project-ref`, jalankan `npx supabase link` lebih dulu, lalu ulangi tanpa bagian itu.
-   **Langkah 4 ini juga dibutuhkan untuk tombol Hapus akun, walau bot belum dipakai.**
-5. Hubungkan Telegram ke server. Buka alamat ini di browser setelah mengganti tiga bagian berhuruf besar:
-   ```
-   https://api.telegram.org/botTOKEN_BOT/setWebhook?url=https://KODE_PROYEK.supabase.co/functions/v1/telegram-webhook&secret_token=RAHASIA_PERTAMA&allowed_updates=["message"]
-   ```
-   Hasilnya harus `"ok":true`. Hapus alamat itu dari riwayat browser, karena berisi token.
-6. Di aplikasi, buka **Admin > Pembayaran**, isi username bot, lalu simpan.
-7. Buka menu **Telegram**, hubungkan akun Anda, dan kirim `makan siang 25rb`. Pastikan saldonya berkurang.
+### B6. Database dan fungsi server
+1. Di Supabase, buka **SQL Editor**, jalankan seluruh isi `2_perbarui.sql`. Hasil yang benar: 25 baris LOLOS.
+2. Buka **Edge Functions**. Pasang tiga fungsi dari folder `supabase/siap-tempel/`, satu per satu:
+   - Bila fungsinya belum ada: **Deploy a new function > Via Editor**, beri nama persis `pengingat`, `telegram-webhook`, atau `hapus-akun`.
+   - Bila sudah ada (misalnya `telegram-webhook` versi lama): buka fungsinya, pilih tab **Code**.
+   - Hapus isi `index.ts`, tempel isi berkas yang namanya sama, lalu **Deploy**.
+   - Di pengaturan fungsi itu, matikan **Verify JWT**, lalu simpan. Pengamannya ada di dalam fungsi.
+3. Tunggu 5 menit. Kunci notifikasi dibuat otomatis saat jadwal pertama berjalan.
+4. Di aplikasi, buka **Profil dan keamanan > Pengingat**, nyalakan **Notifikasi di perangkat ini**, lalu tekan **Kirim contoh**.
+
+Yang terbiasa dengan terminal bisa memakai `npx supabase functions deploy --use-api --project-ref nktuilefqcwkuixesfup`.
+
+### B7. Bot Telegram (boleh menyusul)
+1. Di Telegram, buka **@BotFather**, kirim `/newbot`, lalu ikuti petunjuknya.
+2. Di Supabase, buka **Edge Functions > Secrets**, tambahkan `TELEGRAM_BOT_TOKEN` berisi token dari BotFather. Jangan kirim token itu ke siapa pun.
+3. Tunggu 5 menit. Bot tersambung sendiri dan username-nya terisi di Admin > Pembayaran.
+4. Di aplikasi, buka menu **Telegram**, hubungkan akun Anda, dan kirim `makan siang 25rb`.
+5. Bila hasil `2_perbarui.sql` menyebut "masih ada jadwal versi lama", hentikan dengan perintah di bagian bawah `3_jadwal_pengingat.sql`, lalu hapus fungsi `cron-schedule-reminder`.
 
 Bot milik tiap pengguna di versi lama tidak dipakai lagi. Pengguna lama perlu menghubungkan ulang satu kali.
-
-### B7. Pengingat otomatis
-1. Buka `3_jadwal_pengingat.sql`, ganti `KODE_PROYEK` dan `KUNCI_CRON` (sama dengan `CRON_SECRET`), lalu jalankan.
-2. Bila di hasilnya ada jadwal lama yang memanggil `cron-schedule-reminder`, hentikan dengan perintah di bagian bawah berkas itu. Hapus juga fungsi `cron-schedule-reminder` di menu Edge Functions.
-3. Uji: buat rutinitas dengan jam 10 menit dari sekarang. Pengingat datang paling lambat 5 menit setelah jamnya.
 
 ### B8. Isi data penjualan
 Di **Admin > Pembayaran**, isi bank, nomor rekening, dan atas nama. Selama nomor rekening kosong, pelanggan hanya melihat tombol WhatsApp.
@@ -131,7 +123,7 @@ Di **Admin > Pembayaran**, isi bank, nomor rekening, dan atas nama. Selama nomor
 - [ ] Ganti foto profil.
 - [ ] Hapus akun percobaan, lalu pastikan tidak bisa masuk lagi.
 - [ ] Perpanjang akun percobaan 1 bulan dari Admin, lalu batalkan.
-- [ ] Baca halaman `/privasi` dan `/ketentuan`. Isinya draf dari saya dan belum diperiksa ahli hukum. Ubah di `src/pages/landing.tsx`.
+- [ ] Baca halaman `/privasi` dan `/ketentuan`. Isinya draf dari saya dan belum diperiksa ahli hukum. Ubah di `src/pages/legal.tsx`.
 
 ## D. Setelah berjalan stabil, sekitar dua pekan
 1. Jalankan `9_rapikan_setelah_stabil.sql`. Isinya menghapus token bot pengguna yang dulu tersimpan sebagai teks biasa.
@@ -142,3 +134,4 @@ Di **Admin > Pembayaran**, isi bank, nomor rekening, dan atas nama. Selama nomor
 - **Saldo terasa salah:** jalankan `select * from wallet_check where difference <> 0;`. Hasil kosong berarti saldo cocok dengan riwayatnya.
 - **Bot diam:** buka `https://api.telegram.org/botTOKEN_BOT/getWebhookInfo`, lalu lihat `last_error_message`.
 - **Data hilang atau berubah:** jangan hapus apa pun. Salinannya ada di skema `cadangan`.
+- **Pengingat tidak datang:** di Edge Functions > pengingat > Logs, lihat pesan galat terakhir.

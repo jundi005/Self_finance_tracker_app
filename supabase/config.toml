@@ -1,7 +1,7 @@
 # Dipakai perintah "npx supabase functions deploy".
 [functions.telegram-webhook]
-verify_jwt = false # Telegram tidak mengirim JWT. Pengaman: TELEGRAM_WEBHOOK_SECRET.
+verify_jwt = false # Telegram tidak mengirim JWT. Pengaman: kunci rahasia webhook.
 [functions.pengingat]
-verify_jwt = false # Dipanggil pg_cron. Pengaman: CRON_SECRET.
+verify_jwt = false # Dipanggil pg_cron. Pengaman: kunci rahasia jadwal, atau token pengguna.
 [functions.hapus-akun]
 verify_jwt = false # Token pengguna diperiksa di dalam fungsi.

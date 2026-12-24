@@ -3,6 +3,7 @@ import { diffDays, dueText, today } from '../lib/dates.ts';
 import { rp } from '../lib/format.ts';
 import { supabase } from '../lib/supabase.ts';
 import { isDue, logDate, type Routine } from '../lib/routines.ts';
+import { pushOn } from '../lib/push.ts';
 import { useAuth } from './auth.tsx';
 import { budgetLines, loadTransactions, useData } from './data.tsx';
 
@@ -22,7 +23,7 @@ export function useAlerts(): Alert[] {
   return useMemo(() => {
     const out: Alert[] = [];
     if (active && endsAt && profile?.role !== 'admin') { const n = Math.ceil((new Date(endsAt).getTime() - Date.now()) / 864e5); if (n <= 7) out.push({ key: 'masa', title: `Masa aktif sisa ${n} hari`, sub: 'Pilih paket supaya tetap bisa mencatat', to: '/langganan' }); }
-    if (settings.remind_debt) for (const x of d.debts) if (x.remaining_amount > 0 && x.due_date && diffDays(x.due_date, today()) <= 3)
+    if (settings.remind_debt) for (const x of d.debts) if (x.remind !== false && x.remaining_amount > 0 && x.due_date && diffDays(x.due_date, today()) <= 3)
       out.push({ key: x.id, title: `${x.type === 'payable' ? 'Hutang ke' : 'Piutang dari'} ${x.person_name}, ${rp(x.remaining_amount)}`, sub: `Jatuh tempo ${dueText(x.due_date)}`, to: '/hutang' });
     if (settings.remind_budget) for (const l of lines) if (l.budget > 0 && l.used >= l.budget * 0.8)
       out.push({ key: 'b' + l.id, title: l.used > l.budget ? `Budget ${l.name} lewat ${rp(l.used - l.budget)}` : `Budget ${l.name} terpakai ${Math.floor((l.used * 100) / l.budget)}%`, sub: `${rp(l.used)} dari ${rp(l.budget)}`, to: '/budget' });
@@ -38,14 +39,14 @@ export async function notify(title: string, body: string) {
     if (reg) await reg.showNotification(title, { body, icon: '/icon-192.png' }); else new Notification(title, { body, icon: '/icon-192.png' });
   } catch { /* sebagian browser ponsel menolak; pengingat tetap terkirim lewat Telegram */ }
 }
-/** Pengingat rutinitas selama aplikasi terbuka. Saat tertutup, Telegram yang mengingatkan. */
+/** Cadangan selama aplikasi terbuka, untuk perangkat yang belum menyalakan notifikasi. */
 export function useLocalReminders() {
   const { settings, active } = useAuth();
   useEffect(() => {
     if (!settings.remind_routine || !active) return;
     const sent = new Set<string>();
     const tick = async () => {
-      if (!canNotify() || Notification.permission !== 'granted') return;
+      if (pushOn() || !canNotify() || Notification.permission !== 'granted') return; // yang sudah menyalakan notifikasi diingatkan oleh server
       const now = new Date(), hm = now.toTimeString().slice(0, 5), day = today();
       const { data } = await supabase.from('routines').select('*').eq('is_active', true).eq('remind', true).gte('time', hm + ':00').lte('time', hm + ':59');
       for (const r of (data ?? []) as Routine[]) {

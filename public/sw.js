@@ -11,4 +11,15 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((r) => { if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy))); } return r; })));
   }
 });
-self.addEventListener('notificationclick', (e) => { e.notification.close(); e.waitUntil(self.clients.openWindow('/produktivitas')); });
+self.addEventListener('push', (e) => {
+  let d = {}; try { d = e.data.json(); } catch { /* pesan kosong */ }
+  e.waitUntil(self.registration.showNotification(d.title || 'Kashari', { body: d.body || '', tag: d.tag, data: { url: d.url || '/beranda' }, icon: '/icon-192.png', badge: '/badge.png', lang: 'id' }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || '/produktivitas', self.location.origin); if (url.origin !== self.location.origin) return;
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(async (all) => {
+    for (const c of all) { try { await c.focus(); await c.navigate(url.href); return; } catch { /* jendela lain */ } }
+    await self.clients.openWindow(url.href);
+  }));
+});

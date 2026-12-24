@@ -12,6 +12,8 @@ React, TypeScript, Vite, Tailwind, Supabase. Cara memasang ada di [PANDUAN-SETUP
 
 - `src/pages` halaman, `src/ui` komponen dan formulir, `src/state` data, `src/lib` fungsi umum
 - `supabase/1_pasang.sql` seluruh struktur database, aturan akses, dan fungsi saldo
+- `supabase/2_perbarui.sql` menambah pengingat tugas, notifikasi HP, dan budget otomatis ke database yang sudah terpasang.
+- `supabase/siap-tempel/` versi satu berkas dari `supabase/functions/`. Setelah mengubah fungsi, buat ulang dengan `npm run fungsi`.
 - `supabase/1c_matikan_sistem_lama.sql` hanya untuk database lama yang masih punya pemicu saldo versi sebelumnya, sekaligus menguji semua fungsi. `0c_lihat_sistem_lama.sql` menampilkan sisa kode lama itu
 - `supabase/functions` bot Telegram, pengingat, dan hapus akun
 

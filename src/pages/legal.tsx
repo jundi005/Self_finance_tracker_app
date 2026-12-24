@@ -6,10 +6,10 @@ import { Brand, Icon } from '../ui/kit.tsx';
 
 const DOCS: Record<'privasi' | 'ketentuan', [string, [string, string][]]> = {
   privasi: ['Kebijakan privasi', [
-    ['Data yang disimpan', 'Nama, email, foto profil bila diunggah, catatan keuangan, hutang piutang, rutinitas, tugas, dan ide yang Anda masukkan. Bila Telegram dihubungkan, kami juga menyimpan ID chat dan nama Telegram Anda.'],
+    ['Data yang disimpan', 'Nama, email, foto profil bila diunggah, catatan keuangan, hutang piutang, rutinitas, tugas, dan ide yang Anda masukkan. Bila Telegram dihubungkan, kami juga menyimpan ID chat dan nama Telegram Anda. Bila notifikasi dinyalakan, kami menyimpan alamat notifikasi perangkat itu.'],
     ['Untuk apa data dipakai', 'Data dipakai untuk menampilkan catatan Anda, mengirim pengingat yang Anda nyalakan, dan mengurus langganan. Kami tidak menjual data Anda dan tidak memasang iklan.'],
     ['Siapa yang bisa melihat', 'Setiap akun hanya bisa membuka datanya sendiri. Halaman admin menampilkan nama, email, dan masa aktif, bukan catatan keuangan. Pengelola yang memegang akses database secara teknis bisa membukanya, dan hanya melakukannya bila diperlukan untuk memperbaiki gangguan.'],
-    ['Pihak lain yang terlibat', 'Data disimpan di Supabase dan aplikasi dijalankan di Vercel. Pesan bot melewati Telegram. Pesan bantuan dan konfirmasi pembayaran melewati WhatsApp.'],
+    ['Pihak lain yang terlibat', 'Data disimpan di Supabase dan aplikasi dijalankan di Vercel. Pesan bot melewati Telegram. Notifikasi HP dikirim terenkripsi lewat layanan browser Anda, misalnya Google, Apple, atau Mozilla. Pesan bantuan dan konfirmasi pembayaran melewati WhatsApp.'],
     ['Hak Anda', 'Anda bisa mengunduh semua data atau menghapus akun kapan saja dari menu Profil dan keamanan. Setelah dihapus, data tidak bisa dikembalikan dari aplikasi. Salinan cadangan database bisa tersisa sampai masa simpannya habis.'],
   ]],
   ketentuan: ['Ketentuan layanan', [

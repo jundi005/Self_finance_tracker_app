@@ -38,7 +38,7 @@ export async function answer(db: Db, u: Update, now = new Date()): Promise<strin
   if (p.kind === 'tanya') return p.reason;
 
   const budgets = async (category?: string) => {
-    const [b, c] = await Promise.all([db.from('monthly_budgets').select('category_id,amount').eq('user_id', user).eq('month', period.month).eq('year', period.year).eq('calendar_type', calendar), db.from('finance_categories').select('id,name').eq('user_id', user)]);
+    const [b, c] = await Promise.all([db.from('monthly_budgets').select('category_id,amount').eq('user_id', user).gt('amount', 0).eq('month', period.month).eq('year', period.year).eq('calendar_type', calendar), db.from('finance_categories').select('id,name').eq('user_id', user)]);
     const rows = (b.data ?? []).map((x: { category_id: string; amount: number }) => ({ name: c.data?.find((y: { id: string }) => y.id === x.category_id)?.name as string, amount: Number(x.amount) })).filter((x: { name: string }) => x.name && (!category || x.name === category));
     if (!rows.length) return null;
     let used = 0;
