@@ -5,6 +5,8 @@ const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 export const configured = !!url && !!key;
 /** Alamat dan kunci publik, diserahkan ke aplikasi Android saat widget dihubungkan. */
 export const publicConfig = { url: url ?? '', key: key ?? '' };
+/** Dibuka dari tautan email yang sudah kedaluwarsa. Dibaca sebelum alamatnya dibersihkan. */
+export const tautanHangus = typeof location !== 'undefined' && /error_code=otp_expired/.test(location.hash + location.search);
 export const supabase = createClient(url || 'https://belum-diatur.supabase.co', key || 'belum-diatur', { auth: {
   // Tautan berisi sesi (konfirmasi email) tidak boleh diam-diam mengganti akun yang sedang masuk.
   detectSessionInUrl: (_url, p) => !!(p.access_token || p.error || p.error_description) && (p.type === 'recovery' || !Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k))),

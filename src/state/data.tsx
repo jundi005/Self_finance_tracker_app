@@ -29,7 +29,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       supabase.from('wallet_accounts').select('id,name,kind,balance,is_archived,created_at').order('created_at'),
       supabase.from('finance_categories').select('id,name').order('name'),
       supabase.from('business_names').select('id,name').order('name'),
-      supabase.from('debts').select('*').order('due_date', { nullsFirst: false }),
+      fetchAll<Debt>((a, b) => supabase.from('debts').select('*').order('due_date', { nullsFirst: false }).order('id').range(a, b)).then((data) => ({ data, error: null })),
       budgetsOf(period),
       supabase.from('recurring').select('id,name,type,amount,category,business,wallet_account_id,frequency,next_date,anchor,auto,is_active').order('next_date'),
     ]).catch(() => null);
@@ -64,14 +64,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
 /** Mengambil data halaman; dimuat ulang otomatis setiap ada perubahan data. */
 export function useQuery<T>(fn: () => Promise<T>, deps: unknown[]) {
   const { rev } = useData();
-  const [s, setS] = useState<{ data: T | null; failed: boolean }>({ data: null, failed: false });
+  const key = JSON.stringify(deps); // data milik rentang lain tidak boleh tampil di bawah judul rentang ini
+  const [s, setS] = useState<{ key: string; data: T | null; failed: boolean }>({ key, data: null, failed: false });
   const [again, setAgain] = useState(0);
   const turn = useRef(0);
   useEffect(() => {
     const my = ++turn.current;
-    fn().then((data) => { if (my === turn.current) setS({ data, failed: false }); }, () => { if (my === turn.current) setS((o) => ({ data: o.data, failed: true })); });
+    fn().then((data) => { if (my === turn.current) setS({ key, data, failed: false }); }, () => { if (my === turn.current) setS((o) => ({ key, data: o.key === key ? o.data : null, failed: true })); });
   }, [...deps, rev, again]);
-  return { ...s, retry: () => { setS((o) => ({ ...o, failed: false })); setAgain((n) => n + 1); }, set: (data: T) => setS({ data, failed: false }) };
+  const cur = s.key === key ? s : { data: null, failed: false };
+  return { data: cur.data, failed: cur.failed, retry: () => { setS((o) => ({ ...o, failed: false })); setAgain((n) => n + 1); }, set: (data: T) => setS({ key, data, failed: false }) };
 }
 
 export const loadTransactions = (start: string, end: string) =>

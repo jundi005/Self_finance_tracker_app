@@ -6,16 +6,16 @@ import { Brand, Icon } from '../ui/kit.tsx';
 
 const DOCS: Record<'privasi' | 'ketentuan', [string, [string, string][]]> = {
   privasi: ['Kebijakan privasi', [
-    ['Data yang disimpan', 'Nama, email, foto profil bila diunggah, catatan keuangan, hutang piutang, rutinitas, tugas, dan ide yang Anda masukkan. Bila Telegram dihubungkan, kami juga menyimpan ID chat dan nama Telegram Anda. Bila notifikasi dinyalakan, kami menyimpan alamat notifikasi perangkat itu. Bila widget HP dihubungkan, kami menyimpan nama HP dan waktu terakhir dipakai.'],
+    ['Data yang disimpan', 'Nama, email, foto profil bila diunggah, catatan keuangan, hutang piutang, rutinitas, tugas, ide, foto struk, dan bukti transfer yang Anda masukkan. Bila Telegram dihubungkan, kami juga menyimpan ID chat dan nama Telegram Anda. Bila notifikasi dinyalakan, kami menyimpan alamat notifikasi perangkat itu. Bila widget HP dihubungkan, kami menyimpan nama HP dan waktu terakhir dipakai.'],
     ['Untuk apa data dipakai', 'Data dipakai untuk menampilkan catatan Anda, mengirim pengingat yang Anda nyalakan, dan mengurus langganan. Kami tidak menjual data Anda dan tidak memasang iklan.'],
-    ['Siapa yang bisa melihat', 'Setiap akun hanya bisa membuka datanya sendiri. Halaman admin menampilkan nama, email, dan masa aktif, bukan catatan keuangan. Pengelola yang memegang akses database secara teknis bisa membukanya, dan hanya melakukannya bila diperlukan untuk memperbaiki gangguan.'],
+    ['Siapa yang bisa melihat', 'Setiap akun hanya bisa membuka datanya sendiri. Halaman admin menampilkan nama, email, masa aktif, dan bukti transfer langganan, bukan catatan keuangan atau foto struk. Pengelola yang memegang akses database secara teknis bisa membukanya, dan hanya melakukannya bila diperlukan untuk memperbaiki gangguan.'],
     ['Pihak lain yang terlibat', 'Data disimpan di Supabase dan aplikasi dijalankan di Vercel. Pesan bot melewati Telegram. Notifikasi HP dikirim terenkripsi lewat layanan browser Anda, misalnya Google, Apple, atau Mozilla. Pesan bantuan dan konfirmasi pembayaran melewati WhatsApp.'],
-    ['Hak Anda', 'Anda bisa mengunduh semua data atau menghapus akun kapan saja dari menu Profil dan keamanan. Setelah dihapus, data tidak bisa dikembalikan dari aplikasi. Salinan cadangan database bisa tersisa sampai masa simpannya habis.'],
+    ['Hak Anda', 'Anda bisa mengunduh semua data atau menghapus akun kapan saja dari menu Profil dan keamanan. Setelah dihapus, data tidak bisa dikembalikan dari aplikasi. Salinan cadangan database bisa tersisa sampai masa simpannya habis. Kami menyimpan sidik satu arah dari email Anda dan tanggal akhir masa gratis, supaya masa gratis tidak diulang.'],
   ]],
   ketentuan: ['Ketentuan layanan', [
     ['Layanan', 'Kashari membantu mencatat keuangan dan kegiatan Anda. Aplikasi ini bukan bank, tidak menyimpan uang Anda, dan tidak memberi nasihat keuangan.'],
     ['Masa gratis dan langganan', 'Akun baru mendapat masa gratis yang tertera di halaman utama. Setelah itu, Anda memilih paket untuk terus mencatat. Langganan tidak diperpanjang otomatis.'],
-    ['Pembayaran', 'Pembayaran dilakukan lewat transfer dan dikonfirmasi lewat WhatsApp. Paket aktif setelah admin memeriksa bukti pembayaran. Bila ada salah bayar, hubungi admin.'],
+    ['Pembayaran', 'Pembayaran dilakukan lewat transfer dan dikonfirmasi dengan mengirim buktinya. Paket aktif setelah admin memeriksa bukti pembayaran. Bila ada salah bayar, hubungi admin.'],
     ['Setelah masa aktif habis', 'Data Anda tetap tersimpan, bisa dilihat, dan bisa diunduh. Anda tidak bisa menambah atau mengubah catatan sampai paket diperpanjang.'],
     ['Tanggung jawab Anda', 'Jaga kerahasiaan kata sandi Anda dan periksa kembali catatan yang penting. Jangan memakai layanan ini untuk hal yang melanggar hukum atau mengganggu pengguna lain.'],
     ['Perubahan', 'Bila harga atau ketentuan berubah, perubahan berlaku untuk pembayaran berikutnya, bukan untuk paket yang sudah dibayar.'],

@@ -313,7 +313,8 @@ end $$;
 
 create or replace function _check_amount(p numeric) returns void language plpgsql immutable as $$
 begin
-  if p is null or p <= 0 or p > 1000000000000 or p <> trunc(p) then raise exception 'Nominal harus lebih dari 0 dan tanpa koma'; end if;
+  if p > 1000000000000 then raise exception 'Nominal paling besar Rp1.000.000.000.000'; end if;
+  if p is null or p <= 0 or p <> trunc(p) then raise exception 'Nominal harus lebih dari 0 dan tanpa koma'; end if;
 end $$;
 
 create or replace function _save_transaction(p_user uuid, p_id uuid, p_date date, p_type text, p_amount numeric, p_wallet uuid,
@@ -390,11 +391,12 @@ language plpgsql security definer set search_path = public as $$
 declare u uuid := auth.uid(); b numeric;
 begin
   perform _require_access(u);
-  if p_balance is null or abs(p_balance) > 1000000000000 then raise exception 'Saldo tidak valid'; end if;
+  if p_balance is null or abs(p_balance) > 1000000000000 then raise exception 'Saldo paling besar Rp1.000.000.000.000'; end if;
   select balance into b from wallet_accounts where id = p_wallet and user_id = u for update;
   if not found then raise exception 'Rekening tidak ditemukan'; end if;
   if b = p_balance then return; end if;
-  insert into wallet_adjustments (user_id, wallet_account_id, amount) values (u, p_wallet, p_balance - b);
+  insert into wallet_adjustments (user_id, wallet_account_id, amount, date) values (u, p_wallet, p_balance - b,
+    (now() at time zone coalesce((select timezone from user_settings where user_id = u), 'Asia/Jakarta'))::date);
   update wallet_accounts set balance = p_balance where id = p_wallet;
 end $$;
 
@@ -924,11 +926,13 @@ begin
   if p_month is null or p_month not between 1 and 12 or p_calendar not in ('gregorian','hijri') or not _has_access(p_user) then return 0; end if;
   perform pg_advisory_xact_lock(hashtext('budget' || p_user));
   if exists (select 1 from monthly_budgets where user_id = p_user and month = p_month and year = p_year and calendar_type = p_calendar) then return 0; end if;
-  select month, year into a from monthly_budgets where user_id = p_user and calendar_type = p_calendar and year * 12 + month < p_year * 12 + p_month order by year desc, month desc limit 1;
+  select month, year, calendar_type into a from monthly_budgets where user_id = p_user
+    and (calendar_type <> p_calendar or year * 12 + month < p_year * 12 + p_month)
+    order by calendar_type = p_calendar desc, year desc, month desc limit 1;
   if not found then return 0; end if;
   insert into monthly_budgets (user_id, category_id, month, year, calendar_type, amount)
   select p_user, category_id, p_month, p_year, p_calendar, max(amount) from monthly_budgets
-  where user_id = p_user and calendar_type = p_calendar and month = a.month and year = a.year group by category_id;
+  where user_id = p_user and calendar_type = a.calendar_type and month = a.month and year = a.year group by category_id;
   get diagnostics n = row_count; return n;
 exception when others then raise warning 'budget %: %', p_user, sqlerrm; return 0; -- satu akun bermasalah tidak menghentikan yang lain
 end $$;
@@ -1178,6 +1182,22 @@ do $$ declare c record; begin
     execute format('alter table public.%I add constraint %I check (%s) not valid', c.t, c.t || '_' || c.n, c.q);
   end loop; end $$;
 
+-- Indeks per pengguna, supaya tidak melambat oleh data orang lain.
+create index if not exists wallet_accounts_user     on wallet_accounts (user_id);
+create index if not exists finance_categories_user  on finance_categories (user_id);
+create index if not exists business_names_user      on business_names (user_id);
+create index if not exists monthly_budgets_user     on monthly_budgets (user_id, year, month);
+create index if not exists debts_user               on debts (user_id, due_date);
+create index if not exists debt_payments_user       on debt_payments (user_id, date);
+create index if not exists wallet_transfers_user    on wallet_transfers (user_id, created_at);
+create index if not exists wallet_adjustments_user  on wallet_adjustments (user_id);
+create index if not exists todos_user               on todos (user_id, due_date);
+create index if not exists ideas_user               on ideas (user_id);
+create index if not exists payments_user            on payments (user_id, created_at);
+create index if not exists finance_records_wallet   on finance_records (wallet_account_id);
+create index if not exists business_records_wallet  on business_records (wallet_account_id);
+create index if not exists monthly_budgets_category on monthly_budgets (category_id);
+
 -- Batas jumlah baris per pengguna.
 create or replace function _batas_baris() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare u uuid; n bigint;
@@ -1192,7 +1212,6 @@ revoke all on function _batas_baris() from public, anon, authenticated;
 do $$ declare c record; begin
   for c in select * from (values ('todos',5000),('ideas',2000),('routines',300),('routine_logs',100000),('finance_categories',200),('business_names',200),('wallet_accounts',100),
     ('finance_records',50000),('business_records',50000),('wallet_transfers',20000),('wallet_adjustments',20000),('debts',5000),('debt_payments',20000),('monthly_budgets',20000),('recurring',100),('goals',100)) v(t, n) loop
-    execute format('create index if not exists %I on public.%I (user_id)', c.t || '_pemilik', c.t);
     execute format('drop trigger if exists batas_baris on public.%I', c.t);
     execute format('create trigger batas_baris after insert on public.%I referencing new table as baru for each statement execute function _batas_baris(%L)', c.t, c.n);
   end loop; end $$;

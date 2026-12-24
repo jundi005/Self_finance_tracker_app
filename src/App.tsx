@@ -11,15 +11,16 @@ import { Landing } from './pages/landing.tsx';
 import { CekEmail, Daftar, LockScreen, LupaSandi, Masuk, Mulai, SandiBaru } from './pages/masuk.tsx';
 
 // Tiap bagian diunduh saat dibutuhkan, jadi halaman depan tetap ringan.
-const keuangan = () => import('./pages/keuangan.tsx'), produktivitas = () => import('./pages/produktivitas.tsx'), akun = () => import('./pages/akun.tsx'), shell = () => import('./ui/shell.tsx'), laporan = () => import('./pages/laporan.tsx'), admin = () => import('./pages/admin.tsx'), legal = () => import('./pages/legal.tsx'), tambahan = () => import('./pages/tambahan.tsx');
+const keuangan = () => import('./pages/keuangan.tsx'), produktivitas = () => import('./pages/produktivitas.tsx'), akun = () => import('./pages/akun.tsx'), shell = () => import('./ui/shell.tsx'), laporan = () => import('./pages/laporan.tsx'), admin = () => import('./pages/admin.tsx'), legal = () => import('./pages/legal.tsx'), tambahan = () => import('./pages/tambahan.tsx'), unduh = () => import('./pages/unduh.tsx'), panduan = () => import('./pages/panduan.tsx');
 // Membuka langsung halaman dalam aplikasi: mulai unduh sekarang, sambil sesi diperiksa.
-if (!/^\/(masuk|daftar|cek-email|lupa-sandi|sandi-baru|privasi|ketentuan)?$/.test(location.pathname)) { shell().catch(() => {}); keuangan().catch(() => {}); }
+if (!/^\/(masuk|daftar|cek-email|lupa-sandi|sandi-baru|privasi|ketentuan|unduh|panduan)?$/.test(location.pathname)) { shell().catch(() => {}); keuangan().catch(() => {}); }
 const page = <M, K extends keyof M>(load: () => Promise<M>, name: K) => lazy(async () => ({ default: (await load())[name] as ComponentType }));
 const Shell = page(shell, 'Shell');
 const Beranda = page(keuangan, 'Beranda'), Bisnis = page(keuangan, 'Bisnis'), BudgetPage = page(keuangan, 'BudgetPage'), DetailRekening = page(keuangan, 'DetailRekening'), Hutang = page(keuangan, 'Hutang'), Rekening = page(keuangan, 'Rekening'), Transaksi = page(keuangan, 'Transaksi');
 const Produktivitas = page(produktivitas, 'Produktivitas'), Laporan = page(laporan, 'Laporan'), Admin = page(admin, 'Admin'), AdminBayar = page(admin, 'AdminBayar');
 const Berulang = page(tambahan, 'Berulang'), Target = page(tambahan, 'Target'), Impor = page(tambahan, 'Impor');
 const Langganan = page(akun, 'Langganan'), Lainnya = page(akun, 'Lainnya'), Notifikasi = page(akun, 'Notifikasi'), Profil = page(akun, 'Profil'), Telegram = page(akun, 'Telegram'), Widget = page(akun, 'Widget');
+const Unduh = page(unduh, 'Unduh'), Panduan = page(panduan, 'Panduan');
 const Legal = lazy(() => legal().then((m) => ({ default: m.Legal })));
 
 class Guard extends Component<{ children: ReactNode }, { bad: boolean }> {
@@ -68,7 +69,8 @@ function Onboard() {
 }
 function Guest() {
   const { session, ready, recovery } = useAuth();
-  if (!ready) return <Loading />;
+  // Pengunjung baru langsung melihat halaman depan, tanpa menunggu sesi diperiksa.
+  if (!ready) return location.pathname === '/' && !Object.keys(localStorage).some((k) => k.startsWith('sb-')) ? <Outlet /> : <Loading />;
   return session ? <Navigate to={recovery ? '/sandi-baru' : tujuan()} replace /> : <Outlet />;
 }
 
@@ -79,7 +81,7 @@ export function App() {
       <Route element={<Guest />}>
         <Route path="/" element={<Landing />} /><Route path="/masuk" element={<Masuk />} /><Route path="/daftar" element={<Daftar />} /><Route path="/cek-email" element={<CekEmail />} /><Route path="/lupa-sandi" element={<LupaSandi />} />
       </Route>
-      <Route path="/sandi-baru" element={<SandiBaru />} /><Route path="/privasi" element={<Legal page="privasi" />} /><Route path="/ketentuan" element={<Legal page="ketentuan" />} />
+      <Route path="/sandi-baru" element={<SandiBaru />} /><Route path="/unduh" element={<Unduh />} /><Route path="/panduan" element={<Panduan />} /><Route path="/privasi" element={<Legal page="privasi" />} /><Route path="/ketentuan" element={<Legal page="ketentuan" />} />
       <Route element={<Private />}>
         <Route path="/mulai" element={<Mulai />} />
         <Route element={<Shell />}>

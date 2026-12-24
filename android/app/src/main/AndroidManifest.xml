@@ -9,7 +9,7 @@
 
     <!-- Aplikasinya: menampilkan website Kashari layar penuh. -->
     <activity android:name=".Buka" android:exported="true" android:theme="@style/Tema.Buka">
-      <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://${situs}/beranda?apk=2" />
+      <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://${situs}/beranda?apk=3" />
       <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/latar" />
       <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR_DARK" android:resource="@color/latar" />
       <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR" android:resource="@color/latar" />
@@ -17,6 +17,7 @@
       <meta-data android:name="android.support.customtabs.trusted.SPLASH_IMAGE_DRAWABLE" android:resource="@drawable/pembuka" />
       <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_BACKGROUND_COLOR" android:resource="@color/latar" />
       <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_FADE_OUT_DURATION" android:value="200" />
+      <meta-data android:name="android.app.shortcuts" android:resource="@xml/pintasan" />
       <meta-data android:name="android.support.customtabs.trusted.FILE_PROVIDER_AUTHORITY" android:value="id.kashari.app.berkas" />
       <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
       <intent-filter android:autoVerify="true">

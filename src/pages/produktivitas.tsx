@@ -17,12 +17,15 @@ export function useTasks() {
     const from = mon < day.slice(0, 8) + '01' ? mon : day.slice(0, 8) + '01';
     const [r, t, i, logs] = await Promise.all([
       supabase.from('routines').select('*').eq('is_active', true).order('time', { nullsFirst: false }).order('created_at'),
-      supabase.from('todos').select('*').order('due_date', { nullsFirst: false }).order('created_at', { ascending: false }),
+      Promise.all([
+        fetchAll<Todo>((a, b) => supabase.from('todos').select('*').not('is_completed', 'is', true).order('due_date', { nullsFirst: false }).order('created_at', { ascending: false }).order('id').range(a, b)),
+        supabase.from('todos').select('*').is('is_completed', true).order('due_date', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }).limit(100),
+      ]),
       supabase.from('ideas').select('*').order('created_at', { ascending: false }),
       fetchAll<{ routine_id: string; log_date: string }>((a, b) => supabase.from('routine_logs').select('routine_id,log_date').gte('log_date', from).lte('log_date', addDays(mon, 6)).order('routine_id').order('log_date').range(a, b)),
     ]);
-    if (r.error || t.error || i.error) throw r.error ?? t.error ?? i.error;
-    return { routines: r.data as Routine[], todos: t.data as Todo[], ideas: i.data as Idea[], logs: new Set(logs.map((l) => l.routine_id + l.log_date)) };
+    if (r.error || t[1].error || i.error) throw r.error ?? t[1].error ?? i.error;
+    return { routines: r.data as Routine[], todos: [...t[0], ...(t[1].data as Todo[])], ideas: i.data as Idea[], logs: new Set(logs.map((l) => l.routine_id + l.log_date)) };
   }, [day]);
   const data = q.data;
   const fail = (e: unknown) => { toast(errorText(e), true); q.retry(); };
@@ -76,7 +79,7 @@ export function Produktivitas() {
         <div className={cls('hari', 'lg:!hidden')}><Card title="Tugas">{t.dueT.length ? <List items={t.dueT.map(t.tItem)} /> : <Empty>Tidak ada tugas yang jatuh tempo hari ini.</Empty>}</Card></div>
         {tab === 'hari' && <div className="flex flex-col gap-3 lg:hidden"><Free title="Pekan ini" items={t.freeWeek} /><Free title="Bulan ini" items={t.freeMonth} /></div>}
         <div className={cls('tugas', 'flex flex-col gap-3')}>{openTodos.length ? groups.map((g) => <Card key={g} title={g || 'Tugas'} className="mb-3 last:mb-0"><List items={openTodos.filter((x) => (x.agenda || '') === g).map(t.tItem)} /></Card>) : <Card title="Tugas"><Empty>Semua tugas sudah selesai.</Empty></Card>}
-          {doneTodos.length > 0 && <button type="button" aria-expanded={all} className="btn-text" onClick={() => setAll(!all)}>{all ? 'Sembunyikan' : 'Lihat'} yang selesai ({doneTodos.length})</button>}{all && <Card><List items={doneTodos.slice(0, 100).map(t.tItem)} /></Card>}
+          {doneTodos.length > 0 && <button type="button" aria-expanded={all} className="btn-text" onClick={() => setAll(!all)}>{all ? 'Sembunyikan' : 'Lihat'} yang selesai ({doneTodos.length >= 100 ? '100 terakhir' : doneTodos.length})</button>}{all && <Card><List items={doneTodos.slice(0, 100).map(t.tItem)} /></Card>}
           <div className="mt-5 hidden flex-col gap-5 lg:flex"><Free title="Pekan ini" items={t.freeWeek} /><Free title="Bulan ini" items={t.freeMonth} /></div></div>
         <div className={cls('tugas')}><Card title="Ide">{ideaRows}</Card></div>
       </div>

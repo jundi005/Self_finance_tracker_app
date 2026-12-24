@@ -52,6 +52,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch { setState((old) => (old === 'siap' ? old : 'gagal')); }
   }, [uid]);
   useEffect(() => { setProfile(null); setSettings(DEFAULTS); setState('memuat'); void load(); }, [load]);
+  // Masa aktif diperiksa lagi saat aplikasi dibuka kembali: admin bisa saja baru mengaktifkan paketnya.
+  useEffect(() => { const f = () => { if (document.visibilityState === 'visible') void load(); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, [load]);
   // Harga dan nomor kontak untuk landing page, sebelum masuk.
   useEffect(() => {
     if (!ready || uid) return;

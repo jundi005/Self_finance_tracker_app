@@ -52,5 +52,7 @@ atur '{"rutin":[["r1","Tasmi Halaqah","05.00",true],["r2","Al Muharror","05.30",
 atur '{"tugas":[["t9","Tugas baru",0]]}'; tekan "Segarkan"; sleep 4; foto 18-tugas-baru; catat "tugas baru muncul setelah kosong" $(ada "Tugas baru")
 atur '{"putus":true}'; tekan "Segarkan"; sleep 4; foto 14-diputus; catat "diputus dari website" $(ada "Hubungkan akun")
 adb shell cmd uimode night no; adb shell am start -n $P/.Buka >/dev/null; sleep 25; foto 15-aplikasi; adb shell dumpsys activity activities | grep ResumedActivity >> $O/uji.txt
+catat "pintasan ikon terdaftar" $([ "$(adb shell dumpsys shortcut $P | grep -oE 'id=(catat|tugas)' | sort -u | wc -l)" = 2 ] && echo ya || echo tidak)
+adb shell am start -a android.intent.action.VIEW -n $P/.Buka -d "https://self-finance-tracker-two.vercel.app/produktivitas?apk=3" >/dev/null; sleep 6; catat "pintasan membuka aplikasi" $(adb shell dumpsys activity activities | grep ResumedActivity | grep -qiE "chrome|$P" && echo ya || echo tidak)
 adb logcat -d -b main,system,crash | grep -E "E AndroidRuntime|ANR in id.kashari|UJI" | tail -80 > "$O/$V-log.txt"; catat "tidak ada yang berhenti mendadak" $(grep -qE "FATAL|ANR" "$O/$V-log.txt" && echo tidak || echo ya)
 cp $L "$O/"; kill $SV; exit 0

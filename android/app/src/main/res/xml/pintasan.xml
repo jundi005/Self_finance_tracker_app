@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Muncul saat ikon Kashari ditekan lama. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut android:shortcutId="catat" android:enabled="true" android:icon="@drawable/p_catat" android:shortcutShortLabel="@string/p_catat">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="id.kashari.app" android:targetClass="id.kashari.app.Buka" android:data="@string/url_catat" />
+  </shortcut>
+  <shortcut android:shortcutId="tugas" android:enabled="true" android:icon="@drawable/p_tugas" android:shortcutShortLabel="@string/p_tugas">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="id.kashari.app" android:targetClass="id.kashari.app.Buka" android:data="@string/url_tugas" />
+  </shortcut>
+</shortcuts>

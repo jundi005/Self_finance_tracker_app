@@ -55,6 +55,7 @@ export function Lainnya() {
           {item('/widget', 'Widget HP', 'Tugas dan saldo di layar utama')}
           {item('/langganan', 'Langganan', status)}
           {item('/profil', 'Profil dan keamanan', 'Kata sandi, PIN, kalender Hijriah')}
+          {item('/panduan', 'Panduan', 'Cara memakai, dengan gambar')}
           <a href={waLink(app.whatsapp, 'Assalamu’alaikum, saya butuh bantuan soal Kashari.')} target="_blank" rel="noopener noreferrer" className="block text-ink"><Row title="Bantuan" sub={`WhatsApp ${waLabel(app.whatsapp)}`} right={Chevron} /></a>
           {profile?.role === 'admin' && <>{item('/admin', 'Admin: pengguna', 'Perpanjang masa aktif')}{item('/admin/pembayaran', 'Admin: pembayaran', 'Rekening, harga, dan bot')}</>}
         </div></section>
@@ -127,7 +128,7 @@ export function Widget() {
     <Page title="Widget HP" back="/lainnya">
       <Grid>
         {asked ? <Card title="Hubungkan widget"><p className="mb-3 text-body">Widget di HP ini akan menampilkan tugas, rutinitas, dan saldo akun {profile?.email}. Siapa pun yang memegang HP ini bisa melihat dan mencentang tugas Anda.</p><Do run={connect} className="btn w-full">Hubungkan widget</Do>{link && <p className="mt-3 text-body">Kalau aplikasi tidak terbuka sendiri, <a href={link} className="underline">buka aplikasi Kashari</a>. Kodenya berlaku 5 menit.</p>}</Card>
-          : <Card title="Cara memasang"><ol className="list-inside list-decimal text-body [&>li]:py-0.5"><li>Pasang aplikasi Android Kashari</li><li>Tekan lama layar utama HP, lalu pilih Widget</li><li>Cari Kashari dan pilih ukurannya</li><li>Tekan Hubungkan akun di widget itu</li></ol></Card>}
+          : <Card title="Cara memasang"><ol className="list-inside list-decimal text-body [&>li]:py-0.5"><li>Pasang aplikasi Android dari <Link to="/unduh">halaman unduhan</Link></li><li>Tekan lama layar utama HP, lalu pilih Widget</li><li>Cari Kashari dan pilih ukurannya</li><li>Tekan Hubungkan akun di widget itu</li></ol></Card>}
         <Card title="HP yang terhubung">{q.failed ? <Failed retry={q.retry} /> : !q.data ? <Loading /> : q.data.length ? q.data.map((d) => <Row key={d.id} title={d.name} sub={`Terhubung ${dateText(localDate(d.created_at), settings.calendar)}`} right={<Do className="btn-text text-sm font-normal text-down" confirm={`Putuskan widget di ${d.name}?`} run={async () => { const { error } = await supabase.from('widget_devices').delete().eq('id', d.id); if (error) toast(errorText(error), true); else { q.set(q.data!.filter((x) => x.id !== d.id)); toast('Widget diputuskan.'); } }}>Putuskan</Do>} />) : <Empty>Belum ada widget yang terhubung.</Empty>}</Card>
       </Grid>
     </Page>
@@ -135,7 +136,7 @@ export function Widget() {
 }
 
 export function Langganan() {
-  const { app, active, profile, session, settings } = useAuth(), status = useStatusText(), download = useDownload(); const [plan, setPlan] = useState<'year' | 'month'>('year');
+  const { app, active, profile, session, settings, reload, endsAt } = useAuth(); useEffect(() => { void reload(); }, [reload]); const status = useStatusText(), download = useDownload(); const [plan, setPlan] = useState<'year' | 'month'>('year');
   const q = useQuery(async () => { const { data, error } = await supabase.from('payments').select('id,plan,amount,ends_at,created_at').eq('user_id', session!.user.id).order('created_at', { ascending: false }).limit(24); if (error) throw error; return data as Subscription[]; }, []);
   // Kiriman bukti terakhir. "null" berarti server belum mendukung, jadi hanya WhatsApp yang ditawarkan.
   const req = useQuery(async () => { const { data, error } = await supabase.from('payment_requests').select('id,plan,amount,status,note,created_at').eq('user_id', session!.user.id).neq('status', 'diganti').order('created_at', { ascending: false }).limit(1); return { ready: !error, last: (data?.[0] ?? null) as PaymentRequest | null }; }, []);
@@ -149,7 +150,7 @@ export function Langganan() {
   const card = (v: 'year' | 'month', t: string, sub: string, p: number, per: string) => <label className={`flex cursor-pointer items-center gap-3.5 rounded-[18px] border-2 bg-card px-4 py-3.5 ${plan === v ? 'border-accent' : 'border-line2'}`}><input type="radio" name="paket" checked={plan === v} onChange={() => setPlan(v)} className="h-5 w-5 accent-[#a78bfa]" /><span className="flex-1"><span className="block text-base font-semibold">{t}</span><span className="muted">{sub}</span></span><span className="text-right"><span className="block text-lg font-bold">{rp(p)}</span><span className="muted">{per}</span></span></label>;
   const wa = <a className={upload ? 'btn-2' : 'btn'} target="_blank" rel="noopener noreferrer" href={waLink(app.whatsapp, `Assalamu’alaikum, saya ingin mengaktifkan paket ${name} (${rp(price)}) Kashari. Email akun: ${profile?.email ?? ''}`)}>{upload ? 'Tanya admin' : `Konfirmasi ke ${waLabel(app.whatsapp)}`}</a>;
   return (
-    <Page title="Langganan" sub={active ? status : undefined} back="/lainnya" actions={<Do className="btn-2" run={download}>Unduh data saya</Do>}>
+    <Page title="Langganan" sub={active ? (endsAt && profile?.role !== 'admin' ? `${status}, sampai ${dateText(localDate(endsAt), settings.calendar)}` : status) : undefined} back="/lainnya" actions={<Do className="btn-2" run={download}>Unduh data saya</Do>}>
       {!active && <div><h2 className="text-[22px] leading-7">{status}</h2><p className="mt-1 text-body">Data Anda tetap aman. Pilih paket untuk mencatat lagi.</p></div>}
       <Grid>
         <fieldset className="flex flex-col gap-3"><legend className="sr-only">Pilih paket</legend>{card('year', 'Tahunan', save > 0 ? `Hemat ${rp(save)}` : 'Sekali bayar setahun', app.yearly_price, 'per tahun')}{card('month', 'Bulanan', 'Bisa berhenti kapan saja', app.monthly_price, 'per bulan')}<p className="muted">Kedua paket berisi semua fitur.</p></fieldset>

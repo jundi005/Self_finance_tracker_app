@@ -3,4 +3,5 @@
   <string name="nama">Kashari</string>
   <string name="w_besar">Tugas dan rutinitas</string><string name="w_sedang">Tugas terdekat</string><string name="w_kecil">Jumlah tugas</string><string name="w_saldo">Saldo</string>
   <string name="k_besar">Tugas, rutinitas hari ini, dan tombol catat</string><string name="k_sedang">Tiga tugas terdekat</string><string name="k_kecil">Tugas yang belum selesai</string><string name="k_saldo">Tersembunyi sampai tombol mata ditekan</string>
+  <string name="p_catat">Catat transaksi</string><string name="p_tugas">Tugas hari ini</string>
 </resources>

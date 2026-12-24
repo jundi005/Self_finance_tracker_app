@@ -96,7 +96,7 @@ select pg_temp.sama('masa aktif besok', (select message from _due_reminders('202
 select pg_temp.sama('masa aktif 2 hari lagi tidak dikirim', (select count(*) from _due_reminders('2026-12-22 09:03+07') where key like 'masa%'), 0::bigint);
 update profiles set premium_ends_at = now() + interval '1 year' where id = :A;
 select pg_temp.sama('budget terbawa', _carry_budgets(:A, 2, 2027, 'gregorian'), 1); select pg_temp.sama('budget tidak terbawa dua kali', _carry_budgets(:A, 2, 2027, 'gregorian'), 0);
-select pg_temp.sama('budget kalender lain tidak ikut', _carry_budgets(:A, 7, 1448, 'hijri'), 0);
+select pg_temp.sama('ganti kalender membawa budget', _carry_budgets(:A, 7, 1448, 'hijri'), 1); delete from monthly_budgets where calendar_type = 'hijri';
 set local role authenticated; select pg_temp.jadi(:A);
 select save_budgets(jsonb_build_array(jsonb_build_object('category_id', (select id from finance_categories where name = 'Camilan'), 'amount', 0)), 3, 2027, 'gregorian');
 select pg_temp.sama('budget yang dikosongkan tidak terisi lagi', carry_budgets(3, 2027, 'gregorian'), 0);

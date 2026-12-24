@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { errorText, fetchAll, rpc, supabase } from '../lib/supabase.ts';
 import { digits, rp, signed } from '../lib/format.ts';
 import { dateText, dayLabel, diffDays, dueText, periodOf, shiftPeriod, shortDate, today, type Period } from '../lib/dates.ts';
+import { APK, apkLama } from '../lib/tanya.ts';
 import type { Budget, Debt, Payment, Transaction } from '../types.ts';
 import { useAuth } from '../state/auth.tsx';
 import { budgetLines, loadTransactions, sum, totals, useData, useQuery } from '../state/data.tsx';
@@ -31,6 +32,7 @@ export function Beranda() {
   const name = profile?.full_name?.split(' ')[0];
   return (
     <Page title={`Assalamu’alaikum${name ? ', ' + name : ''}`} sub={dateText(today(), settings.calendar, true)}>
+      {apkLama() && <Link to="/unduh" className="card block text-ink"><Row title={`Aplikasi Android versi ${APK.nama} tersedia`} sub="Pasang di atas yang lama, data tidak hilang" right={<span className="text-link">Perbarui</span>} /></Link>}
       {(q.failed || latest.failed) && <Failed retry={() => { q.retry(); latest.retry(); }} />}
       <Grid>
         <section className="rounded-[20px] bg-hero px-[18px] py-4 lg:p-[22px]">
@@ -81,7 +83,7 @@ export function Transaksi() {
   return (
     <Page title="Transaksi" side={<div className="lg:hidden"><PeriodPicker period={period} onChange={setPeriod} /></div>} actions={<><PeriodPicker period={period} onChange={setPeriod} />{d.extra && <Link to="/impor" className="btn-2">Impor</Link>}<Link to="/laporan" className="btn-2">Ekspor</Link></>}>
       <div className="flex flex-col gap-3 lg:flex-row-reverse"><input type="search" aria-label="Cari transaksi" placeholder="Cari catatan, kategori, atau rekening" value={s} onChange={(e) => setS(e.target.value)} className="field lg:flex-1" /><div className="lg:w-[360px]"><Seg label="Tampilkan" value={f} onChange={setF} options={[['semua', 'Semua'], ['personal', 'Pribadi'], ['business', 'Bisnis']]} /></div></div>
-      <div className="card grid grid-cols-3 gap-2 lg:hidden">{([['Masuk', rp(t.masuk), 'text-up'], ['Keluar', rp(t.keluar), 'text-down'], ['Selisih', signed(t.selisih), '']] as const).map(([l, v, c]) => <div key={l}><div className="muted">{l}</div><div className={`text-[15px] font-semibold ${c}`}>{v}</div></div>)}</div>
+      <div className="card flex flex-wrap justify-between gap-x-5 gap-y-2 lg:hidden">{([['Masuk', rp(t.masuk), 'text-up'], ['Keluar', rp(t.keluar), 'text-down'], ['Selisih', signed(t.selisih), '']] as const).map(([l, v, c]) => <div key={l}><div className="muted">{l}</div><div className={`text-[15px] font-semibold ${c}`}>{q.data ? v : '…'}</div></div>)}</div>
       <div className="hidden lg:block"><Grid cols={3}><Stat label="Masuk" value={signed(t.masuk)} tone="up" /><Stat label="Keluar" value={signed(-t.keluar)} tone="down" /><Stat label="Selisih" value={signed(t.selisih)} /></Grid></div>
       {f === 'business' && q.data && <Card title="Profit per bisnis">{bizLines(rows).map((b) => <Row key={b.name} title={b.name} sub={`Masuk ${rp(b.masuk)}, keluar ${rp(b.keluar)}`} right={<Money n={b.selisih} />} />)}{!rows.length && <Empty>Belum ada transaksi bisnis di {period.label}.</Empty>}</Card>}
       {q.failed ? <Failed retry={q.retry} /> : !q.data ? <Loading /> : !rows.length ? <Card><Empty action={!s && <button type="button" className="btn-text" onClick={() => form.open('transaksi')}>Catat transaksi</button>}>{s ? 'Tidak ada transaksi yang cocok.' : `Belum ada transaksi di ${period.label}.`}</Empty></Card> : <>
@@ -100,8 +102,8 @@ export function bizLines(rows: Transaction[], names: string[] = []) {
 }
 
 export function Rekening() {
-  const d = useData(), form = useForm(), { settings } = useAuth();
-  const moves = useQuery(async () => { const { data, error } = await supabase.from('wallet_transfers').select('*').order('created_at', { ascending: false }).limit(10); if (error) throw error; return data as { id: string; from_account_id: string; to_account_id: string; amount: number; date: string | null; created_at: string }[]; }, []);
+  const d = useData(), form = useForm(), { settings } = useAuth(), [nm, setNm] = useState(10);
+  const moves = useQuery(async () => { const { data, error } = await supabase.from('wallet_transfers').select('*').order('created_at', { ascending: false }).limit(nm + 1); if (error) throw error; return data as { id: string; from_account_id: string; to_account_id: string; amount: number; date: string | null; created_at: string }[]; }, [nm]);
   const total = sum(d.open, (w) => Number(w.balance)), debt = (t: Debt['type']) => sum(d.debts.filter((x) => x.type === t), (x) => Number(x.remaining_amount)), archived = d.wallets.filter((w) => w.is_archived);
   const acts = <><button type="button" className="btn" onClick={() => form.open('pindah')}>Pindah saldo</button><button type="button" className="btn-2" onClick={() => form.open('rekening')}>Tambah rekening</button></>;
   const toast = useToast();
@@ -112,7 +114,7 @@ export function Rekening() {
       <Mobile>{acts}</Mobile>
       <Grid>
         <Card title={`Kekayaan bersih ${rp(total + debt('receivable') - debt('payable'))}`}><Row title="Total saldo" sub="Semua rekening aktif" right={rp(total)} /><Row title="Piutang" sub="Akan diterima" right={<Money n={debt('receivable')} />} /><Row title="Hutang" sub="Harus dibayar" right={<Money n={-debt('payable')} />} /></Card>
-        <Card title="Riwayat pindah saldo">{moves.failed ? <Failed retry={moves.retry} /> : moves.data?.length ? moves.data.map((m) => <Row key={m.id} title={`${d.walletName(m.from_account_id)} ke ${d.walletName(m.to_account_id)}`} sub={dateText(m.date ?? m.created_at, settings.calendar)} right={<span className="flex items-center gap-3">{rp(m.amount)}<Do className="btn-text text-sm font-normal text-down" confirm="Batalkan pindah saldo ini? Saldo kedua rekening dikembalikan." run={async () => { try { await rpc('delete_transfer', { p_id: m.id }); await d.reload(); toast('Pindah saldo dibatalkan.'); } catch (e) { toast(errorText(e), true); } }}>Batalkan</Do></span>} />) : <Empty>Belum ada.</Empty>}</Card>
+        <Card title="Riwayat pindah saldo">{moves.failed ? <Failed retry={moves.retry} /> : !moves.data ? <Loading /> : moves.data.length ? <>{moves.data.slice(0, nm).map((m) => <Row key={m.id} title={`${d.walletName(m.from_account_id)} ke ${d.walletName(m.to_account_id)}`} sub={dateText(m.date ?? m.created_at, settings.calendar)} right={<span className="flex items-center gap-3">{rp(m.amount)}<Do className="btn-text text-sm font-normal text-down" confirm="Batalkan pindah saldo ini? Saldo kedua rekening dikembalikan." run={async () => { try { await rpc('delete_transfer', { p_id: m.id }); await d.reload(); toast('Pindah saldo dibatalkan.'); } catch (e) { toast(errorText(e), true); } }}>Batalkan</Do></span>} />)}{moves.data.length > nm && <button type="button" className="btn-2 mt-2 w-full" onClick={() => setNm(nm + 50)}>Tampilkan lebih banyak</button>}</> : <Empty>Belum ada.</Empty>}</Card>
       </Grid>
       {archived.length > 0 && <Card title="Rekening diarsipkan">{archived.map((w) => <Link key={w.id} to={`/rekening/${w.id}`} className="block text-ink"><Row title={w.name} right={rp(w.balance)} /></Link>)}</Card>}
     </Page>
@@ -142,8 +144,8 @@ export function DetailRekening() {
 }
 
 export function Hutang() {
-  const d = useData(), form = useForm(), toast = useToast(), { settings } = useAuth(); const [done, setDone] = useState(false);
-  const q = useQuery(async () => { const { data, error } = await supabase.from('debt_payments').select('*').order('date', { ascending: false }).order('created_at', { ascending: false }).limit(100); if (error) throw error; return data as Payment[]; }, []);
+  const d = useData(), form = useForm(), toast = useToast(), { settings } = useAuth(); const [done, setDone] = useState(false), [np, setNp] = useState(50);
+  const q = useQuery(async () => { const { data, error } = await supabase.from('debt_payments').select('*').order('date', { ascending: false }).order('created_at', { ascending: false }).limit(np + 1); if (error) throw error; return data as Payment[]; }, [np]);
   const live = d.debts.filter((x) => x.remaining_amount > 0), paid = d.debts.filter((x) => x.remaining_amount <= 0);
   const tot = (t: Debt['type']) => sum(live.filter((x) => x.type === t), (x) => Number(x.remaining_amount)), ppl = (t: Debt['type']) => new Set(live.filter((x) => x.type === t).map((x) => x.person_name)).size;
   const add = <button type="button" className="btn" onClick={() => form.open('hutang')}><span>Tambah<span className="lg:sr-only"> hutang atau piutang</span></span></button>;
@@ -156,21 +158,24 @@ export function Hutang() {
       <div className="grid grid-cols-2 gap-2.5 lg:gap-5"><Stat label="Harus dibayar" value={rp(tot('payable'))} tone="down" sub={`${ppl('payable')} orang`} /><Stat label="Akan diterima" value={rp(tot('receivable'))} tone="up" sub={`${ppl('receivable')} orang`} /></div>
       {live.length ? <Grid>{live.map(item)}</Grid> : <Card><Empty>Tidak ada hutang atau piutang yang berjalan.</Empty></Card>}
       <Mobile>{add}</Mobile>
-      <Card title="Riwayat pembayaran">{q.failed ? <Failed retry={q.retry} /> : q.data?.length ? q.data.map((p) => { const x = d.debts.find((y) => y.id === p.debt_id); return <Row key={p.id} title={x?.person_name ?? 'Tidak diketahui'} sub={`${dateText(p.date, settings.calendar)}${p.wallet_account_id ? ', ' + d.walletName(p.wallet_account_id) : ''}`} right={<span className="flex items-center gap-3"><Money n={x?.type === 'receivable' ? p.amount : -p.amount} /><Do className="btn-text text-sm font-normal text-down" confirm="Batalkan pembayaran ini? Sisa hutang dan saldo dikembalikan." run={async () => { try { await rpc('delete_debt_payment', { p_id: p.id }); await d.reload(); toast('Pembayaran dibatalkan.'); } catch (e) { toast(errorText(e), true); } }}>Batalkan</Do></span>} />; }) : <Empty>Belum ada pembayaran tercatat.</Empty>}</Card>
+      <Card title="Riwayat pembayaran">{q.failed ? <Failed retry={q.retry} /> : !q.data ? <Loading /> : q.data.length ? <>{q.data.slice(0, np).map((p) => { const x = d.debts.find((y) => y.id === p.debt_id); return <Row key={p.id} title={x?.person_name ?? 'Tidak diketahui'} sub={`${dateText(p.date, settings.calendar)}${p.wallet_account_id ? ', ' + d.walletName(p.wallet_account_id) : ''}`} right={<span className="flex items-center gap-3"><Money n={x?.type === 'receivable' ? p.amount : -p.amount} /><Do className="btn-text text-sm font-normal text-down" confirm="Batalkan pembayaran ini? Sisa hutang dan saldo dikembalikan." run={async () => { try { await rpc('delete_debt_payment', { p_id: p.id }); await d.reload(); toast('Pembayaran dibatalkan.'); } catch (e) { toast(errorText(e), true); } }}>Batalkan</Do></span>} />; })}{q.data.length > np && <button type="button" className="btn-2 mt-2 w-full" onClick={() => setNp(np + 50)}>Tampilkan lebih banyak</button>}</> : <Empty>Belum ada pembayaran tercatat.</Empty>}</Card>
       {paid.length > 0 && <><button type="button" aria-expanded={done} className="btn-text self-start" onClick={() => setDone(!done)}>{done ? 'Sembunyikan' : 'Lihat'} yang sudah lunas ({paid.length})</button>{done && <Grid>{paid.map(item)}</Grid>}</>}
     </Page>
   );
 }
 
+/** Isian budget yang belum disimpan tetap ada saat pindah halaman sebentar. */
+let draf = { uid: '', key: '', v: {} as Record<string, string> };
 export function BudgetPage() {
-  const d = useData(), form = useForm(), toast = useToast(), { active } = useAuth(); const [period, setPeriod] = useState(d.period);
+  const d = useData(), form = useForm(), toast = useToast(), { active, session } = useAuth(), uid = session?.user.id ?? ''; const [period, setPeriod] = useState(d.period);
   const q = useQuery(async () => {
     const prev = shiftPeriod(period, -1);
     const get = async (p: Period) => { const { data, error } = await supabase.from('monthly_budgets').select('category_id,amount,month,year,calendar_type').eq('month', p.month).eq('year', p.year).eq('calendar_type', p.calendar); if (error) throw error; return data as Budget[]; };
     const [now, before, rows] = await Promise.all([get(period), get(prev), loadTransactions(period.start, period.end)]);
     return { now, before, rows, prev };
   }, [period.start, period.calendar]);
-  const [edit, setEdit] = useState<{ key: string; v: Record<string, string> }>({ key: '', v: {} });
+  const [edit, simpanDraf] = useState<{ key: string; v: Record<string, string> }>(draf.uid === uid ? draf : { key: '', v: {} });
+  const setEdit = (x: { key: string; v: Record<string, string> }) => { draf = { uid, ...x }; simpanDraf(x); };
   const key = period.label, draft = edit.key === key ? edit.v : {};
   const put = (v: Record<string, string>) => setEdit({ key, v: { ...draft, ...v } });
   const lines = budgetLines(d.categories, q.data?.now ?? [], q.data?.rows ?? []).map((l) => ({ ...l, text: draft[l.id] ?? (l.budget ? String(l.budget) : ''), budget: Number(digits(draft[l.id] ?? String(l.budget))) }));

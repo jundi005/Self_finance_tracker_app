@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { errorText, rpc, supabase } from '../lib/supabase.ts';
+import { errorText, fetchAll, rpc, supabase } from '../lib/supabase.ts';
 import { newId, rp } from '../lib/format.ts';
 import { today } from '../lib/dates.ts';
 import type { Routine } from '../lib/routines.ts';
@@ -103,7 +103,7 @@ function TransactionForm({ old }: { old?: Transaction }) {
   useEffect(() => {
     setUsed(null); if (!budget || business || type !== 'expense') return;
     let on = true;
-    supabase.from('transactions').select('amount').eq('kind', 'personal').eq('type', 'expense').eq('category', category).gte('date', d.period.start).lte('date', d.period.end).neq('id', id).then(({ data }) => { if (on && data) setUsed(data.reduce((n, r) => n + Number(r.amount), 0)); });
+    fetchAll<{ amount: number }>((a, b) => supabase.from('transactions').select('amount').eq('kind', 'personal').eq('type', 'expense').eq('category', category).gte('date', d.period.start).lte('date', d.period.end).neq('id', id).order('id').range(a, b)).then((data) => { if (on) setUsed(data.reduce((n, r) => n + Number(r.amount), 0)); }, () => {});
     return () => { on = false; };
   }, [category, business, type, budget, d.period, id]);
   const left = used === null || !budget ? null : budget - used - Number(amount || 0);

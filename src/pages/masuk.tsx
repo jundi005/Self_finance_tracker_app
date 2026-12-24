@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { errorText, rpc, supabase } from '../lib/supabase.ts';
+import { errorText, rpc, supabase, tautanHangus } from '../lib/supabase.ts';
 import { digits, newId, trialText } from '../lib/format.ts';
 import { today } from '../lib/dates.ts';
 import { tujuan } from '../lib/muat.ts';
@@ -27,7 +27,7 @@ function useSubmit(f: () => Promise<void>) {
 const Err = ({ children }: { children: string }) => (children ? <p role="alert" className="rounded-xl bg-[#3b1a2b] px-3.5 py-2.5 text-down">{children}</p> : null);
 
 export function Masuk() {
-  const [email, setEmail] = useState(''), [pass, setPass] = useState(''); const nav = useNavigate(), reason = (useLocation().state as { pesan?: string } | null)?.pesan;
+  const [email, setEmail] = useState(''), [pass, setPass] = useState(''); const nav = useNavigate(), reason = (useLocation().state as { pesan?: string } | null)?.pesan ?? (tautanHangus ? 'Tautan di email itu sudah kedaluwarsa atau pernah dipakai. Coba masuk. Bila akun belum aktif, kami kirim tautan baru.' : undefined);
   const s = useSubmit(async () => { const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: pass }); if (error) { if (/not confirmed/i.test(error.message)) { nav('/cek-email', { state: { email: email.trim() } }); return; } throw error; } nav(tujuan(), { replace: true }); });
   return <Frame title="Masuk" sub="Lanjutkan mencatat keuangan Anda."><form onSubmit={s.onSubmit} className="flex flex-col gap-4">{reason && <p role="status" className="text-warn">{reason}</p>}<Field label="Email" type="email" required autoComplete="email" placeholder="nama@email.com" value={email} onChange={(e) => setEmail(e.target.value)} /><div><Password label="Kata sandi" minLength={1} autoComplete="current-password" placeholder="Kata sandi Anda" value={pass} onChange={(e) => setPass(e.target.value)} /><div className="text-right"><Link to="/lupa-sandi" className="btn-text">Lupa kata sandi?</Link></div></div><Err>{s.error}</Err><button className="btn" disabled={s.busy}>{s.busy ? 'Memeriksa…' : 'Masuk'}</button></form><p className="text-center">Belum punya akun? <Link to="/daftar" className="inline-block py-2">Daftar gratis</Link></p></Frame>;
 }
@@ -64,9 +64,10 @@ export function Mulai() {
   const [b, setB] = useState<Record<string, string>>({}), [extra, setExtra] = useState<string | null>(null);
   const [id] = useState(newId), [amount, setAmount] = useState(''), [notes, setNotes] = useState(''), [cat, setCat] = useState(''), [wallet, setWallet] = useState('');
   useEffect(() => { document.title = 'Langkah awal | Kashari'; window.scrollTo(0, 0); }, [step]);
-  const finish = async (to = '/beranda') => { await saveSettings({ onboarded: true }); nav(to, { replace: true }); };
+  const finish = async (to = '/beranda') => { const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; await saveSettings({ onboarded: true, ...(['Asia/Makassar', 'Asia/Jayapura'].includes(tz) ? { timezone: tz } : {}) }); nav(to, { replace: true }); };
   const s = useSubmit(async () => {
     if (step === 1) {
+      if (w.some((x) => Number(x.v) > 0 && !x.name.trim())) { s.setError('Isi nama rekening yang saldonya sudah Anda isi.'); return; }
       const fill = w.filter((x) => x.v !== '' && x.name.trim()), list = fill.length ? fill : [{ ...w[0], v: '0' }];
       for (const x of list) await rpc('create_wallet', { p_id: x.id, p_name: x.name, p_kind: x.kind, p_balance: Number(x.v) });
       await d.reload(); setStep(2);
