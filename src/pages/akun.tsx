@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { errorText, rpc, supabase } from '../lib/supabase.ts';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { errorText, publicConfig, rpc, supabase } from '../lib/supabase.ts';
 import { rp, waLabel, waLink } from '../lib/format.ts';
 import { dateText, diffDays, iso, today } from '../lib/dates.ts';
 import { biometricAvailable, clearDevice, disableBiometric, enableBiometric, hasBiometric, hasPin, removePin, setPin } from '../lib/pin.ts';
@@ -50,6 +50,7 @@ export function Lainnya() {
         </div></section>
         <section><h2 className="mb-1.5 px-1 text-sm text-muted">Akun</h2><div className="card">
           {item('/telegram', 'Telegram', tg.data ? (tg.data.link ? 'Terhubung' : 'Belum terhubung') : 'Catat lewat chat')}
+          {item('/widget', 'Widget HP', 'Tugas dan saldo di layar utama')}
           {item('/langganan', 'Langganan', status)}
           {item('/profil', 'Profil dan keamanan', 'Kata sandi, PIN, kalender Hijriah')}
           <a href={waLink(app.whatsapp, 'Assalamu’alaikum, saya butuh bantuan soal Kashari.')} target="_blank" rel="noopener noreferrer" className="block text-ink"><Row title="Bantuan" sub={`WhatsApp ${waLabel(app.whatsapp)}`} right={Chevron} /></a>
@@ -100,6 +101,32 @@ export function Telegram() {
             : <p className="text-body">Bot Telegram sedang disiapkan. Sementara ini, catat langsung dari aplikasi.</p>}
         </div>
         <ChatSample />
+      </Grid>
+    </Page>
+  );
+}
+
+interface Device { id: string; name: string; created_at: string; last_used: string }
+/** Dibuka dari widget di HP. Aplikasi menerima kode sekali pakai, lalu menukarnya sendiri dengan kunci widget. */
+export function Widget() {
+  const { settings, profile } = useAuth(), toast = useToast(), [params] = useSearchParams(), [link, setLink] = useState('');
+  const challenge = params.get('c') ?? '', state = params.get('s') ?? '', name = params.get('n') ?? '', asked = /^[0-9a-f]{64}$/.test(challenge) && /^[0-9a-f]{32}$/.test(state);
+  const q = useQuery(async () => { const { data, error } = await supabase.from('widget_devices').select('id,name,created_at,last_used').order('created_at', { ascending: false }); if (error) throw error; return data as Device[]; }, []);
+  useEffect(() => { sessionStorage.removeItem('sft_tujuan'); }, []);
+  const connect = async () => {
+    try {
+      const r = await rpc<{ kode: string; id: string }>('create_widget_code', { p_challenge: challenge, p_name: name });
+      localStorage.setItem('sft_widget', r.id);
+      const extra = Object.entries({ kode: r.kode, s: state, url: publicConfig.url, kunci: publicConfig.key }).map(([k, v]) => `S.${k}=${encodeURIComponent(v)};`).join('');
+      const to = `intent://widget#Intent;scheme=kashari;package=id.kashari.app;${extra}end`; setLink(to); window.location.href = to;
+    } catch (e) { toast(errorText(e), true); }
+  };
+  return (
+    <Page title="Widget HP" back="/lainnya">
+      <Grid>
+        {asked ? <Card title="Hubungkan widget"><p className="mb-3 text-body">Widget di HP ini akan menampilkan tugas, rutinitas, dan saldo akun {profile?.email}. Siapa pun yang memegang HP ini bisa melihat dan mencentang tugas Anda.</p><Do run={connect} className="btn w-full">Hubungkan widget</Do>{link && <p className="mt-3 text-body">Kalau aplikasi tidak terbuka sendiri, <a href={link} className="underline">buka aplikasi Kashari</a>. Kodenya berlaku 5 menit.</p>}</Card>
+          : <Card title="Cara memasang"><ol className="list-inside list-decimal text-body [&>li]:py-0.5"><li>Pasang aplikasi Android Kashari</li><li>Tekan lama layar utama HP, lalu pilih Widget</li><li>Cari Kashari dan pilih ukurannya</li><li>Tekan Hubungkan akun di widget itu</li></ol></Card>}
+        <Card title="HP yang terhubung">{q.failed ? <Failed retry={q.retry} /> : !q.data ? <Loading /> : q.data.length ? q.data.map((d) => <Row key={d.id} title={d.name} sub={`Terhubung ${dateText(localDate(d.created_at), settings.calendar)}`} right={<Do className="btn-text text-sm font-normal text-down" confirm={`Putuskan widget di ${d.name}?`} run={async () => { const { error } = await supabase.from('widget_devices').delete().eq('id', d.id); if (error) toast(errorText(error), true); else { q.set(q.data!.filter((x) => x.id !== d.id)); toast('Widget diputuskan.'); } }}>Putuskan</Do>} />) : <Empty>Belum ada widget yang terhubung.</Empty>}</Card>
       </Grid>
     </Page>
   );

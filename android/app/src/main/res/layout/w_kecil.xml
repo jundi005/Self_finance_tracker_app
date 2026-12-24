@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/w_latar" android:clipToOutline="true">
+<LinearLayout android:id="@+id/latar" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="14dp">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+    <ImageView android:id="@+id/logo" android:layout_width="30dp" android:layout_height="30dp" android:src="@drawable/logo" android:importantForAccessibility="no" />
+    <TextView android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+    <ImageView android:id="@+id/tambah" android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/w_tombol" android:src="@drawable/i_tambah" android:padding="11dp" android:tint="@color/putih" android:contentDescription="Tambah tugas" android:layout_marginStart="8dp" />
+  </LinearLayout>
+  <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+  <TextView android:id="@+id/angka" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/tinta" android:textSize="38sp" android:includeFontPadding="false" android:fontFamily="sans-serif-medium" android:maxLines="1" />
+  <TextView android:id="@+id/isi" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/tinta" android:textSize="14sp" android:maxLines="2" android:ellipsize="end" />
+  <TextView android:id="@+id/lewat" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/lewat" android:textSize="13sp" android:fontFamily="sans-serif-medium" android:maxLines="1" />
+</LinearLayout>
+</LinearLayout>

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { errorText, rpc, supabase } from '../lib/supabase.ts';
 import { digits, newId, trialText } from '../lib/format.ts';
 import { today } from '../lib/dates.ts';
+import { tujuan } from '../lib/muat.ts';
 import { checkBiometric, checkPin, hasBiometric } from '../lib/pin.ts';
 import { useAuth } from '../state/auth.tsx';
 import { useData } from '../state/data.tsx';
@@ -26,7 +27,7 @@ const Err = ({ children }: { children: string }) => (children ? <p role="alert" 
 
 export function Masuk() {
   const [email, setEmail] = useState(''), [pass, setPass] = useState(''); const nav = useNavigate(), reason = (useLocation().state as { pesan?: string } | null)?.pesan;
-  const s = useSubmit(async () => { const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: pass }); if (error) { if (/not confirmed/i.test(error.message)) { nav('/cek-email', { state: { email: email.trim() } }); return; } throw error; } nav('/beranda', { replace: true }); });
+  const s = useSubmit(async () => { const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: pass }); if (error) { if (/not confirmed/i.test(error.message)) { nav('/cek-email', { state: { email: email.trim() } }); return; } throw error; } nav(tujuan(), { replace: true }); });
   return <Frame title="Masuk" sub="Lanjutkan mencatat keuangan Anda."><form onSubmit={s.onSubmit} className="flex flex-col gap-4">{reason && <p role="status" className="text-warn">{reason}</p>}<Field label="Email" type="email" required autoComplete="email" placeholder="nama@email.com" value={email} onChange={(e) => setEmail(e.target.value)} /><div><Password label="Kata sandi" minLength={1} autoComplete="current-password" placeholder="Kata sandi Anda" value={pass} onChange={(e) => setPass(e.target.value)} /><div className="text-right"><Link to="/lupa-sandi" className="btn-text">Lupa kata sandi?</Link></div></div><Err>{s.error}</Err><button className="btn" disabled={s.busy}>{s.busy ? 'Memeriksa…' : 'Masuk'}</button></form><p className="text-center">Belum punya akun? <Link to="/daftar" className="inline-block py-2">Daftar gratis</Link></p></Frame>;
 }
 export function Daftar() {

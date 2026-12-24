@@ -12,5 +12,14 @@ begin
 exception when others then raise notice 'Jadwal belum terpasang: %', sqlerrm;
 end $jadwal$;
 
+-- Riwayat jadwal dibatasi 3 hari, supaya database tidak membengkak.
+do $bersih$
+begin
+  if to_regclass('cron.job_run_details') is null then raise notice 'pg_cron belum terpasang'; return; end if;
+  delete from cron.job_run_details where start_time < now() - interval '3 days';
+  perform cron.schedule('bersihkan-riwayat-jadwal', '17 3 * * *', $isi$delete from cron.job_run_details where start_time < now() - interval '3 days'$isi$);
+exception when others then raise notice 'Pembersih belum terpasang: %', sqlerrm;
+end $bersih$;
+
 -- Lihat semua jadwal. Yang memanggil "cron-schedule-reminder" milik versi lama: select cron.unschedule(NOMOR_JOBID);
 select jobid, jobname, schedule from cron.job;

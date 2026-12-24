@@ -1,4 +1,4 @@
-import { rpc } from './supabase.ts';
+import { rpc, supabase } from './supabase.ts';
 
 /** Notifikasi yang tetap masuk walau aplikasi ditutup. Tanda 'sft_push' menyimpan akun yang menyalakannya di perangkat ini. */
 export type PushState = 'memuat' | 'tidak-bisa' | 'iphone' | 'ditolak' | 'belum-siap' | 'mati' | 'nyala';
@@ -36,8 +36,10 @@ export async function disablePush() {
   const sub = await current(); if (!sub) return;
   await rpc('delete_push', { p_endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe();
 }
-/** Saat keluar: perangkat ini berhenti menerima notifikasi akun tersebut. Tidak boleh menahan proses keluar. */
-export const forgetPush = () => Promise.race([disablePush().catch(() => {}), new Promise<void>((ok) => setTimeout(ok, 3000))]);
+/** Widget yang dihubungkan dari perangkat ini ikut diputus saat keluar. */
+const forgetWidget = async () => { const id = localStorage.getItem('sft_widget'); if (id) await supabase.from('widget_devices').delete().eq('id', id); };
+/** Saat keluar: perangkat ini berhenti menerima notifikasi dan isi widget akun tersebut. Tidak boleh menahan proses keluar. */
+export const forgetPush = () => Promise.race([Promise.allSettled([disablePush(), forgetWidget()]).then(() => {}), new Promise<void>((ok) => setTimeout(ok, 3000))]);
 /** Saat aplikasi dibuka: perbarui pendaftaran yang berubah, atau lepaskan bila yang masuk akun lain. */
 export async function syncPush(uid: string) {
   const owner = localStorage.getItem(FLAG);

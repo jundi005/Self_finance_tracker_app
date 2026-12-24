@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { configured } from './lib/supabase.ts';
-import { diam } from './lib/muat.ts';
+import { diam, tujuan } from './lib/muat.ts';
 import { hasPin } from './lib/pin.ts';
 import { AuthProvider, useAuth } from './state/auth.tsx';
 import { DataProvider, useData } from './state/data.tsx';
@@ -18,7 +18,7 @@ const page = <M, K extends keyof M>(load: () => Promise<M>, name: K) => lazy(asy
 const Shell = page(shell, 'Shell');
 const Beranda = page(keuangan, 'Beranda'), Bisnis = page(keuangan, 'Bisnis'), BudgetPage = page(keuangan, 'BudgetPage'), DetailRekening = page(keuangan, 'DetailRekening'), Hutang = page(keuangan, 'Hutang'), Rekening = page(keuangan, 'Rekening'), Transaksi = page(keuangan, 'Transaksi');
 const Produktivitas = page(produktivitas, 'Produktivitas'), Laporan = page(laporan, 'Laporan'), Admin = page(admin, 'Admin'), AdminBayar = page(admin, 'AdminBayar');
-const Langganan = page(akun, 'Langganan'), Lainnya = page(akun, 'Lainnya'), Notifikasi = page(akun, 'Notifikasi'), Profil = page(akun, 'Profil'), Telegram = page(akun, 'Telegram');
+const Langganan = page(akun, 'Langganan'), Lainnya = page(akun, 'Lainnya'), Notifikasi = page(akun, 'Notifikasi'), Profil = page(akun, 'Profil'), Telegram = page(akun, 'Telegram'), Widget = page(akun, 'Widget');
 const Legal = lazy(() => legal().then((m) => ({ default: m.Legal })));
 
 class Guard extends Component<{ children: ReactNode }, { bad: boolean }> {
@@ -52,7 +52,8 @@ function Private() {
   // Setelah masuk, siapkan bagian lain di belakang layar agar pindah menu tidak menunggu.
   useEffect(() => { if (!session) return; const t = setTimeout(() => { diam.aktif = true; void Promise.allSettled([keuangan(), produktivitas(), akun(), laporan()]).then(() => { diam.aktif = false; }); }, 1500); return () => clearTimeout(t); }, [!session]); // eslint-disable-line
   if (!ready) return <Loading />;
-  if (!session) return <Navigate to="/masuk" replace />;
+  // Datang dari widget tetapi belum masuk: sesudah masuk, kembali ke halaman penghubung.
+  if (!session) { if (location.pathname === '/widget' && location.search) sessionStorage.setItem('sft_tujuan', '/widget' + location.search); return <Navigate to="/masuk" replace />; }
   if (recovery) return <Navigate to="/sandi-baru" replace />;
   return <Lock key={session.user.id} uid={session.user.id}><DataProvider><Onboard /></DataProvider></Lock>;
 }
@@ -67,7 +68,7 @@ function Onboard() {
 function Guest() {
   const { session, ready, recovery } = useAuth();
   if (!ready) return <Loading />;
-  return session ? <Navigate to={recovery ? '/sandi-baru' : '/beranda'} replace /> : <Outlet />;
+  return session ? <Navigate to={recovery ? '/sandi-baru' : tujuan()} replace /> : <Outlet />;
 }
 
 export function App() {
@@ -83,7 +84,7 @@ export function App() {
         <Route element={<Shell />}>
           <Route path="/beranda" element={<Beranda />} /><Route path="/transaksi" element={<Transaksi />} /><Route path="/rekening" element={<Rekening />} /><Route path="/rekening/:id" element={<DetailRekening />} />
           <Route path="/hutang" element={<Hutang />} /><Route path="/budget" element={<BudgetPage />} /><Route path="/bisnis" element={<Bisnis />} /><Route path="/laporan" element={<Laporan />} />
-          <Route path="/produktivitas" element={<Produktivitas />} /><Route path="/lainnya" element={<Lainnya />} /><Route path="/telegram" element={<Telegram />} /><Route path="/langganan" element={<Langganan />} />
+          <Route path="/produktivitas" element={<Produktivitas />} /><Route path="/lainnya" element={<Lainnya />} /><Route path="/telegram" element={<Telegram />} /><Route path="/widget" element={<Widget />} /><Route path="/langganan" element={<Langganan />} />
           <Route path="/profil" element={<Profil />} /><Route path="/notifikasi" element={<Notifikasi />} /><Route path="/admin" element={<Admin />} /><Route path="/admin/pembayaran" element={<AdminBayar />} />
         </Route>
       </Route>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hanya untuk uji otomatis. Tidak ikut dalam APK rilis. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+  <application android:usesCleartextTraffic="true" tools:ignore="MissingApplicationIcon">
+    <activity android:name=".Uji" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:launchMode="singleTask" />
+  </application>
+</manifest>

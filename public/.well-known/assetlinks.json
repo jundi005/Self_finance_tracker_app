@@ -1,0 +1,1 @@
+[{ "relation": ["delegate_permission/common.handle_all_urls"], "target": { "namespace": "android_app", "package_name": "id.kashari.app", "sha256_cert_fingerprints": ["E3:EC:E6:0E:CB:B6:0B:F3:67:9D:83:CB:93:BB:75:15:EF:88:34:21:9D:B2:EF:CF:78:2D:F3:3C:71:81:C5:BF"] } }]

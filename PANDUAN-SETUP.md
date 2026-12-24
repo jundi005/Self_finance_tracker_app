@@ -111,6 +111,12 @@ Yang terbiasa dengan terminal bisa memakai `npx supabase functions deploy --use-
 
 Bot milik tiap pengguna di versi lama tidak dipakai lagi. Pengguna lama perlu menghubungkan ulang satu kali.
 
+### B7b. Aplikasi Android dan widget
+1. Di SQL Editor, jalankan `4_widget_dan_pembersih.sql`. Hasil yang benar: 6 baris LOLOS.
+2. Kirim berkas APK ke HP, buka, lalu izinkan pemasangan dari sumber itu.
+3. Tekan lama layar utama, pilih **Widget > Kashari**, letakkan, lalu tekan **Hubungkan akun**.
+4. Alamat website tertanam di APK. Bila domain berubah, ganti `situs` di `android/app/build.gradle` dan buat APK baru dengan kunci tanda tangan yang sama.
+
 ### B8. Isi data penjualan
 Di **Admin > Pembayaran**, isi bank, nomor rekening, dan atas nama. Selama nomor rekening kosong, pelanggan hanya melihat tombol WhatsApp.
 

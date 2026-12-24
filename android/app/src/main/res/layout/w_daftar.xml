@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/w_latar" android:clipToOutline="true">
+<LinearLayout android:id="@+id/latar" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="14dp" android:paddingTop="12dp" android:paddingBottom="12dp">
+  <LinearLayout android:id="@+id/kepala" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+    <ImageView android:id="@+id/logo" android:layout_width="34dp" android:layout_height="34dp" android:src="@drawable/logo" android:importantForAccessibility="no" />
+    <LinearLayout android:id="@+id/judul" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="10dp">
+      <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Tugas" android:textColor="@color/tinta" android:textSize="16sp" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" />
+      <TextView android:id="@+id/ringkas" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/redup" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+    <ImageView android:id="@+id/segarkan" android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/w_tombol_lembut" android:src="@drawable/i_segarkan" android:padding="11dp" android:tint="@color/tinta" android:contentDescription="Segarkan" android:layout_marginStart="8dp" />
+    <ImageView android:id="@+id/tambah" android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/w_tombol" android:src="@drawable/i_tambah" android:padding="11dp" android:tint="@color/putih" android:contentDescription="Tambah tugas" android:layout_marginStart="8dp" />
+  </LinearLayout>
+  <LinearLayout android:id="@+id/daftar" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="4dp" android:orientation="vertical" />
+  <LinearLayout android:id="@+id/tengah" android:visibility="gone" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+    <ImageView android:id="@+id/logo_tengah" android:visibility="gone" android:layout_width="34dp" android:layout_height="34dp" android:src="@drawable/logo" android:importantForAccessibility="no" />
+    <TextView android:id="@+id/tengah_judul" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="@color/tinta" android:textSize="17sp" android:fontFamily="sans-serif-medium" android:gravity="center" />
+    <TextView android:id="@+id/tengah_isi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/redup" android:textSize="14sp" android:gravity="center" />
+    <TextView android:id="@+id/hubungkan" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="44dp" android:layout_marginTop="8dp" android:paddingStart="20dp" android:paddingEnd="20dp" android:gravity="center" android:background="@drawable/w_tombol" android:text="Hubungkan akun" android:textColor="@color/putih" android:textSize="15sp" android:fontFamily="sans-serif-medium" />
+  </LinearLayout>
+  <TextView android:id="@+id/catat" android:visibility="gone" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginTop="6dp" android:gravity="center" android:background="@drawable/w_tombol" android:text="Catat transaksi" android:textColor="@color/putih" android:textSize="15sp" android:fontFamily="sans-serif-medium" />
+</LinearLayout>
+</LinearLayout>

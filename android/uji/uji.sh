@@ -1,0 +1,53 @@
+#!/bin/bash
+# Uji otomatis di emulator. Hasil: tangkapan layar dan daftar LOLOS/GAGAL.
+cd "$(dirname "$0")"; O=${1:-/tmp/hasil}; V=$2; mkdir -p "$O"; P=id.kashari.app; L=/tmp/server-$V.log
+catat() { if [ "$2" = ya ]; then echo "$V LOLOS $1"; else echo "$V GAGAL $1"; fi | tee -a "$O/uji.txt"; }
+foto() { adb exec-out screencap -p > "$O/$V-$1.png"; }
+pohon() { for i in 1 2 3 4; do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > /tmp/u.xml; grep -q "<node" /tmp/u.xml && break; sleep 1; done; }
+ada() { pohon; grep -qF "$1" /tmp/u.xml && echo ya || echo tidak; }
+tekan() { pohon; python3 - "$1" <<'PY'
+import re,sys,subprocess
+s=open('/tmp/u.xml').read()
+for n in re.findall(r'<node [^>]*>',s):
+    if 'content-desc="%s"'%sys.argv[1] in n or 'text="%s"'%sys.argv[1] in n:
+        a=list(map(int,re.findall(r'\d+',re.search(r'bounds="([^"]*)"',n).group(1)))); subprocess.run(['adb','shell','input','tap',str((a[0]+a[2])//2),str((a[1]+a[3])//2)]); break
+else: print('tidak ketemu:',sys.argv[1])
+PY
+}
+nyala() { python3 server.py >> $L 2>&1 & SV=$!; sleep 1; }
+atur() { curl -s -X POST -d "{\"isi\":$1}" http://127.0.0.1:8787/atur >/dev/null; }
+layar() { adb shell am start -n $P/.Uji --ei hal $1 ${2:+--ei t $2} >/dev/null; sleep 3; }
+# emulator yang baru menyala sering menampilkan dialog "tidak merespons" milik peluncurnya sendiri
+adb shell settings put global hide_error_dialogs 1; sleep 40; for i in 1 2 3; do [ "$(ada "responding")" = ya ] && tekan "Close app" && sleep 4; done
+# Chrome tanpa layar perkenalan, dan anggap aplikasi uji sudah terverifikasi (tanda tangannya berbeda dari yang rilis)
+adb shell "echo 'chrome --disable-fre --no-first-run --no-default-browser-check --disable-digital-asset-link-verification-for-url=https://self-finance-tracker-two.vercel.app' > /data/local/tmp/chrome-command-line"; adb shell am set-debug-app --persistent com.android.chrome; adb shell am force-stop com.android.chrome
+nyala
+adb install -r -g ../app/build/outputs/apk/debug/app-debug.apk; adb shell appwidget grantbind --package $P --user 0
+adb shell settings put global hide_error_dialogs 1; adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell cmd uimode night no
+layar 1; sleep 10; foto 1-belum-terhubung; catat "tampilan belum terhubung" $(ada "Hubungkan akun")
+layar 2; foto 2-belum-terhubung
+# menghubungkan: aplikasi membuat rahasia dan membuka halaman website
+adb shell am start -n $P/.Hubungkan >/dev/null; sleep 6
+adb shell run-as $P cat shared_prefs/widget.xml > /tmp/w.xml; R=$(grep -oP 'name="rahasia">\K[^<]+' /tmp/w.xml); S=$(grep -oP 'name="tanda">\K[^<]+' /tmp/w.xml); echo -n "$R" | sha256sum | cut -d' ' -f1 > /tmp/sidik
+catat "alamat halaman memuat sidik, bukan rahasia" $(adb shell dumpsys activity activities | grep -q "$R" && echo tidak || echo ya)
+adb shell am start -a android.intent.action.VIEW -d kashari://widget --es kode kode-uji --es s salah --es url http://10.0.2.2:8787 --es kunci x $P >/dev/null; sleep 3; foto 3-tanda-salah
+catat "tanda yang salah ditolak" $(ada "sudah tidak berlaku"); catat "server tidak dihubungi saat tanda salah" $([ $(grep -c widget_claim $L) = 0 ] && echo ya || echo tidak)
+adb shell am start -n $P/.Hubungkan >/dev/null; sleep 5; adb shell run-as $P cat shared_prefs/widget.xml > /tmp/w.xml; R=$(grep -oP 'name="rahasia">\K[^<]+' /tmp/w.xml); S=$(grep -oP 'name="tanda">\K[^<]+' /tmp/w.xml); echo -n "$R" | sha256sum | cut -d' ' -f1 > /tmp/sidik
+adb shell am start -a android.intent.action.VIEW -d kashari://widget --es kode kode-uji --es s $S --es url http://10.0.2.2:8787 --es kunci x $P >/dev/null; sleep 5
+layar 1; foto 4-besar-terang; catat "widget terhubung dan berisi" $(ada "5 belum selesai, 1 terlambat"); catat "tenggat terlambat" $(ada "Lewat 2 hari"); catat "rutinitas tampil" $(ada "Rutinitas hari ini, 1 dari 3")
+adb shell cmd uimode night yes; sleep 3; layar 1; foto 5-besar-gelap; layar 2; foto 6-kecil-gelap; catat "jumlah tugas" $(ada 'text="5"')
+layar 1; tekan "Tandai selesai: Bayar listrik"; sleep 4; foto 7-dicentang
+catat "centang terkirim" $(grep widget_centang $L | grep t2 | grep -q true && echo ya || echo tidak); catat "tercoret dan jumlah berkurang" $(ada "4 belum selesai, 1 terlambat")
+tekan "Batalkan centang: Bayar listrik"; sleep 4; catat "batal centang" $(ada "5 belum selesai, 1 terlambat")
+tekan "Tandai selesai: Murajaah 1 juz"; sleep 4; catat "centang rutinitas" $(ada "Rutinitas hari ini, 2 dari 3")
+layar 2; tekan "Tampilkan saldo"; sleep 4; foto 8-saldo; catat "saldo tampil" $(ada "Rp4.765.000"); sleep 45; catat "saldo tertutup lagi" $(ada "Rp4.765.000" | sed 's/ya/x/;s/tidak/ya/;s/x/tidak/')
+# internet putus
+kill $SV; sleep 1; layar 1; tekan "Segarkan"; sleep 7; catat "keterangan saat putus" $(ada "Diperbarui terakhir"); tekan "Tandai selesai: Bayar listrik"; sleep 6; foto 9-putus; catat "centang tetap tampil saat putus" $(ada "Batalkan centang: Bayar listrik")
+nyala; sleep 1; tekan "Segarkan"; sleep 6; catat "centang tertunda terkirim setelah tersambung" $(tail -5 $L | grep widget_centang | grep t2 | grep -q true && echo ya || echo tidak); catat "tugas selesai hilang setelah disegarkan" $(ada "Bayar listrik" | sed 's/ya/x/;s/tidak/ya/;s/x/tidak/')
+atur '{"aktif":false}'; tekan "Segarkan"; sleep 4; tekan "Tandai selesai: Belanja bahan bola susu"; sleep 3; foto 10-habis; catat "masa aktif habis" $(ada "Masa aktif habis"); catat "tidak bisa mencentang saat habis" $(grep widget_centang $L | grep -q t3 && echo tidak || echo ya); atur '{"aktif":true}'
+layar 1 230; foto 11-pendek; layar 1 600; foto 12-tinggi
+atur '{"tugas":[],"rutin":[]}'; layar 1; tekan "Segarkan"; sleep 4; foto 13-kosong; catat "semua selesai" $(ada "Semua tugas selesai")
+atur '{"putus":true}'; tekan "Segarkan"; sleep 4; foto 14-diputus; catat "diputus dari website" $(ada "Hubungkan akun")
+adb shell cmd uimode night no; adb shell am start -n $P/.Buka >/dev/null; sleep 25; foto 15-aplikasi; adb shell dumpsys activity activities | grep ResumedActivity >> $O/uji.txt
+adb logcat -d -b main,system,crash | grep -E "E AndroidRuntime|ANR in id.kashari|UJI" | tail -80 > "$O/$V-log.txt"; catat "tidak ada yang berhenti mendadak" $(grep -qE "FATAL|ANR" "$O/$V-log.txt" && echo tidak || echo ya)
+cp $L "$O/"; kill $SV; exit 0

@@ -30,9 +30,9 @@ const GROUPS: [string, [string, string][]][] = [
   ['Utama', [['/beranda', 'Beranda'], ['/transaksi', 'Transaksi']]],
   ['Keuangan', [['/rekening', 'Rekening'], ['/hutang', 'Hutang dan piutang'], ['/budget', 'Budget dan kategori'], ['/bisnis', 'Bisnis'], ['/laporan', 'Laporan']]],
   ['Pendamping', [['/produktivitas', 'Produktivitas']]],
-  ['Akun', [['/telegram', 'Telegram'], ['/langganan', 'Langganan'], ['/profil', 'Profil dan keamanan']]],
+  ['Akun', [['/telegram', 'Telegram'], ['/widget', 'Widget HP'], ['/langganan', 'Langganan'], ['/profil', 'Profil dan keamanan']]],
 ];
-const LAINNYA = ['/lainnya', '/rekening', '/hutang', '/budget', '/bisnis', '/laporan', '/telegram', '/langganan', '/profil', '/admin'];
+const LAINNYA = ['/lainnya', '/rekening', '/hutang', '/budget', '/bisnis', '/laporan', '/telegram', '/widget', '/langganan', '/profil', '/admin'];
 
 export function Shell() {
   const { signOut, session, profile, state, reload, active } = useAuth();

@@ -3,6 +3,8 @@ import { createClient } from '@supabase/supabase-js';
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 export const configured = !!url && !!key;
+/** Alamat dan kunci publik, diserahkan ke aplikasi Android saat widget dihubungkan. */
+export const publicConfig = { url: url ?? '', key: key ?? '' };
 export const supabase = createClient(url || 'https://belum-diatur.supabase.co', key || 'belum-diatur');
 
 /** Mengambil semua baris, melewati batas 1.000 baris per permintaan. */

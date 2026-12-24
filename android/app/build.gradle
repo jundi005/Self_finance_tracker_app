@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' version '9.5.3' }
+def situs = 'self-finance-tracker-two.vercel.app' // ganti bila alamat website berubah
+android {
+    namespace = 'id.kashari.app'
+    compileSdk = 36
+    defaultConfig {
+        applicationId = 'id.kashari.app'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = '1.0'
+        manifestPlaceholders = [situs: situs]
+        resValue 'string', 'situs', 'https://' + situs
+        resValue 'string', 'asset_statements', '[{ \\"relation\\": [\\"delegate_permission/common.handle_all_urls\\"], \\"target\\": { \\"namespace\\": \\"web\\", \\"site\\": \\"https://' + situs + '\\" } }]'
+    }
+    buildFeatures { buildConfig = true; resValues = true }
+    buildTypes { release { minifyEnabled = true; shrinkResources = true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt') } }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    lint { abortOnError = false }
+}
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+    implementation 'androidx.work:work-runtime:2.12.0'
+}
