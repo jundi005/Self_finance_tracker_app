@@ -24,7 +24,7 @@ adb shell "echo 'chrome --disable-fre --no-first-run --no-default-browser-check 
 nyala
 adb install -r -g ../app/build/outputs/apk/debug/app-debug.apk; adb shell appwidget grantbind --package $P --user 0
 adb shell settings put global hide_error_dialogs 1; adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell cmd uimode night no
-layar 1; sleep 10; foto 1-belum-terhubung; catat "tampilan belum terhubung" $(ada "Hubungkan akun")
+layar 1; for i in $(seq 15); do [ "$(ada "Hubungkan akun")" = ya ] && break; sleep 5; done; foto 1-belum-terhubung; catat "tampilan belum terhubung" $(ada "Hubungkan akun")
 layar 2; foto 2-belum-terhubung
 # menghubungkan: aplikasi membuat rahasia dan membuka halaman website
 adb shell am start -n $P/.Hubungkan >/dev/null; sleep 6
