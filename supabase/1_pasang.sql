@@ -1,5 +1,5 @@
 -- =====================================================================
--- SELF FINANCE TRACKER: PASANG
+-- KASHARI: PASANG
 -- Jalankan seluruh isi berkas ini sekaligus di Supabase > SQL Editor.
 -- Aman dijalankan ulang. Tidak menghapus tabel atau data lama.
 -- Semua perubahan batal bila satu langkah gagal.

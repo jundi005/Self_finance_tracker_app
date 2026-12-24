@@ -1,4 +1,4 @@
-# Self Finance Tracker
+# Kashari
 
 Catatan keuangan pribadi dan bisnis, budget, hutang piutang, rutinitas, serta bot Telegram.
 

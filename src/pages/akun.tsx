@@ -10,7 +10,7 @@ import { useAuth } from '../state/auth.tsx';
 import { sum, useData, useQuery } from '../state/data.tsx';
 import { canNotify, useAlerts } from '../state/alerts.ts';
 import { useToast } from '../state/toast.tsx';
-import { Card, Empty, Failed, Field, Icon, Loading, Password, Pick, Row, Seg, Toggle } from '../ui/kit.tsx';
+import { Card, ChatSample, Empty, Failed, Field, Icon, Loading, Password, Pick, Row, Seg, Toggle } from '../ui/kit.tsx';
 import { FormError, need, Sheet } from '../ui/forms.tsx';
 import { Do, Grid, Page } from '../ui/shell.tsx';
 import { useTasks } from './produktivitas.tsx';
@@ -51,7 +51,7 @@ export function Lainnya() {
           {item('/telegram', 'Telegram', tg.data ? (tg.data.link ? 'Terhubung' : 'Belum terhubung') : 'Catat lewat chat')}
           {item('/langganan', 'Langganan', status)}
           {item('/profil', 'Profil dan keamanan', 'Kata sandi, PIN, kalender Hijriah')}
-          <a href={waLink(app.whatsapp, 'Assalamu’alaikum, saya butuh bantuan soal Self Finance Tracker.')} target="_blank" rel="noopener noreferrer" className="block text-ink"><Row title="Bantuan" sub={`WhatsApp ${waLabel(app.whatsapp)}`} right={Chevron} /></a>
+          <a href={waLink(app.whatsapp, 'Assalamu’alaikum, saya butuh bantuan soal Kashari.')} target="_blank" rel="noopener noreferrer" className="block text-ink"><Row title="Bantuan" sub={`WhatsApp ${waLabel(app.whatsapp)}`} right={Chevron} /></a>
           {profile?.role === 'admin' && <>{item('/admin', 'Admin: pengguna', 'Perpanjang masa aktif')}{item('/admin/pembayaran', 'Admin: pembayaran', 'Rekening, harga, dan bot')}</>}
         </div></section>
       </Grid>
@@ -60,8 +60,6 @@ export function Lainnya() {
   );
 }
 
-const CHAT: [boolean, string][] = [[true, 'Makan siang 25rb'], [false, 'Tercatat: Makan siang, Rp25.000. Kategori Jajan, rekening Tunai.'], [true, 'todo: kirim proposal besok'], [false, 'Tugas tersimpan: kirim proposal, tenggat besok.'], [true, 'saldo'], [false, 'Total saldo Rp4.765.000. Sisa budget Rp516.000.']];
-export const ChatSample = () => <div className="card flex flex-col gap-2">{CHAT.map(([me, t]) => <div key={t} className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm ${me ? 'self-end bg-deep' : 'self-start bg-line'}`}>{t}</div>)}</div>;
 
 export function Telegram() {
   const { session, app, settings, saveSettings } = useAuth(), toast = useToast(); const uid = session!.user.id;
@@ -111,7 +109,7 @@ export function Langganan() {
   const q = useQuery(async () => { const { data, error } = await supabase.from('payments').select('id,plan,amount,ends_at,created_at').eq('user_id', session!.user.id).order('created_at', { ascending: false }).limit(24); if (error) throw error; return data as Subscription[]; }, []);
   const save = app.monthly_price * 12 - app.yearly_price, price = plan === 'year' ? app.yearly_price : app.monthly_price, name = plan === 'year' ? 'Tahunan' : 'Bulanan';
   const card = (v: 'year' | 'month', t: string, sub: string, p: number, per: string) => <label className={`flex cursor-pointer items-center gap-3.5 rounded-[18px] border-2 bg-card px-4 py-3.5 ${plan === v ? 'border-accent' : 'border-line2'}`}><input type="radio" name="paket" checked={plan === v} onChange={() => setPlan(v)} className="h-5 w-5 accent-[#a78bfa]" /><span className="flex-1"><span className="block text-base font-semibold">{t}</span><span className="muted">{sub}</span></span><span className="text-right"><span className="block text-lg font-bold">{rp(p)}</span><span className="muted">{per}</span></span></label>;
-  const wa = <a className="btn" target="_blank" rel="noopener noreferrer" href={waLink(app.whatsapp, `Assalamu’alaikum, saya ingin mengaktifkan paket ${name} (${rp(price)}) Self Finance Tracker. Email akun: ${profile?.email ?? ''}`)}>Konfirmasi ke {waLabel(app.whatsapp)}</a>;
+  const wa = <a className="btn" target="_blank" rel="noopener noreferrer" href={waLink(app.whatsapp, `Assalamu’alaikum, saya ingin mengaktifkan paket ${name} (${rp(price)}) Kashari. Email akun: ${profile?.email ?? ''}`)}>Konfirmasi ke {waLabel(app.whatsapp)}</a>;
   return (
     <Page title="Langganan" sub={active ? status : undefined} back="/lainnya" actions={<Do className="btn-2" run={download}>Unduh data saya</Do>}>
       {!active && <div><h2 className="text-[22px] leading-7">{status}</h2><p className="mt-1 text-body">Data Anda tetap aman. Pilih paket untuk mencatat lagi.</p></div>}

@@ -85,3 +85,11 @@ export const Two = ({ children }: { children: ReactNode }) => <div className="gr
 export const Empty = ({ children, action }: { children: ReactNode; action?: ReactNode }) => <div className="flex flex-col items-start gap-2 py-3 text-body"><p>{children}</p>{action}</div>;
 export const Loading = () => <div role="status" className="py-10 text-center text-muted">Memuat…</div>;
 export const Failed = ({ retry }: { retry: () => void }) => <div role="alert" className="card flex flex-col items-start gap-3"><p>{navigator.onLine ? 'Data belum bisa dimuat karena ada gangguan di server. Coba lagi sebentar lagi.' : 'Internet sedang terputus. Periksa koneksi Anda, lalu coba lagi.'}</p><button type="button" className="btn-2" onClick={retry}>Coba lagi</button></div>;
+
+/** Tanda Kashari: K dengan titik hijau. */
+export const Mark = ({ size = 32 }: { size?: number }) => <svg width={size} height={size} viewBox="0 0 96 96" aria-hidden="true" className="shrink-0"><rect width="96" height="96" rx="22" fill="#6d28d9" /><path d="M26 24v48M58 24 36 48l22 24" stroke="#fff" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" fill="none" /><circle cx="65.500" cy="48" r="10" fill="#6ee7b7" /></svg>;
+export const Brand = ({ size = 32, className = 'text-[19px]' }: { size?: number; className?: string }) => <span className={`inline-flex items-center gap-2.5 font-bold tracking-[-0.02em] text-ink ${className}`}><Mark size={size} />Kashari</span>;
+
+/** Contoh percakapan bot, dipakai di halaman depan dan halaman Telegram. */
+const CHAT: [boolean, string][] = [[true, 'Makan siang 25rb'], [false, 'Tercatat: Makan siang, Rp25.000. Kategori Jajan, rekening Tunai.'], [true, 'todo: kirim proposal besok'], [false, 'Tugas tersimpan: kirim proposal, tenggat besok.'], [true, 'saldo'], [false, 'Total saldo Rp4.765.000. Sisa budget Rp516.000.']];
+export const ChatSample = () => <div className="card flex flex-col gap-2">{CHAT.map(([me, t]) => <div key={t} className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm ${me ? 'self-end bg-deep' : 'self-start bg-line'}`}>{t}</div>)}</div>;

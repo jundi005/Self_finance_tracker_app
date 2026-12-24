@@ -1,22 +1,20 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { errorText, rpc, supabase } from '../lib/supabase.ts';
-import { digits, newId } from '../lib/format.ts';
+import { digits, newId, trialText } from '../lib/format.ts';
 import { today } from '../lib/dates.ts';
 import { checkBiometric, checkPin, hasBiometric } from '../lib/pin.ts';
 import { useAuth } from '../state/auth.tsx';
 import { useData } from '../state/data.tsx';
-import { Amount, Field, MoneyField, Password, Pick } from '../ui/kit.tsx';
-
-export const trialText = (n: number) => (n === 30 ? '1 bulan' : n === 365 ? '1 tahun' : `${n} hari`);
+import { Amount, Brand, Field, MoneyField, Password, Pick } from '../ui/kit.tsx';
 
 function Frame({ title, sub, children }: { title: string; sub?: ReactNode; children: ReactNode }) {
   const { app } = useAuth();
-  useEffect(() => { document.title = `${title} | Self Finance Tracker`; }, [title]);
+  useEffect(() => { document.title = `${title} | Kashari`; }, [title]);
   return (
     <div className="min-h-[100dvh] lg:grid lg:grid-cols-2">
-      <div className="hidden flex-col justify-between bg-deep p-[60px] lg:flex"><Link to="/" className="text-xl font-bold text-white">Self Finance Tracker</Link><div><p className="max-w-[560px] text-[46px] font-bold leading-[54px] tracking-tight [text-wrap:balance]">Tahu uang Anda ada di mana, setiap hari.</p><p className="mt-4 max-w-[460px] text-lg leading-7 text-[#ede9fe]">Catat pribadi dan bisnis dalam satu tempat, dari aplikasi atau Telegram.</p></div><p className="text-[#ede9fe]">{app.trial_days ? `Gratis ${trialText(app.trial_days)} pertama` : ''}</p></div>
-      <main className="mx-auto flex w-full max-w-[450px] flex-col px-4 py-7 lg:justify-center"><Link to="/" className="mb-12 text-[17px] font-bold text-ink lg:hidden">Self Finance Tracker</Link><h1 className="text-[28px] leading-9">{title}</h1>{sub && <p className="mt-1.5 text-body">{sub}</p>}<div className="mt-5 flex flex-col gap-4">{children}</div></main>
+      <div className="hidden flex-col justify-between bg-deep p-[60px] lg:flex"><Link to="/" className="self-start"><Brand size={44} className="text-[26px] !text-white" /></Link><div><p className="max-w-[560px] text-[46px] font-bold leading-[54px] tracking-tight [text-wrap:balance]">Tahu uang Anda ada di mana, setiap hari.</p><p className="mt-4 max-w-[460px] text-lg leading-7 text-[#ede9fe]">Catat pribadi dan bisnis dalam satu tempat, dari aplikasi atau Telegram.</p></div><p className="text-[#ede9fe]">{app.trial_days ? `Gratis ${trialText(app.trial_days)} pertama` : ''}</p></div>
+      <main className="mx-auto flex w-full max-w-[450px] flex-col px-4 py-7 lg:justify-center"><Link to="/" className="mb-10 self-start lg:hidden"><Brand size={40} className="text-[22px]" /></Link><h1 className="text-[28px] leading-9">{title}</h1>{sub && <p className="mt-1.5 text-body">{sub}</p>}<div className="mt-5 flex flex-col gap-4">{children}</div></main>
     </div>
   );
 }
@@ -38,7 +36,7 @@ export function Daftar() {
     if (error) throw error; if (data.user && !data.user.identities?.length) throw new Error('already registered');
     if (data.session) nav('/beranda', { replace: true }); else nav('/cek-email', { state: { email: email.trim() } });
   });
-  return <Frame title="Buat akun" sub={app.trial_days ? `Gratis ${trialText(app.trial_days)} pertama, tanpa kartu kredit.` : undefined}><form onSubmit={s.onSubmit} className="flex flex-col gap-4"><Field label="Nama" required maxLength={80} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} /><Field label="Email" type="email" required autoComplete="email" placeholder="nama@email.com" value={email} onChange={(e) => setEmail(e.target.value)} /><Password label="Kata sandi (minimal 8 karakter)" autoComplete="new-password" value={pass} onChange={(e) => setPass(e.target.value)} /><Err>{s.error}</Err><button className="btn" disabled={s.busy}>{s.busy ? 'Mendaftarkan…' : 'Daftar'}</button><p className="muted text-center">Dengan mendaftar, Anda menyetujui <Link to="/ketentuan">ketentuan</Link> dan <Link to="/privasi">kebijakan privasi</Link>.</p></form><p className="text-center">Sudah punya akun? <Link to="/masuk" className="inline-block py-2">Masuk</Link></p></Frame>;
+  return <Frame title="Buat akun" sub={app.trial_days ? `Gratis ${trialText(app.trial_days)} pertama, tanpa kartu kredit.` : undefined}><form onSubmit={s.onSubmit} className="flex flex-col gap-4"><Field label="Nama" required maxLength={80} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} /><Field label="Email" type="email" required autoComplete="email" placeholder="nama@email.com" value={email} onChange={(e) => setEmail(e.target.value)} /><Password label="Kata sandi (minimal 8 karakter)" autoComplete="new-password" value={pass} onChange={(e) => setPass(e.target.value)} /><Err>{s.error}</Err><button className="btn" disabled={s.busy}>{s.busy ? 'Mendaftarkan…' : 'Daftar'}</button><p className="muted text-center">Dengan mendaftar, Anda menyetujui <Link to="/ketentuan" className="underline">ketentuan</Link> dan <Link to="/privasi" className="underline">kebijakan privasi</Link>.</p></form><p className="text-center">Sudah punya akun? <Link to="/masuk" className="inline-block py-2">Masuk</Link></p></Frame>;
 }
 export function CekEmail() {
   const email = (useLocation().state as { email?: string } | null)?.email; const [sent, setSent] = useState(false);
@@ -63,7 +61,7 @@ export function Mulai() {
   const [w, setW] = useState(() => [{ id: newId(), name: 'Tunai', kind: 'cash', v: '' }, { id: newId(), name: 'Bank', kind: 'bank', v: '' }, { id: newId(), name: 'E-wallet', kind: 'ewallet', v: '' }]);
   const [b, setB] = useState<Record<string, string>>({}), [extra, setExtra] = useState<string | null>(null);
   const [id] = useState(newId), [amount, setAmount] = useState(''), [notes, setNotes] = useState(''), [cat, setCat] = useState(''), [wallet, setWallet] = useState('');
-  useEffect(() => { document.title = 'Langkah awal | Self Finance Tracker'; window.scrollTo(0, 0); }, [step]);
+  useEffect(() => { document.title = 'Langkah awal | Kashari'; window.scrollTo(0, 0); }, [step]);
   const finish = async (to = '/beranda') => { await saveSettings({ onboarded: true }); nav(to, { replace: true }); };
   const s = useSubmit(async () => {
     if (step === 1) {
@@ -104,7 +102,7 @@ export function LockScreen({ onOpen }: { onOpen: () => void }) {
   const del = () => { pinRef.current = pinRef.current.slice(0, -1); setPin(pinRef.current); };
   const scan = async () => { if (await checkBiometric(uid)) onOpen(); else setMsg('Belum berhasil. Coba lagi atau pakai PIN.'); };
   const fns = useRef({ push, del }); fns.current = { push, del };
-  useEffect(() => { document.title = 'Terkunci | Self Finance Tracker'; const f = (e: KeyboardEvent) => { if (/^\d$/.test(e.key)) void fns.current.push(e.key); else if (e.key === 'Backspace') fns.current.del(); }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
+  useEffect(() => { document.title = 'Terkunci | Kashari'; const f = (e: KeyboardEvent) => { if (/^\d$/.test(e.key)) void fns.current.push(e.key); else if (e.key === 'Backspace') fns.current.del(); }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
   const key = 'min-h-[62px] rounded-2xl text-2xl font-semibold';
   return <main className="mx-auto flex min-h-[100dvh] w-full max-w-[390px] flex-col justify-center gap-5 px-4 py-8 text-center"><div><h1 className="text-2xl">Masukkan PIN</h1><p className="mt-1.5 text-body">Akun {profile?.full_name || session?.user.email}</p></div><div role="img" aria-label={`${pin.length} dari 6 angka terisi`} className="flex justify-center gap-3.5">{[0, 1, 2, 3, 4, 5].map((n) => <span key={n} className={`h-3.5 w-3.5 rounded-full ${n < pin.length ? 'bg-accent' : 'bg-track'}`} />)}</div><p role="alert" className="min-h-[21px] text-down">{msg}</p><div className="grid grid-cols-3 gap-3">{['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((n) => <button key={n} type="button" className={`${key} bg-card`} onClick={() => void push(n)}>{n}</button>)}{bio ? <button type="button" className="btn-text" onClick={() => void scan()}>Sidik jari</button> : <span />}<button type="button" className={`${key} bg-card`} onClick={() => void push('0')}>0</button><button type="button" className="btn-text" onClick={del}>Hapus</button></div><button type="button" className="btn-text" onClick={() => void signOut()}>Lupa PIN? Keluar lalu masuk lagi</button></main>;
 }

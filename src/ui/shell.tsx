@@ -1,10 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../state/auth.tsx';
 import { useToast } from '../state/toast.tsx';
 import { useData } from '../state/data.tsx';
 import { useAlerts, useLocalReminders } from '../state/alerts.ts';
-import { Failed, Icon, Loading, Stat } from './kit.tsx';
+import { Brand, Failed, Icon, Loading, Stat } from './kit.tsx';
 import { Forms } from './forms.tsx';
 
 /** Formulir dibuka lewat alamat (?form=...), jadi tombol Back menutupnya. */
@@ -45,7 +45,7 @@ export function Shell() {
   return (
     <div className="lg:flex">
       <aside className="sticky top-0 hidden h-screen w-[232px] shrink-0 flex-col overflow-y-auto bg-side px-4 py-5 lg:flex">
-        <div className="px-3 pb-3.5 text-[17px] font-bold">Self Finance Tracker</div>
+        <div className="px-3 pb-4"><Brand /></div>
         <button type="button" onClick={() => form.open('transaksi')} className="btn min-h-[46px] text-[15px]">Catat transaksi</button>
         <nav aria-label="Menu utama">
           {side.map(([g, items]) => <div key={g}><div className="px-3 pb-0.5 pt-3 text-[13px] text-muted">{g}</div>{items.map(([to, t]) => <NavLink key={to} to={to} end={to === '/admin'} className={({ isActive }) => `flex min-h-[42px] items-center rounded-xl px-3 ${isActive ? 'bg-active font-semibold text-white' : 'text-body hover:bg-card'}`}>{t}</NavLink>)}</div>)}
@@ -54,7 +54,7 @@ export function Shell() {
       </aside>
       <main className="mx-auto min-h-screen w-full max-w-[1200px] flex-1 px-4 pb-28 pt-4 lg:px-8 lg:pb-10 lg:pt-6">
         {state === 'siap' && !active && path !== '/langganan' && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 rounded-2xl bg-[#3b2a10] px-4 py-2 text-warn"><span>Masa aktif sudah habis. Data Anda tetap bisa dilihat dan diunduh.</span><Link to="/langganan" className="btn-text font-semibold text-warn underline">Pilih paket</Link></div>}
-        {state === 'gagal' ? <Failed retry={reload} /> : data.status === 'gagal' ? <Failed retry={data.reload} /> : state === 'memuat' || data.status === 'memuat' ? <Loading /> : <Outlet />}
+        {state === 'gagal' ? <Failed retry={reload} /> : data.status === 'gagal' ? <Failed retry={data.reload} /> : state === 'memuat' || data.status === 'memuat' ? <Loading /> : <Suspense fallback={<Loading />}><Outlet /></Suspense>}
       </main>
       <nav aria-label="Menu utama" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-center border-t border-line bg-side px-1 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5 lg:hidden">
         {tab('/beranda', 'home', 'Beranda', path === '/beranda' || path === '/notifikasi')}{tab('/transaksi', 'swap', 'Transaksi', path === '/transaksi')}
@@ -69,7 +69,7 @@ export function Shell() {
 /** Kepala halaman. "actions" tampil di kanan pada desktop; di ponsel tiap halaman menaruhnya sendiri. */
 export function Page({ title, sub, back, actions, side, children }: { title: string; sub?: string; back?: string; actions?: ReactNode; side?: ReactNode; children: ReactNode }) {
   const n = useAlerts().length;
-  useEffect(() => { document.title = `${title} | Self Finance Tracker`; }, [title]);
+  useEffect(() => { document.title = `${title} | Kashari`; }, [title]);
   const bell = <Link to="/notifikasi" aria-label={n ? `Notifikasi, ${n} perlu diperhatikan` : 'Notifikasi'} className="relative grid h-[46px] w-[46px] shrink-0 place-items-center rounded-[14px] bg-soft text-ink"><Icon name="bell" size={20} />{n > 0 && <span className="absolute right-2.5 top-2.5 h-2.5 w-2.5 rounded-full bg-down" />}</Link>;
   return (
     <>

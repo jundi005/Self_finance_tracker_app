@@ -1,4 +1,4 @@
-# Panduan setup Self Finance Tracker
+# Panduan setup Kashari
 
 Kodenya sudah selesai. Panduan ini berisi langkah yang hanya bisa Anda lakukan, karena butuh akun Supabase, Vercel, GitHub, dan Telegram Anda.
 
@@ -58,7 +58,7 @@ Bila muncul pesan "Pemasangan dihentikan", salin pesannya dan kirim ke saya. Tid
 3. **Email Templates**: ganti ke bahasa Indonesia.
    - Confirm signup, judul `Konfirmasi email Anda`:
      ```html
-     <p>Tekan tautan ini untuk mengaktifkan akun Self Finance Tracker Anda:</p>
+     <p>Tekan tautan ini untuk mengaktifkan akun Kashari Anda:</p>
      <p><a href="{{ .ConfirmationURL }}">Aktifkan akun</a></p>
      ```
    - Reset password, judul `Buat kata sandi baru`:

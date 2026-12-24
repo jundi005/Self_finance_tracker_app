@@ -1,10 +1,10 @@
 {
-  "name": "Self Finance Tracker", "short_name": "Keuangan", "lang": "id", "start_url": "/beranda", "scope": "/", "display": "standalone",
+  "name": "Kashari", "short_name": "Kashari", "lang": "id", "start_url": "/beranda", "scope": "/", "display": "standalone",
   "background_color": "#0b1326", "theme_color": "#0b1326",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [{ "name": "Catat transaksi", "url": "/beranda?form=transaksi" }]
 }

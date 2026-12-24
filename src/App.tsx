@@ -1,22 +1,25 @@
-import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { configured } from './lib/supabase.ts';
+import { diam } from './lib/muat.ts';
 import { hasPin } from './lib/pin.ts';
 import { AuthProvider, useAuth } from './state/auth.tsx';
 import { DataProvider, useData } from './state/data.tsx';
 import { ToastProvider } from './state/toast.tsx';
 import { Loading } from './ui/kit.tsx';
-import { Shell } from './ui/shell.tsx';
-import { Beranda, Bisnis, BudgetPage, DetailRekening, Hutang, Rekening, Transaksi } from './pages/keuangan.tsx';
-import { Produktivitas } from './pages/produktivitas.tsx';
-import { Langganan, Lainnya, Notifikasi, Profil, Telegram } from './pages/akun.tsx';
+import { Landing } from './pages/landing.tsx';
 import { CekEmail, Daftar, LockScreen, LupaSandi, Masuk, Mulai, SandiBaru } from './pages/masuk.tsx';
 
-const Laporan = lazy(() => import('./pages/laporan.tsx').then((m) => ({ default: m.Laporan })));
-const Admin = lazy(() => import('./pages/admin.tsx').then((m) => ({ default: m.Admin })));
-const AdminBayar = lazy(() => import('./pages/admin.tsx').then((m) => ({ default: m.AdminBayar })));
-const Landing = lazy(() => import('./pages/landing.tsx').then((m) => ({ default: m.Landing })));
-const Legal = lazy(() => import('./pages/landing.tsx').then((m) => ({ default: m.Legal })));
+// Tiap bagian diunduh saat dibutuhkan, jadi halaman depan tetap ringan.
+const keuangan = () => import('./pages/keuangan.tsx'), produktivitas = () => import('./pages/produktivitas.tsx'), akun = () => import('./pages/akun.tsx'), shell = () => import('./ui/shell.tsx'), laporan = () => import('./pages/laporan.tsx'), admin = () => import('./pages/admin.tsx'), legal = () => import('./pages/legal.tsx');
+// Membuka langsung halaman dalam aplikasi: mulai unduh sekarang, sambil sesi diperiksa.
+if (!/^\/(masuk|daftar|cek-email|lupa-sandi|sandi-baru|privasi|ketentuan)?$/.test(location.pathname)) { shell().catch(() => {}); keuangan().catch(() => {}); }
+const page = <M, K extends keyof M>(load: () => Promise<M>, name: K) => lazy(async () => ({ default: (await load())[name] as ComponentType }));
+const Shell = page(shell, 'Shell');
+const Beranda = page(keuangan, 'Beranda'), Bisnis = page(keuangan, 'Bisnis'), BudgetPage = page(keuangan, 'BudgetPage'), DetailRekening = page(keuangan, 'DetailRekening'), Hutang = page(keuangan, 'Hutang'), Rekening = page(keuangan, 'Rekening'), Transaksi = page(keuangan, 'Transaksi');
+const Produktivitas = page(produktivitas, 'Produktivitas'), Laporan = page(laporan, 'Laporan'), Admin = page(admin, 'Admin'), AdminBayar = page(admin, 'AdminBayar');
+const Langganan = page(akun, 'Langganan'), Lainnya = page(akun, 'Lainnya'), Notifikasi = page(akun, 'Notifikasi'), Profil = page(akun, 'Profil'), Telegram = page(akun, 'Telegram');
+const Legal = lazy(() => legal().then((m) => ({ default: m.Legal })));
 
 class Guard extends Component<{ children: ReactNode }, { bad: boolean }> {
   state = { bad: false };
@@ -46,6 +49,8 @@ function Lock({ uid, children }: { uid: string; children: ReactNode }) {
 }
 function Private() {
   const { session, ready, recovery } = useAuth();
+  // Setelah masuk, siapkan bagian lain di belakang layar agar pindah menu tidak menunggu.
+  useEffect(() => { if (!session) return; const t = setTimeout(() => { diam.aktif = true; void Promise.allSettled([keuangan(), produktivitas(), akun(), laporan()]).then(() => { diam.aktif = false; }); }, 1500); return () => clearTimeout(t); }, [!session]); // eslint-disable-line
   if (!ready) return <Loading />;
   if (!session) return <Navigate to="/masuk" replace />;
   if (recovery) return <Navigate to="/sandi-baru" replace />;

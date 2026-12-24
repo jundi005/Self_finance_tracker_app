@@ -1,10 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { rp, waLabel, waLink } from '../lib/format.ts';
+import { rp, trialText, waLabel, waLink } from '../lib/format.ts';
 import { useAuth } from '../state/auth.tsx';
-import { Bar, Check, Icon, Money, Row } from '../ui/kit.tsx';
-import { ChatSample } from './akun.tsx';
-import { trialText } from './masuk.tsx';
+import { Bar, Brand, ChatSample, Check, Icon, Money, Row } from '../ui/kit.tsx';
 
 const Wrap = ({ children, className = '' }: { children: ReactNode; className?: string }) => <div className={`mx-auto w-full max-w-[1152px] px-5 lg:px-16 ${className}`}>{children}</div>;
 const H2 = ({ children }: { children: ReactNode }) => <h2 className="text-[30px] font-bold leading-[37px] tracking-[-0.02em] lg:text-[40px] lg:leading-[48px]">{children}</h2>;
@@ -14,12 +12,12 @@ const Feature = ({ title, text, children }: { title: string; text: string; child
 export function Landing() {
   const { app } = useAuth(); const [done, setDone] = useState([true, false, false]); const save = app.monthly_price * 12 - app.yearly_price, free = trialText(app.trial_days), has = app.trial_days > 0;
   const cta = has ? `Coba gratis ${free}` : 'Buat akun', start = has ? `Mulai gratis ${free}` : 'Buat akun';
-  useEffect(() => { document.title = 'Self Finance Tracker: tahu uang Anda ada di mana'; if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }, []);
+  useEffect(() => { document.title = 'Kashari: tahu uang Anda ada di mana'; if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }, []);
   const nav = (cls: string) => <><a href="#fitur" className={cls}>Fitur</a><a href="#harga" className={cls}>Harga</a><a href="#tanya" className={cls}>Tanya jawab</a></>;
-  const wa = waLink(app.whatsapp, 'Assalamu’alaikum, saya ingin bertanya soal Self Finance Tracker.');
+  const wa = waLink(app.whatsapp, 'Assalamu’alaikum, saya ingin bertanya soal Kashari.');
   return (
     <div>
-      <header><Wrap className="flex items-center gap-3 py-3 lg:gap-8 lg:py-4"><div className="flex-1 text-[17px] font-bold lg:text-lg">Self Finance Tracker</div><nav aria-label="Bagian halaman" className="hidden gap-7 lg:flex">{nav('flex min-h-[44px] items-center text-body')}</nav><Link to="/masuk" className="flex min-h-[44px] items-center px-1 text-ink">Masuk</Link><Link to="/daftar" className="btn hidden min-h-[46px] text-[15px] sm:inline-flex">{has ? 'Coba gratis' : 'Daftar'}</Link></Wrap></header>
+      <header><Wrap className="flex items-center gap-3 py-3 lg:gap-8 lg:py-4"><div className="flex-1"><Brand size={34} className="text-[20px]" /></div><nav aria-label="Bagian halaman" className="hidden gap-7 lg:flex">{nav('flex min-h-[44px] items-center text-body')}</nav><Link to="/masuk" className="flex min-h-[44px] items-center px-1 text-ink">Masuk</Link><Link to="/daftar" className="btn hidden min-h-[46px] text-[15px] sm:inline-flex">{has ? 'Coba gratis' : 'Daftar'}</Link></Wrap></header>
       <main>
         <section className="bg-[#1b1246]"><Wrap className="grid items-center gap-11 py-10 lg:grid-cols-2 lg:gap-16 lg:pb-20 lg:pt-[72px]">
           <div className="flex flex-col gap-5"><h1 className="text-[42px] font-bold leading-[47px] tracking-[-0.03em] lg:text-[60px] lg:leading-[66px]">Tahu uang Anda ada di mana, setiap hari.</h1><p className={`${P} max-w-[500px]`}>Catat uang pribadi dan bisnis, jaga budget, dan pantau hutang dalam satu tempat. Lebih cepat lagi lewat chat Telegram.</p><div className="flex flex-wrap gap-3 pt-2"><Link to="/daftar" className="btn px-6">{cta}</Link><a href="#fitur" className="btn bg-[#33276b] px-6">Lihat fitur</a></div><p className="text-sm text-body">Tanpa kartu kredit. {has ? 'Setelah itu mulai' : 'Mulai'} {rp(app.monthly_price)} per bulan.</p></div>
@@ -38,30 +36,7 @@ export function Landing() {
           <div className="border-b border-edge">{[['Apa yang terjadi setelah masa gratis habis?', 'Data Anda tetap tersimpan dan bisa diunduh. Untuk mencatat lagi, pilih paket bulanan atau tahunan.'], ['Bagaimana cara membayar?', 'Transfer ke rekening yang tertera, lalu kirim bukti lewat WhatsApp. Admin mengaktifkan paket Anda.'], ['Apakah harus memakai Telegram?', 'Tidak. Semua bisa dicatat dari aplikasi. Telegram hanya mempercepat.'], ['Siapa yang bisa melihat catatan saya?', 'Dari aplikasi, hanya akun Anda. Halaman admin menampilkan nama, email, dan masa aktif, bukan catatan keuangan.'], ['Bisa dipakai di ponsel dan laptop?', 'Bisa. Buka lewat browser dan masuk dengan akun yang sama.']].map(([q, a], i) => <details key={q} open={i === 0} className="group border-t border-edge"><summary className="flex min-h-[64px] cursor-pointer list-none items-center justify-between gap-4 text-[17px] font-semibold lg:text-lg [&::-webkit-details-marker]:hidden">{q}<span className="text-muted transition-transform group-open:rotate-180"><Icon name="down" size={18} /></span></summary><p className="pb-5 text-base leading-[25px] text-body">{a}</p></details>)}</div></Wrap></section>
         <section className="bg-deep"><Wrap className="flex flex-col items-start justify-between gap-6 py-14 lg:flex-row lg:items-center lg:py-[72px]"><H2>Mulai dari satu catatan hari ini.</H2><Link to="/daftar" className="btn bg-white px-6 text-deep hover:bg-[#ede9fe]">{cta}</Link></Wrap></section>
       </main>
-      <footer><Wrap className="flex flex-col justify-between gap-2 py-7 text-sm text-body lg:flex-row lg:items-center"><span>Self Finance Tracker, {new Date().getFullYear()}</span><nav aria-label="Tautan bawah" className="flex flex-wrap gap-x-7">{nav('flex min-h-[44px] items-center text-body')}<Link to="/privasi" className="flex min-h-[44px] items-center text-body">Privasi</Link><Link to="/ketentuan" className="flex min-h-[44px] items-center text-body">Ketentuan</Link></nav></Wrap></footer>
+      <footer><Wrap className="flex flex-col justify-between gap-2 py-7 text-sm text-body lg:flex-row lg:items-center"><span className="flex items-center gap-2.5"><Brand size={26} className="text-base" /> {new Date().getFullYear()}</span><nav aria-label="Tautan bawah" className="flex flex-wrap gap-x-7">{nav('flex min-h-[44px] items-center text-body')}<Link to="/privasi" className="flex min-h-[44px] items-center text-body">Privasi</Link><Link to="/ketentuan" className="flex min-h-[44px] items-center text-body">Ketentuan</Link></nav></Wrap></footer>
     </div>
   );
-}
-
-const DOCS: Record<'privasi' | 'ketentuan', [string, [string, string][]]> = {
-  privasi: ['Kebijakan privasi', [
-    ['Data yang disimpan', 'Nama, email, foto profil bila diunggah, catatan keuangan, hutang piutang, rutinitas, tugas, dan ide yang Anda masukkan. Bila Telegram dihubungkan, kami juga menyimpan ID chat dan nama Telegram Anda.'],
-    ['Untuk apa data dipakai', 'Data dipakai untuk menampilkan catatan Anda, mengirim pengingat yang Anda nyalakan, dan mengurus langganan. Kami tidak menjual data Anda dan tidak memasang iklan.'],
-    ['Siapa yang bisa melihat', 'Setiap akun hanya bisa membuka datanya sendiri. Halaman admin menampilkan nama, email, dan masa aktif, bukan catatan keuangan. Pengelola yang memegang akses database secara teknis bisa membukanya, dan hanya melakukannya bila diperlukan untuk memperbaiki gangguan.'],
-    ['Pihak lain yang terlibat', 'Data disimpan di Supabase dan aplikasi dijalankan di Vercel. Pesan bot melewati Telegram. Pesan bantuan dan konfirmasi pembayaran melewati WhatsApp.'],
-    ['Hak Anda', 'Anda bisa mengunduh semua data atau menghapus akun kapan saja dari menu Profil dan keamanan. Setelah dihapus, data tidak bisa dikembalikan dari aplikasi. Salinan cadangan database bisa tersisa sampai masa simpannya habis.'],
-  ]],
-  ketentuan: ['Ketentuan layanan', [
-    ['Layanan', 'Self Finance Tracker membantu mencatat keuangan dan kegiatan Anda. Aplikasi ini bukan bank, tidak menyimpan uang Anda, dan tidak memberi nasihat keuangan.'],
-    ['Masa gratis dan langganan', 'Akun baru mendapat masa gratis yang tertera di halaman utama. Setelah itu, Anda memilih paket untuk terus mencatat. Langganan tidak diperpanjang otomatis.'],
-    ['Pembayaran', 'Pembayaran dilakukan lewat transfer dan dikonfirmasi lewat WhatsApp. Paket aktif setelah admin memeriksa bukti pembayaran. Bila ada salah bayar, hubungi admin.'],
-    ['Setelah masa aktif habis', 'Data Anda tetap tersimpan, bisa dilihat, dan bisa diunduh. Anda tidak bisa menambah atau mengubah catatan sampai paket diperpanjang.'],
-    ['Tanggung jawab Anda', 'Jaga kerahasiaan kata sandi Anda dan periksa kembali catatan yang penting. Jangan memakai layanan ini untuk hal yang melanggar hukum atau mengganggu pengguna lain.'],
-    ['Perubahan', 'Bila harga atau ketentuan berubah, perubahan berlaku untuk pembayaran berikutnya, bukan untuk paket yang sudah dibayar.'],
-  ]],
-};
-export function Legal({ page }: { page: 'privasi' | 'ketentuan' }) {
-  const { app } = useAuth(); const [title, items] = DOCS[page];
-  useEffect(() => { document.title = `${title} | Self Finance Tracker`; window.scrollTo(0, 0); }, [title]);
-  return <main className="mx-auto w-full max-w-[720px] px-5 py-8"><Link to="/" className="flex min-h-[44px] items-center gap-2 font-semibold text-ink"><Icon name="back" size={18} />Self Finance Tracker</Link><h1 className="mt-6 text-[32px] leading-10">{title}</h1>{items.map(([h, t]) => <section key={h} className="mt-7"><h2 className="text-xl">{h}</h2><p className="mt-2 text-base leading-[26px] text-body">{t}</p></section>)}<p className="mt-9 text-base text-body">Ada pertanyaan? <a href={waLink(app.whatsapp, 'Assalamu’alaikum, saya ingin bertanya soal ' + title.toLowerCase() + '.')} target="_blank" rel="noopener noreferrer">WhatsApp {waLabel(app.whatsapp)}</a></p></main>;
 }

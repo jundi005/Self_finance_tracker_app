@@ -35,7 +35,7 @@ export async function biometricAvailable() {
 export async function enableBiometric(uid: string, name: string) {
   const s = read(uid); if (!s) return;
   const c = (await navigator.credentials.create({ publicKey: {
-    challenge: rand(32), rp: { name: 'Self Finance Tracker' }, user: { id: rand(16), name, displayName: name },
+    challenge: rand(32), rp: { name: 'Kashari' }, user: { id: rand(16), name, displayName: name },
     pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
     authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' }, timeout: 60000 } })) as PublicKeyCredential | null;
   if (c) write(uid, { ...s, credential: hex(c.rawId) });

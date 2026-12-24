@@ -7,3 +7,4 @@ export const short = (n: number) => (n >= 1e9 ? (n / 1e9).toFixed(1) + ' M' : n 
 export const waLink = (phone: string, text: string) => `https://wa.me/${phone.replace(/\D/g, '').replace(/^0/, '62')}?text=${encodeURIComponent(text)}`;
 export const waLabel = (p: string) => { const d = p.replace(/\D/g, '').replace(/^62/, '0'); return `${d.slice(0, 4)} ${d.slice(4, 8)} ${d.slice(8)}`.trim(); };
 export const newId = () => crypto.randomUUID();
+export const trialText = (n: number) => (n === 30 ? '1 bulan' : n === 365 ? '1 tahun' : `${n} hari`);
