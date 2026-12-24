@@ -49,9 +49,12 @@ final class Tampilan {
     private RemoteViews daftar(float tinggi, boolean besar) {
         RemoteViews v = new RemoteViews(paket, R.layout.w_daftar);
         v.removeAllViews(R.id.daftar);
-        if (!s.terhubung()) {
-            v.setViewVisibility(R.id.kepala, View.GONE); v.setViewVisibility(R.id.daftar, View.GONE); v.setViewVisibility(R.id.catat, View.GONE); v.setViewVisibility(R.id.tengah, View.VISIBLE);
-            v.setViewVisibility(R.id.logo_tengah, View.VISIBLE); v.setViewVisibility(R.id.hubungkan, View.VISIBLE);
+        // Peluncur sering memakai ulang tampilan lama, jadi setiap bagian harus selalu disebut: tampil atau tidak.
+        boolean ada = s.terhubung();
+        v.setViewVisibility(R.id.kepala, ada ? View.VISIBLE : View.GONE); v.setViewVisibility(R.id.daftar, ada ? View.VISIBLE : View.GONE); v.setViewVisibility(R.id.tengah, ada ? View.GONE : View.VISIBLE);
+        v.setViewVisibility(R.id.logo_tengah, ada ? View.GONE : View.VISIBLE); v.setViewVisibility(R.id.hubungkan, ada ? View.GONE : View.VISIBLE);
+        if (!ada) {
+            v.setViewVisibility(R.id.catat, View.GONE);
             v.setTextViewText(R.id.tengah_judul, "Hubungkan ke akun Anda"); v.setTextViewText(R.id.tengah_isi, "Agar tugas Anda tampil di sini");
             v.setOnClickPendingIntent(R.id.hubungkan, hubungkan()); v.setOnClickPendingIntent(R.id.latar, hubungkan());
             return v;

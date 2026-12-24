@@ -3,7 +3,7 @@
 cd "$(dirname "$0")"; O=${1:-/tmp/hasil}; V=$2; mkdir -p "$O"; P=id.kashari.app; L=/tmp/server-$V.log
 catat() { if [ "$2" = ya ]; then echo "$V LOLOS $1"; else echo "$V GAGAL $1"; fi | tee -a "$O/uji.txt"; }
 foto() { adb exec-out screencap -p > "$O/$V-$1.png"; }
-pohon() { for i in 1 2 3 4; do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > /tmp/u.xml; grep -q "<node" /tmp/u.xml && break; sleep 1; done; }
+pohon() { rm -f /tmp/u.xml; for i in 1 2 3 4 5 6; do adb shell rm -f /sdcard/u.xml; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > /tmp/u.xml 2>/dev/null; grep -q "<node" /tmp/u.xml && break; sleep 1; done; }
 ada() { pohon; grep -qF "$1" /tmp/u.xml && echo ya || echo tidak; }
 tekan() { pohon; python3 - "$1" <<'PY'
 import re,sys,subprocess
@@ -34,6 +34,7 @@ adb shell am start -a android.intent.action.VIEW -d kashari://widget --es kode k
 catat "tanda yang salah ditolak" $(ada "sudah tidak berlaku"); catat "server tidak dihubungi saat tanda salah" $([ $(grep -c widget_claim $L) = 0 ] && echo ya || echo tidak)
 adb shell am start -n $P/.Hubungkan >/dev/null; sleep 5; adb shell run-as $P cat shared_prefs/widget.xml > /tmp/w.xml; R=$(grep -oP 'name="rahasia">\K[^<]+' /tmp/w.xml); S=$(grep -oP 'name="tanda">\K[^<]+' /tmp/w.xml); echo -n "$R" | sha256sum | cut -d' ' -f1 > /tmp/sidik
 adb shell am start -a android.intent.action.VIEW -d kashari://widget --es kode kode-uji --es s $S --es url http://10.0.2.2:8787 --es kunci x $P >/dev/null; sleep 5
+adb shell am start -n $P/.Uji --ei diam 1 >/dev/null; sleep 4; foto 16-terpasang-lalu-terhubung; catat "widget lama ikut berubah setelah terhubung" $(ada "Hubungkan ke akun Anda" | sed 's/ya/x/;s/tidak/ya/;s/x/tidak/'); catat "isi widget lama tampil" $(ada "Lewat 2 hari")
 layar 1; foto 4-besar-terang; catat "widget terhubung dan berisi" $(ada "5 belum selesai, 1 terlambat"); catat "tenggat terlambat" $(ada "Lewat 2 hari"); catat "rutinitas tampil" $(ada "Rutinitas hari ini, 1 dari 3")
 adb shell cmd uimode night yes; sleep 3; layar 1; foto 5-besar-gelap; layar 2; foto 6-kecil-gelap; catat "jumlah tugas" $(ada 'text="5"')
 layar 1; tekan "Tandai selesai: Bayar listrik"; sleep 4; foto 7-dicentang
@@ -47,6 +48,8 @@ nyala; sleep 1; tekan "Segarkan"; sleep 6; catat "centang tertunda terkirim sete
 atur '{"aktif":false}'; tekan "Segarkan"; sleep 4; tekan "Tandai selesai: Belanja bahan bola susu"; sleep 3; foto 10-habis; catat "masa aktif habis" $(ada "Masa aktif habis"); catat "tidak bisa mencentang saat habis" $(grep widget_centang $L | grep -q t3 && echo tidak || echo ya); atur '{"aktif":true}'
 layar 1 230; foto 11-pendek; layar 1 600; foto 12-tinggi
 atur '{"tugas":[],"rutin":[]}'; layar 1; tekan "Segarkan"; sleep 4; foto 13-kosong; catat "semua selesai" $(ada "Semua tugas selesai")
+atur '{"rutin":[["r1","Tasmi Halaqah","05.00",true],["r2","Al Muharror","05.30",true],["r3","Tidur malam","23.00",false]]}'; tekan "Segarkan"; sleep 4; foto 17-tanpa-tugas; catat "tanpa tugas, rutinitas tetap tampil" $(ada "Tidur malam")
+atur '{"tugas":[["t9","Tugas baru",0]]}'; tekan "Segarkan"; sleep 4; foto 18-tugas-baru; catat "tugas baru muncul setelah kosong" $(ada "Tugas baru")
 atur '{"putus":true}'; tekan "Segarkan"; sleep 4; foto 14-diputus; catat "diputus dari website" $(ada "Hubungkan akun")
 adb shell cmd uimode night no; adb shell am start -n $P/.Buka >/dev/null; sleep 25; foto 15-aplikasi; adb shell dumpsys activity activities | grep ResumedActivity >> $O/uji.txt
 adb logcat -d -b main,system,crash | grep -E "E AndroidRuntime|ANR in id.kashari|UJI" | tail -80 > "$O/$V-log.txt"; catat "tidak ada yang berhenti mendadak" $(grep -qE "FATAL|ANR" "$O/$V-log.txt" && echo tidak || echo ya)

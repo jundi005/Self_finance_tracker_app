@@ -25,6 +25,7 @@ public class Uji extends Activity {
     @Override protected void onStop() { super.onStop(); host.stopListening(); }
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
     private void tampil(Intent i) {
+        if (i.hasExtra("diam")) return; // widget yang sudah terpasang dibiarkan, seperti di layar utama HP
         LinearLayout v = new LinearLayout(this); v.setOrientation(LinearLayout.VERTICAL); v.setBackgroundColor(Color.rgb(102, 119, 79)); v.setPadding(dp(16), dp(48), dp(16), 0);
         if (i.getIntExtra("hal", 1) == 1) v.addView(pasang(Widget.Besar.class, 358, i.getIntExtra("t", 420)));
         else { v.addView(pasang(Widget.Sedang.class, 358, 190)); LinearLayout h = new LinearLayout(this); h.addView(pasang(Widget.Kecil.class, 171, 171)); h.addView(pasang(Widget.Saldo.class, 171, 171)); v.addView(h); }
