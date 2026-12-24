@@ -7,11 +7,13 @@ export interface Table { name: string; head: string[]; rows: Cell[][] }
 
 /** Pustaka Excel dan PDF baru diunduh saat dipakai, supaya aplikasi tetap ringan. */
 export async function toExcel(file: string, tables: Table[]) {
-  const { default: write } = await import('write-excel-file/browser');
-  await write(tables.map((t) => ({
+  const { default: write } = await import('write-excel-file/universal-single-thread');
+  // Versi tanpa pekerja latar: pekerja dari blob ditolak aturan keamanan situs (CSP).
+  const berkas = await write(tables.map((t) => ({
     sheet: t.name.slice(0, 31), stickyRowsCount: 1, columns: t.head.map((_, i) => ({ width: Math.min(45, Math.max(12, ...t.rows.slice(0, 200).map((r) => String(r[i] ?? '').length + 2))) })),
     data: [t.head.map((h) => ({ value: h, fontWeight: 'bold' as const })), ...t.rows.map((r) => r.map((c) => (c === null || c === '' ? null : typeof c === 'number' ? { value: c, type: Number, format: '#,##0' } : { value: c, type: String })))],
-  }))).toFile(file + '.xlsx');
+  }))).toBlob();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(berkas); a.download = file + '.xlsx'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 export async function toPdf(file: string, title: string, summary: string[], table: Table, right: number[]) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
@@ -28,7 +30,9 @@ export const transactionTable = (rows: Transaction[], wallet: (id: string | null
 export async function exportAll() {
   const all = <T,>(t: string, order = 'created_at') => fetchAll<T>((a, b) => supabase.from(t).select('*').order(order).range(a, b));
   type R = Record<string, never>;
-  const [w, tx, tr, de, pa, ro, lo, to, id] = await Promise.all([all<R>('wallet_accounts'), all<Transaction>('transactions'), all<R>('wallet_transfers'), all<R>('debts'), all<R>('debt_payments'), all<R>('routines'), all<R>('routine_logs'), all<R>('todos'), all<R>('ideas')]);
+  // Tabel fitur baru boleh belum ada di server.
+  const baru = <T,>(t: string) => all<T>(t).catch(() => [] as T[]);
+  const [w, tx, tr, de, pa, ro, lo, to, id, re, go] = await Promise.all([all<R>('wallet_accounts'), all<Transaction>('transactions'), all<R>('wallet_transfers'), all<R>('debts'), all<R>('debt_payments'), all<R>('routines'), all<R>('routine_logs'), all<R>('todos'), all<R>('ideas'), baru<R>('recurring'), baru<R>('goals')]);
   const wn = (x: string | null) => (w.find((y) => y.id === x)?.name as unknown as string) ?? '', pick = (rows: R[], keys: string[]) => rows.map((r) => keys.map((k) => { const v = r[k] as unknown; return typeof v === 'boolean' ? (v ? 'ya' : 'tidak') : Array.isArray(v) ? v.join(' ') : ((v as Cell) ?? null); }));
   await toExcel(`data-keuangan-${dateText(new Date().toISOString()).replace(/ /g, '-')}`, [
     transactionTable(tx, wn),
@@ -38,6 +42,8 @@ export async function exportAll() {
     { name: 'Pembayaran hutang', head: ['Tanggal', 'Nama', 'Jumlah'], rows: pa.map((r) => [r.date, de.find((d) => d.id === r.debt_id)?.person_name ?? '', Number(r.amount)]) },
     { name: 'Rutinitas', head: ['Nama', 'Frekuensi', 'Jam', 'Jumlah centang'], rows: ro.map((r) => [r.name, ({ daily: 'Harian', weekly: 'Mingguan', monthly: 'Bulanan' } as Record<string, string>)[r.frequency as string], r.time, lo.filter((l) => l.routine_id === r.id).length]) },
     { name: 'Tugas', head: ['Tugas', 'Tenggat', 'Kelompok', 'Selesai'], rows: pick(to, ['text', 'due_date', 'agenda', 'is_completed']) },
+    { name: 'Berulang', head: ['Nama', 'Jenis', 'Jumlah', 'Kategori', 'Untuk', 'Berikutnya', 'Berjalan'], rows: re.map((r) => [r.name, (r.type as string) === 'income' ? 'Masuk' : 'Keluar', Number(r.amount), r.category, r.business ?? 'Pribadi', r.next_date, r.is_active ? 'ya' : 'tidak']) },
+    { name: 'Target', head: ['Nama', 'Target', 'Terkumpul', 'Tercapai pada'], rows: go.map((r) => [r.name, Number(r.target), Number(r.saved), r.due_date]) },
     { name: 'Ide', head: ['Judul', 'Keterangan', 'Selesai'], rows: pick(id, ['title', 'description', 'is_checked']) },
   ]);
 }

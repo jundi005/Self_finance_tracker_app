@@ -3,17 +3,36 @@ import { Link, Navigate } from 'react-router-dom';
 import { errorText, fetchAll, rpc, supabase } from '../lib/supabase.ts';
 import { digits, rp } from '../lib/format.ts';
 import { dateText, iso } from '../lib/dates.ts';
-import type { Profile, Subscription } from '../types.ts';
+import { lihatFoto } from '../lib/gambar.ts';
+import type { PaymentRequest, Profile, Subscription } from '../types.ts';
 import { isActive, useAuth } from '../state/auth.tsx';
 import { useQuery } from '../state/data.tsx';
 import { useToast } from '../state/toast.tsx';
 import { Card, Empty, Failed, Field, Loading, MoneyField, Row, Seg, Stat, Two } from '../ui/kit.tsx';
+import { FormError, Sheet } from '../ui/forms.tsx';
 import { Do, Grid, Page } from '../ui/shell.tsx';
 
 type Kind = 'semua' | 'aktif' | 'trial' | 'habis';
 const kindOf = (p: Profile): Kind => (!isActive(p) ? 'habis' : p.status === 'premium' || p.role === 'admin' ? 'aktif' : 'trial');
 const label = (p: Profile) => (p.role === 'admin' ? 'Admin' : { aktif: 'Berbayar', trial: 'Trial', habis: 'Habis', semua: '' }[kindOf(p)]);
 const until = (p: Profile) => { const t = p.status === 'premium' ? p.premium_ends_at : p.trial_ends_at; return p.role === 'admin' || (p.status === 'premium' && !t) ? 'tanpa batas' : t ? dateText(iso(new Date(t))) : '–'; };
+
+/** Bukti transfer yang menunggu. Menyetujui langsung menambah masa aktif sesuai paketnya. */
+function Bukti({ people, done }: { people: Profile[]; done: () => void }) {
+  const toast = useToast(), [open, setOpen] = useState<{ r: PaymentRequest; url: string } | null>(null), [no, setNo] = useState<PaymentRequest | null>(null), [note, setNote] = useState('');
+  const q = useQuery(async () => { const { data, error } = await supabase.from('payment_requests').select('*').eq('status', 'menunggu').order('created_at'); return (error ? [] : data) as PaymentRequest[]; }, []);
+  if (!q.data?.length) return null;
+  const who = (r: PaymentRequest) => people.find((p) => p.id === r.user_id), plan = (r: PaymentRequest) => (r.plan === 'year' ? 'Tahunan' : 'Bulanan');
+  const accept = async (r: PaymentRequest) => { const e = await rpc<string>('admin_decide_payment', { p_id: r.id, p_ok: true }); q.retry(); done(); return `Aktif sampai ${dateText(iso(new Date(e)))}.`; };
+  return (
+    <Card title={`Bukti transfer menunggu (${q.data.length})`}>
+      {q.data.map((r) => <div key={r.id} className="border-line py-2 [&+&]:border-t"><Row title={who(r)?.full_name || who(r)?.email || 'Pengguna'} sub={`${who(r)?.email ?? ''}, ${dateText(iso(new Date(r.created_at)))}`} right={<span className="text-right"><span className="block">{rp(r.amount)}</span><span className="muted font-normal">{plan(r)}</span></span>} />
+        <div className="grid grid-cols-3 gap-2 lg:flex"><Do className="btn-2 min-h-[44px] px-2 text-sm lg:px-4" run={async () => { try { setOpen({ r, url: await lihatFoto('bukti', r.path) }); } catch { toast('Bukti belum bisa dibuka. Coba lagi.', true); } }}>Lihat bukti</Do><Do className="btn min-h-[44px] px-2 text-sm lg:px-4" confirm={`Setujui paket ${plan(r).toLowerCase()} ${rp(r.amount)} untuk ${who(r)?.full_name || who(r)?.email}? Pastikan uangnya sudah masuk.`} run={async () => { try { toast(await accept(r)); } catch (e) { toast(errorText(e), true); } }}>Setujui</Do><button type="button" className="btn-2 min-h-[44px] px-2 text-sm text-down lg:px-4" onClick={() => { setNote(''); setNo(r); }}>Tolak</button></div></div>)}
+      {open && <Sheet title={`Bukti ${who(open.r)?.full_name || who(open.r)?.email || ''}`} submit={`Setujui, ${rp(open.r.amount)} sudah masuk`} onClose={() => setOpen(null)} onSubmit={() => accept(open.r)}><img src={open.url} alt="Bukti transfer" className="mx-auto max-h-[62vh] rounded-xl object-contain" /><p className="muted">Paket {plan(open.r).toLowerCase()}. Cocokkan jumlah, tanggal, dan nama pengirim dengan mutasi rekening Anda.</p></Sheet>}
+      {no && <Sheet title="Tolak bukti transfer" submit="Tolak dan beri tahu" onClose={() => setNo(null)} onSubmit={async () => { if (!note.trim()) throw new FormError('Isi alasannya supaya pelanggan tahu apa yang perlu diperbaiki.'); await rpc('admin_decide_payment', { p_id: no.id, p_ok: false, p_note: note }); q.retry(); return 'Bukti ditolak.'; }}><Field label="Alasan untuk pelanggan" value={note} maxLength={300} autoFocus placeholder="Contoh: jumlah transfer kurang Rp5.000" onChange={(e) => setNote(e.target.value)} /></Sheet>}
+    </Card>
+  );
+}
 
 export function Admin() {
   const { profile } = useAuth(), toast = useToast(); const [f, setF] = useState<Kind>('semua'), [s, setS] = useState('');
@@ -24,6 +43,7 @@ export function Admin() {
   const extend = (p: Profile, plan: 'month' | 'year') => <Do className="btn-2 min-h-[44px] whitespace-nowrap px-3.5 text-sm" confirm={`Tambah ${plan === 'year' ? '1 tahun' : '1 bulan'} untuk ${p.full_name || p.email}? Pembayarannya ikut tercatat.`} run={async () => { try { const e = await rpc<string>('admin_extend', { p_user: p.id, p_plan: plan }); toast(`Aktif sampai ${dateText(iso(new Date(e)))}.`); q.retry(); } catch (e) { toast(errorText(e), true); } }}>{plan === 'year' ? '+1 tahun' : '+1 bulan'}</Do>;
   return (
     <Page title="Pengguna" back="/lainnya" actions={<Link to="/admin/pembayaran" className="btn-2">Pengaturan pembayaran</Link>}>
+      <Bukti people={all} done={q.retry} />
       <div className="grid grid-cols-3 gap-2.5 lg:gap-5"><Stat label="Berbayar" value={count('aktif')} tone="up" /><Stat label="Trial" value={count('trial')} /><Stat label="Habis" value={count('habis')} tone="down" /></div>
       <div className="flex flex-col gap-3 lg:flex-row"><input type="search" aria-label="Cari pengguna" placeholder="Cari nama atau email" value={s} onChange={(e) => setS(e.target.value)} className="field lg:flex-1" /><div className="lg:w-[420px]"><Seg label="Status" value={f} onChange={setF} options={[['semua', 'Semua'], ['aktif', 'Berbayar'], ['trial', 'Trial'], ['habis', 'Habis']]} /></div></div>
       {q.failed ? <Failed retry={q.retry} /> : !q.data ? <Loading /> : !rows.length ? <Card><Empty>Tidak ada pengguna yang cocok.</Empty></Card> : <>

@@ -66,3 +66,21 @@ describe('format dan rutinitas', () => {
     expect(logDate(r({ frequency: 'weekly' }), T)).toBe('2026-12-21'); expect(logDate(r({ frequency: 'monthly' }), T)).toBe('2026-12-01'); expect(scheduleText(r({ frequency: 'weekly', days: [0, 1] }))).toBe('Sen, Ahd');
   });
 });
+
+describe('impor', async () => {
+  const { bacaCsv, nominal, olah, tanggal, tebak } = await import('../src/lib/impor.ts');
+  it('membaca tanggal', () => {
+    for (const [a, b] of [['31/12/2026', '2026-12-31'], ['2026-01-05', '2026-01-05'], ['5 Januari 2026', '2026-01-05'], ['Senin, 5 Agu 26', '2026-08-05'], ['05-12-26 10:33', '2026-12-05'], ['31/02/2026', null], ['abc', null], ['', null]] as const) expect(tanggal(a)).toBe(b);
+    expect(tanggal(46022)).toBe('2025-12-31'); expect(tanggal(new Date('2026-03-01T00:00:00Z'))).toBe('2026-03-01');
+  });
+  it('membaca nominal', () => {
+    for (const [a, b] of [['Rp25.000', 25000], ['25.000,00', 25000], ['25,000.00', 25000], ['1.250.000', 1250000], ['-Rp 5.000', -5000], ['(7.500)', -7500], [25000, 25000], ['12.500,50', 12501], ['gratis', null], ['', null], ['Rp 1.000,-', 1000]] as const) expect(nominal(a), String(a)).toBe(b);
+  });
+  it('menebak kolom ekspor sendiri dan mutasi bank', () => {
+    const a = [['Laporan'], ['Tanggal', 'Catatan', 'Kategori', 'Untuk', 'Rekening', 'Masuk', 'Keluar'], ['2026-12-01', 'Gaji', 'Gaji', 'Pribadi', 'Bank', 100, null], ['2026-12-02', 'Es', 'Jajan', 'Toko', 'Tunai', null, 5000], [null], ['x', 'y', '', '', '', 1, null]];
+    const t = tebak(a); expect(t.kepala).toBe(1); const h = olah(a, 1, t.peta);
+    expect(h.baris).toEqual([{ d: '2026-12-01', t: 'income', a: 100, c: 'Gaji', b: '', n: 'Gaji', rekening: 'Bank' }, { d: '2026-12-02', t: 'expense', a: 5000, c: 'Jajan', b: 'Toko', n: 'Es', rekening: 'Tunai' }]); expect(h.gagal).toEqual([{ no: 6, sebab: 'tanggal tidak terbaca' }]);
+    const b = bacaCsv('Tanggal;Keterangan;Jumlah\r\n01/12/2026;"Beli; roti";-15.000\r\n02/12/2026;Transfer;200.000\r\n'), p = tebak(b);
+    expect(olah(b, 0, p.peta).baris.map((x) => [x.t, x.a, x.n])).toEqual([['expense', 15000, 'Beli; roti'], ['income', 200000, 'Transfer']]);
+  });
+});

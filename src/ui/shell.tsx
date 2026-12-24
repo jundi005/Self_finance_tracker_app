@@ -28,11 +28,11 @@ export function useForm() {
 
 const GROUPS: [string, [string, string][]][] = [
   ['Utama', [['/beranda', 'Beranda'], ['/transaksi', 'Transaksi']]],
-  ['Keuangan', [['/rekening', 'Rekening'], ['/hutang', 'Hutang dan piutang'], ['/budget', 'Budget dan kategori'], ['/bisnis', 'Bisnis'], ['/laporan', 'Laporan']]],
+  ['Keuangan', [['/rekening', 'Rekening'], ['/hutang', 'Hutang dan piutang'], ['/budget', 'Budget dan kategori'], ['/berulang', 'Transaksi berulang'], ['/target', 'Target tabungan'], ['/bisnis', 'Bisnis'], ['/laporan', 'Laporan']]],
   ['Pendamping', [['/produktivitas', 'Produktivitas']]],
   ['Akun', [['/telegram', 'Telegram'], ['/widget', 'Widget HP'], ['/langganan', 'Langganan'], ['/profil', 'Profil dan keamanan']]],
 ];
-const LAINNYA = ['/lainnya', '/rekening', '/hutang', '/budget', '/bisnis', '/laporan', '/telegram', '/widget', '/langganan', '/profil', '/admin'];
+const LAINNYA = ['/lainnya', '/rekening', '/hutang', '/budget', '/bisnis', '/laporan', '/berulang', '/target', '/impor', '/telegram', '/widget', '/langganan', '/profil', '/admin'];
 
 export function Shell() {
   const { signOut, session, profile, state, reload, active } = useAuth();
@@ -43,7 +43,8 @@ export function Shell() {
   const path = useLocation().pathname;
   useEffect(() => { window.scrollTo(0, 0); }, [path]);
   const out = async () => { await signOut(); nav('/masuk', { replace: true }); };
-  const side = profile?.role === 'admin' ? [...GROUPS, ['Admin', [['/admin', 'Pengguna'], ['/admin/pembayaran', 'Pembayaran']]] as [string, [string, string][]]] : GROUPS;
+  const groups = data.extra ? GROUPS : GROUPS.map(([g, items]) => [g, items.filter(([to]) => to !== '/berulang' && to !== '/target')] as [string, [string, string][]]);
+  const side = profile?.role === 'admin' ? [...groups, ['Admin', [['/admin', 'Pengguna'], ['/admin/pembayaran', 'Pembayaran']]] as [string, [string, string][]]] : groups;
   const tab = (to: string, icon: string, text: string, on: boolean) => <Link to={to} aria-current={on ? 'page' : undefined} className={`flex min-h-[52px] flex-col items-center justify-center gap-1 text-xs ${on ? 'font-semibold text-link' : 'text-muted'}`}><Icon name={icon} />{text}</Link>;
   return (
     <div className="lg:flex">

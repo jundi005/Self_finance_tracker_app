@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { errorText, publicConfig, rpc, supabase } from '../lib/supabase.ts';
-import { rp, waLabel, waLink } from '../lib/format.ts';
+import { newId, rp, waLabel, waLink } from '../lib/format.ts';
 import { dateText, diffDays, iso, today } from '../lib/dates.ts';
 import { biometricAvailable, clearDevice, disableBiometric, enableBiometric, hasBiometric, hasPin, removePin, setPin } from '../lib/pin.ts';
 import { exportAll } from '../lib/export.ts';
-import { disablePush, enablePush, forgetPush, pushState, type PushState } from '../lib/push.ts';
-import type { Settings, Subscription } from '../types.ts';
+import { kirimFoto, shrink } from '../lib/gambar.ts';
+import { disablePush, enablePush, forgetPush, lepasPerangkatLain, pushState, rememberWidget, type PushState } from '../lib/push.ts';
+import type { PaymentRequest, Settings, Subscription } from '../types.ts';
 import { useAuth } from '../state/auth.tsx';
 import { sum, useData, useQuery } from '../state/data.tsx';
 import { useAlerts } from '../state/alerts.ts';
@@ -46,6 +47,7 @@ export function Lainnya() {
           {item('/hutang', 'Hutang dan piutang', soon ? `${soon} perlu diperhatikan` : live.length ? `${live.length} masih berjalan` : 'Tidak ada yang berjalan')}
           {item('/laporan', 'Laporan', 'Ringkasan dan ekspor')}
           {item('/budget', 'Budget dan kategori', budget ? `${rp(budget)} untuk ${d.period.label}` : 'Belum diatur')}
+          {d.extra && <>{item('/berulang', 'Transaksi berulang', d.recurring.length ? `${d.recurring.filter((x) => x.is_active).length} aktif` : 'Gaji, kos, dan langganan')}{item('/target', 'Target tabungan', 'Pantau tabungan sampai tercapai')}{item('/impor', 'Impor dari Excel', 'Pindahkan catatan lama')}</>}
           {item('/bisnis', 'Bisnis', d.businesses.length ? d.businesses.slice(0, 3).map((b) => b.name).join(', ') : 'Belum ada bisnis')}
         </div></section>
         <section><h2 className="mb-1.5 px-1 text-sm text-muted">Akun</h2><div className="card">
@@ -116,7 +118,7 @@ export function Widget() {
   const connect = async () => {
     try {
       const r = await rpc<{ kode: string; id: string }>('create_widget_code', { p_challenge: challenge, p_name: name });
-      localStorage.setItem('sft_widget', r.id);
+      rememberWidget(r.id);
       const extra = Object.entries({ kode: r.kode, s: state, url: publicConfig.url, kunci: publicConfig.key }).map(([k, v]) => `S.${k}=${encodeURIComponent(v)};`).join('');
       const to = `intent://widget#Intent;scheme=kashari;package=id.kashari.app;${extra}end`; setLink(to); window.location.href = to;
     } catch (e) { toast(errorText(e), true); }
@@ -135,16 +137,27 @@ export function Widget() {
 export function Langganan() {
   const { app, active, profile, session, settings } = useAuth(), status = useStatusText(), download = useDownload(); const [plan, setPlan] = useState<'year' | 'month'>('year');
   const q = useQuery(async () => { const { data, error } = await supabase.from('payments').select('id,plan,amount,ends_at,created_at').eq('user_id', session!.user.id).order('created_at', { ascending: false }).limit(24); if (error) throw error; return data as Subscription[]; }, []);
+  // Kiriman bukti terakhir. "null" berarti server belum mendukung, jadi hanya WhatsApp yang ditawarkan.
+  const req = useQuery(async () => { const { data, error } = await supabase.from('payment_requests').select('id,plan,amount,status,note,created_at').eq('user_id', session!.user.id).neq('status', 'diganti').order('created_at', { ascending: false }).limit(1); return { ready: !error, last: (data?.[0] ?? null) as PaymentRequest | null }; }, []);
+  const toast = useToast(), pick = useRef<HTMLInputElement>(null), [busy, setBusy] = useState(false), last = req.data?.last, wait = last?.status === 'menunggu', upload = !!req.data?.ready && !!app.bank_account;
+  const send = async (f?: File) => {
+    if (!f) return; setBusy(true);
+    try { const path = await kirimFoto('bukti', session!.user.id, f); await rpc('request_payment', { p_id: newId(), p_plan: plan, p_path: path }); req.retry(); toast('Bukti terkirim. Admin akan memeriksanya.'); }
+    catch (e) { toast(errorText(e), true); } finally { setBusy(false); if (pick.current) pick.current.value = ''; }
+  };
   const save = app.monthly_price * 12 - app.yearly_price, price = plan === 'year' ? app.yearly_price : app.monthly_price, name = plan === 'year' ? 'Tahunan' : 'Bulanan';
   const card = (v: 'year' | 'month', t: string, sub: string, p: number, per: string) => <label className={`flex cursor-pointer items-center gap-3.5 rounded-[18px] border-2 bg-card px-4 py-3.5 ${plan === v ? 'border-accent' : 'border-line2'}`}><input type="radio" name="paket" checked={plan === v} onChange={() => setPlan(v)} className="h-5 w-5 accent-[#a78bfa]" /><span className="flex-1"><span className="block text-base font-semibold">{t}</span><span className="muted">{sub}</span></span><span className="text-right"><span className="block text-lg font-bold">{rp(p)}</span><span className="muted">{per}</span></span></label>;
-  const wa = <a className="btn" target="_blank" rel="noopener noreferrer" href={waLink(app.whatsapp, `Assalamu’alaikum, saya ingin mengaktifkan paket ${name} (${rp(price)}) Kashari. Email akun: ${profile?.email ?? ''}`)}>Konfirmasi ke {waLabel(app.whatsapp)}</a>;
+  const wa = <a className={upload ? 'btn-2' : 'btn'} target="_blank" rel="noopener noreferrer" href={waLink(app.whatsapp, `Assalamu’alaikum, saya ingin mengaktifkan paket ${name} (${rp(price)}) Kashari. Email akun: ${profile?.email ?? ''}`)}>{upload ? 'Tanya admin' : `Konfirmasi ke ${waLabel(app.whatsapp)}`}</a>;
   return (
     <Page title="Langganan" sub={active ? status : undefined} back="/lainnya" actions={<Do className="btn-2" run={download}>Unduh data saya</Do>}>
       {!active && <div><h2 className="text-[22px] leading-7">{status}</h2><p className="mt-1 text-body">Data Anda tetap aman. Pilih paket untuk mencatat lagi.</p></div>}
       <Grid>
         <fieldset className="flex flex-col gap-3"><legend className="sr-only">Pilih paket</legend>{card('year', 'Tahunan', save > 0 ? `Hemat ${rp(save)}` : 'Sekali bayar setahun', app.yearly_price, 'per tahun')}{card('month', 'Bulanan', 'Bisa berhenti kapan saja', app.monthly_price, 'per bulan')}<p className="muted">Kedua paket berisi semua fitur.</p></fieldset>
         <div className="flex flex-col gap-3">
-          <Card title="Cara membayar"><ol className="list-inside list-decimal text-body [&>li]:py-0.5">{app.bank_account ? <><li>Transfer {rp(price)} ke {app.bank_name} <strong className="select-all text-ink">{app.bank_account}</strong>{app.bank_holder ? `, atas nama ${app.bank_holder}` : ''}</li><li>Kirim bukti lewat WhatsApp</li></> : <li>Hubungi admin lewat WhatsApp untuk cara pembayaran</li>}<li>Admin mengaktifkan paket</li></ol></Card>
+          <Card title="Cara membayar"><ol className="list-inside list-decimal text-body [&>li]:py-0.5">{app.bank_account ? <><li>Transfer {rp(price)} ke {app.bank_name} <strong className="select-all text-ink">{app.bank_account}</strong>{app.bank_holder ? `, atas nama ${app.bank_holder}` : ''}</li><li>{upload ? 'Kirim foto atau tangkapan layar bukti transfer' : 'Kirim bukti lewat WhatsApp'}</li></> : <li>Hubungi admin lewat WhatsApp untuk cara pembayaran</li>}<li>{upload ? 'Paket aktif setelah admin memeriksa' : 'Admin mengaktifkan paket'}</li></ol></Card>
+          {last && wait && <div role="status" className="rounded-2xl bg-active px-4 py-3"><p className="font-semibold">Bukti sedang diperiksa</p><p className="text-sm text-body">Paket {last.plan === 'year' ? 'tahunan' : 'bulanan'}, {rp(last.amount)}, dikirim {dateText(localDate(last.created_at), settings.calendar)}.</p></div>}
+          {last?.status === 'ditolak' && <div role="status" className="rounded-2xl bg-[#3b1a2b] px-4 py-3 text-down"><p className="font-semibold">Bukti belum bisa diterima</p><p className="text-sm">{last.note || 'Kirim ulang bukti yang terbaca jelas.'}</p></div>}
+          {upload && <><input ref={pick} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-label="Pilih bukti transfer" onChange={(e) => void send(e.target.files?.[0])} /><button type="button" disabled={busy} className={wait ? 'btn-2' : 'btn'} onClick={() => pick.current?.click()}>{busy ? 'Mengirim…' : wait ? 'Ganti bukti transfer' : 'Kirim bukti transfer'}</button></>}
           {wa}<p className="muted">Masa aktif baru ditambahkan ke sisa masa aktif Anda.</p>
         </div>
       </Grid>
@@ -154,11 +167,6 @@ export function Langganan() {
   );
 }
 
-async function shrink(file: File) {
-  const img = await createImageBitmap(file), k = Math.min(1, 512 / Math.max(img.width, img.height)), c = document.createElement('canvas');
-  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
-  return new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('gambar'))), 'image/jpeg', 0.85));
-}
 type Dialog = '' | 'pin' | 'sandi' | 'hapus';
 export function Profil() {
   const { profile, settings, saveSettings, reload, session } = useAuth(), toast = useToast(), download = useDownload(); const uid = session!.user.id;
@@ -212,7 +220,7 @@ function PasswordSheet({ close }: { close: () => void }) {
   return <Sheet title="Ganti kata sandi" submit="Simpan kata sandi" onClose={close} onSubmit={async () => {
     need(o, 'Isi kata sandi sekarang.'); need(a.length >= 8, 'Kata sandi baru minimal 8 karakter.'); need(a === b, 'Kedua kata sandi baru belum sama.');
     const chk = await supabase.auth.signInWithPassword({ email: session!.user.email!, password: o }); if (chk.error) throw /credentials/i.test(chk.error.message) ? new FormError('Kata sandi sekarang salah.') : chk.error;
-    const { error } = await supabase.auth.updateUser({ password: a }); if (error) throw error; await supabase.auth.signOut({ scope: 'others' }); return 'Kata sandi diganti. Perangkat lain sudah keluar.';
+    const { error } = await supabase.auth.updateUser({ password: a }); if (error) throw error; await supabase.auth.signOut({ scope: 'others' }); await lepasPerangkatLain(); return 'Kata sandi diganti. Perangkat lain sudah keluar.';
   }}><Password label="Kata sandi sekarang" autoComplete="current-password" value={o} onChange={(e) => setO(e.target.value)} /><Password label="Kata sandi baru" autoComplete="new-password" value={a} onChange={(e) => setA(e.target.value)} /><Password label="Ulangi kata sandi baru" autoComplete="new-password" value={b} onChange={(e) => setB(e.target.value)} /></Sheet>;
 }
 function DeleteSheet({ close }: { close: () => void }) {

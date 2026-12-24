@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
       // Ditandai lebih dulu, supaya dua jadwal yang bertabrakan tidak mengirim dua kali.
       const mark = await db.from('reminder_log').insert({ user_id: r.user_id, key: r.key }); if (mark.error) continue;
       const p = await toDevices(subs, { title: r.title, body: r.message, url: r.url, tag: r.key }, keys);
-      const t = chat ? await send(token!, chat, r.message).catch(() => null) : null;
+      const t = chat ? await send(token!, chat, r.message.slice(0, 4000)).catch(() => null) : null;
       if (t?.status === 403) await db.from('telegram_links').update({ reminders: false }).eq('user_id', r.user_id); // pengguna memblokir bot
       if (t?.ok || p.ok) sent++;
       else if (t?.status !== 403 && !(!chat && p.dead === subs.length)) await db.from('reminder_log').delete().eq('user_id', r.user_id).eq('key', r.key); // dicoba lagi 5 menit kemudian

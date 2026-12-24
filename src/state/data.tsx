@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { fetchAll, supabase } from '../lib/supabase.ts';
 import { periodOf, today, type Period } from '../lib/dates.ts';
-import type { Budget, Business, Category, Debt, Transaction, Wallet } from '../types.ts';
+import type { Budget, Business, Category, Debt, Recurring, Transaction, Wallet } from '../types.ts';
 import { useAuth } from './auth.tsx';
 
 interface Data {
-  wallets: Wallet[]; open: Wallet[]; categories: Category[]; businesses: Business[]; debts: Debt[]; budgets: Budget[]; period: Period;
+  wallets: Wallet[]; open: Wallet[]; categories: Category[]; businesses: Business[]; debts: Debt[]; budgets: Budget[]; recurring: Recurring[]; period: Period;
+  /** Salah bila tabel fitur baru belum dipasang di server; menunya disembunyikan, bagian lain tetap jalan. */
+  extra: boolean;
   status: 'memuat' | 'gagal' | 'siap'; rev: number; reload: () => Promise<void>; walletName: (id: string | null) => string;
 }
 const Ctx = createContext<Data>(null!);
@@ -15,10 +17,10 @@ const budgetsOf = (p: Period) => supabase.from('monthly_budgets').select('catego
 
 export function DataProvider({ children }: { children: ReactNode }) {
   const { settings, active } = useAuth();
-  const [d, setD] = useState<Pick<Data, 'wallets' | 'categories' | 'businesses' | 'debts' | 'budgets'>>({ wallets: [], categories: [], businesses: [], debts: [], budgets: [] });
+  const [d, setD] = useState<Pick<Data, 'wallets' | 'categories' | 'businesses' | 'debts' | 'budgets' | 'recurring' | 'extra'>>({ wallets: [], categories: [], businesses: [], debts: [], budgets: [], recurring: [], extra: false });
   const [status, setStatus] = useState<Data['status']>('memuat');
   const [rev, setRev] = useState(0);
-  const carried = useRef('');
+  const carried = useRef(''), ran = useRef('');
   const day = today();
   const period = useMemo(() => periodOf(day, settings.calendar), [day, settings.calendar]);
 
@@ -29,9 +31,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       supabase.from('business_names').select('id,name').order('name'),
       supabase.from('debts').select('*').order('due_date', { nullsFirst: false }),
       budgetsOf(period),
+      supabase.from('recurring').select('id,name,type,amount,category,business,wallet_account_id,frequency,next_date,anchor,auto,is_active').order('next_date'),
     ]).catch(() => null);
-    if (!r || r.some((x) => x.error)) { setStatus((s) => (s === 'siap' ? s : 'gagal')); return; }
-    setD({ wallets: r[0].data as Wallet[], categories: r[1].data as Category[], businesses: r[2].data as Business[], debts: r[3].data as Debt[], budgets: r[4].data as Budget[] });
+    if (!r || r.slice(0, 5).some((x) => x.error)) { setStatus((s) => (s === 'siap' ? s : 'gagal')); return; }
+    setD({ wallets: r[0].data as Wallet[], categories: r[1].data as Category[], businesses: r[2].data as Business[], debts: r[3].data as Debt[], budgets: r[4].data as Budget[], recurring: (r[5].data ?? []) as Recurring[], extra: !r[5].error });
     setStatus('siap'); setRev((n) => n + 1);
   }, [period]);
   useEffect(() => { void reload(); }, [reload]);
@@ -41,6 +44,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (!active || !empty || carried.current === month) return; carried.current = month;
     supabase.rpc('carry_budgets', { p_month: period.month, p_year: period.year, p_calendar: period.calendar }).then(({ data }) => { if (data) void reload(); }, () => { carried.current = ''; });
   }, [active, empty, month, period, reload]);
+  // Transaksi berulang yang otomatis dicatat saat aplikasi dibuka, tidak menunggu jadwal server.
+  const due = active && d.recurring.some((r) => r.auto && r.is_active && r.next_date <= day);
+  useEffect(() => {
+    if (!due || ran.current === day) return; ran.current = day;
+    supabase.rpc('run_recurring').then(({ data }) => { if (data) void reload(); }, () => { ran.current = ''; });
+  }, [due, day, reload]);
   // Muat ulang saat aplikasi dibuka kembali, supaya perubahan dari perangkat lain atau Telegram terlihat.
   useEffect(() => {
     let last = Date.now();

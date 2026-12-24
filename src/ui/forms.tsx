@@ -3,7 +3,8 @@ import { errorText, rpc, supabase } from '../lib/supabase.ts';
 import { newId, rp } from '../lib/format.ts';
 import { today } from '../lib/dates.ts';
 import type { Routine } from '../lib/routines.ts';
-import type { Debt, Idea, Todo, Transaction } from '../types.ts';
+import { kirimFoto, lihatFoto } from '../lib/gambar.ts';
+import type { Debt, Goal, Idea, Recurring, Todo, Transaction } from '../types.ts';
 import { useAuth } from '../state/auth.tsx';
 import { useData } from '../state/data.tsx';
 import { useToast } from '../state/toast.tsx';
@@ -49,6 +50,9 @@ export function Forms() {
     case 'transaksi': return f.id ? <Load key={k} id={f.id} table="transactions" render={(t: Transaction) => <TransactionForm old={t} />} /> : <TransactionForm key={k} />;
     case 'pindah': return <MoveForm key={k} />;
     case 'rekening': return <WalletForm key={k} />;
+    case 'berulang': return <RecurringForm key={k} />;
+    case 'target': return f.id ? <Load key={k} id={f.id} table="goals" render={(g: Goal) => <GoalForm old={g} />} /> : <GoalForm key={k} />;
+    case 'target-isi': return <Load key={k} id={f.id!} table="goals" render={(g: Goal) => <GoalFill goal={g} />} />;
     case 'hutang': return <DebtForm key={k} />;
     case 'bayar': return <PayForm key={k} />;
     case 'tugas': return <TaskForm key={k} />;
@@ -66,8 +70,24 @@ function Load<T>({ id, table, render }: { id: string; table: string; render: (r:
   return r ? <>{render(r)}</> : <div className="fixed inset-0 z-40 bg-bg/80"><Loading /></div>;
 }
 
+/** Foto struk: dipilih sekarang, diunggah setelah transaksinya tersimpan. */
+function Struk({ file, setFile, path, onDrop }: { file: File | null; setFile: (f: File | null) => void; path: string | null; onDrop: () => void }) {
+  const pick = useRef<HTMLInputElement>(null), toast = useToast(), [url, setUrl] = useState('');
+  useEffect(() => { if (!file) { setUrl(''); return; } const u = URL.createObjectURL(file); setUrl(u); return () => URL.revokeObjectURL(u); }, [file]);
+  useEffect(() => { let on = true; if (path && !file) lihatFoto('struk', path).then((u) => { if (on) setUrl(u); }, () => { if (on) toast('Foto struk belum bisa dibuka.', true); }); return () => { on = false; }; }, [path, file]); // eslint-disable-line
+  return (
+    <div>
+      <input ref={pick} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-label="Pilih foto struk" onChange={(e) => { const x = e.target.files?.[0]; if (x) setFile(x); e.target.value = ''; }} />
+      {file || path ? <div className="flex items-center gap-3 rounded-2xl bg-inset px-3 py-2.5">{url ? <a href={url} target="_blank" rel="noopener noreferrer" className="shrink-0"><img src={url} alt="Foto struk" className="h-14 w-14 rounded-xl object-cover" /></a> : <span className="h-14 w-14 shrink-0 rounded-xl bg-line" />}<span className="flex-1 text-sm">Foto struk</span><button type="button" className="btn-text px-2 text-sm" onClick={() => pick.current?.click()}>Ganti</button><button type="button" className="btn-text px-2 text-sm text-down" onClick={() => { setFile(null); onDrop(); }}>Hapus</button></div>
+        : <button type="button" className="btn-2 w-full text-[15px]" onClick={() => pick.current?.click()}>Tambah foto struk</button>}
+    </div>
+  );
+}
+
 function TransactionForm({ old }: { old?: Transaction }) {
-  const f = useForm(), d = useData(), { settings } = useAuth();
+  const f = useForm(), d = useData(), { settings, session } = useAuth(), toast = useToast();
+  const [photo, setPhoto] = useState<File | null>(null), [saved, setSaved] = useState<string | null>(null), [drop, setDrop] = useState(false);
+  useEffect(() => { if (old && d.extra) supabase.from('receipts').select('path').eq('transaction_id', old.id).maybeSingle().then(({ data }) => { if (data) setSaved(data.path as string); }); }, [old, d.extra]);
   const [id] = useState(() => old?.id ?? newId());
   const [type, setType] = useState(old?.type ?? 'expense');
   const [amount, setAmount] = useState(old ? String(old.amount) : '');
@@ -90,11 +110,18 @@ function TransactionForm({ old }: { old?: Transaction }) {
   const wallets = d.wallets.filter((w) => !w.is_archived || w.id === old?.wallet_account_id);
   return (
     <Sheet title={old ? 'Ubah transaksi' : 'Catat transaksi'} submit={old ? 'Simpan perubahan' : 'Simpan'} onClose={f.close}
-      danger={old && { text: 'Hapus transaksi', ask: 'Hapus transaksi ini? Saldo rekening akan dikembalikan.', run: async () => { await rpc('delete_transaction', { p_id: old.id }); await d.reload(); return 'Transaksi dihapus.'; } }}
+      danger={old && { text: 'Hapus transaksi', ask: 'Hapus transaksi ini? Saldo rekening akan dikembalikan.', run: async () => { await rpc('delete_transaction', { p_id: old.id }); if (saved) void supabase.storage.from('struk').remove([saved]); await d.reload(); return 'Transaksi dihapus.'; } }}
       onSubmit={async () => {
         need(Number(amount) > 0, 'Isi nominal lebih dulu.'); need(wallet, 'Pilih rekening lebih dulu.'); need(business || category, 'Pilih kategori lebih dulu.'); need(date, 'Isi tanggal lebih dulu.');
         await rpc('save_transaction', { p_id: id, p_date: date, p_type: type, p_amount: Number(amount), p_wallet: wallet, p_category: business ? null : category, p_business: business || null, p_notes: notes, p_edit: !!old });
-        localStorage.setItem('sft_rekening', wallet); await d.reload();
+        localStorage.setItem('sft_rekening', wallet);
+        // Foto gagal tidak membatalkan transaksi yang sudah tersimpan.
+        try {
+          if (photo) { const path = await kirimFoto('struk', session!.user.id, photo); await rpc('save_receipt', { p_id: id, p_path: path }); }
+          else if (drop && saved) { const { error } = await supabase.from('receipts').delete().eq('transaction_id', id); if (error) throw error; }
+          if ((photo || drop) && saved) void supabase.storage.from('struk').remove([saved]);
+        } catch (e) { await d.reload(); toast(`Transaksi tersimpan, tetapi fotonya belum. ${errorText(e)}`, true); return; }
+        await d.reload();
         return old ? 'Perubahan tersimpan.' : 'Transaksi tersimpan.';
       }}>
       <Seg label="Jenis transaksi" value={type} onChange={(v) => { setType(v); setCategory(''); }} options={[['expense', 'Pengeluaran'], ['income', 'Pemasukan']]} />
@@ -109,7 +136,68 @@ function TransactionForm({ old }: { old?: Transaction }) {
         <Pick label="Rekening" value={wallet} onChange={setWallet} options={wallets.map((w) => [w.id, w.name])} />
       </Two>
       <Two><Field label="Tanggal" type="date" value={date} onChange={(e) => setDate(e.target.value)} /><Field label="Catatan" value={notes} maxLength={200} placeholder="Opsional" onChange={(e) => setNotes(e.target.value)} /></Two>
+      {d.extra && <Struk file={photo} setFile={(x) => { setPhoto(x); }} path={drop ? null : saved} onDrop={() => setDrop(true)} />}
       {left !== null && <p role="status" className={`text-sm ${left < 0 ? 'text-down' : 'text-body'}`}>{left < 0 ? `Budget ${category} ${settings.calendar === 'hijri' ? d.period.label : 'bulan ini'} akan lewat ${rp(-left)}` : `Sisa budget ${category} setelah ini: ${rp(left)}`}</p>}
+    </Sheet>
+  );
+}
+
+function RecurringForm() {
+  const f = useForm(), d = useData(), { session, settings } = useAuth(); const old = d.recurring.find((x) => x.id === f.id);
+  const [type, setType] = useState<Recurring['type']>(old?.type ?? 'expense'), [amount, setAmount] = useState(old ? String(old.amount) : ''), [name, setName] = useState(old?.name ?? ''), [category, setCategory] = useState(old?.category ?? ''), [business, setBusiness] = useState(old?.business ?? '');
+  const [wallet, setWallet] = useState(d.wallets.find((w) => w.id === old?.wallet_account_id)?.id ?? d.open[0]?.id ?? ''), [freq, setFreq] = useState<Recurring['frequency']>(old?.frequency ?? 'monthly'), [date, setDate] = useState(old?.next_date ?? today()), [auto, setAuto] = useState(old?.auto ?? false), [on, setOn] = useState(old?.is_active ?? true);
+  const cats = type === 'income' ? withCurrent(['Gaji', 'Hadiah', 'Lainnya'], old?.type === 'income' ? old.category : null) : withCurrent(d.categories.map((c) => c.name), old?.type === 'expense' ? old.category : null), wallets = d.wallets.filter((w) => !w.is_archived || w.id === old?.wallet_account_id);
+  return (
+    <Sheet title={old ? 'Ubah transaksi berulang' : 'Tambah transaksi berulang'} submit="Simpan" onClose={f.close}
+      danger={old && { text: 'Hapus transaksi berulang', ask: `Hapus ${old.name}? Transaksi yang sudah tercatat tetap ada.`, run: async () => { const { error } = await supabase.from('recurring').delete().eq('id', old.id); if (error) throw error; await d.reload(); return 'Dihapus.'; } }}
+      onSubmit={async () => {
+        need(Number(amount) > 0, 'Isi nominal lebih dulu.'); need(name.trim(), 'Isi nama lebih dulu.'); need(business || category, 'Pilih kategori lebih dulu.'); need(wallet, 'Pilih rekening lebih dulu.'); need(date, 'Isi tanggal lebih dulu.');
+        const row = { name: name.trim(), type, amount: Number(amount), category: business ? null : category, business: business || null, wallet_account_id: wallet, frequency: freq, next_date: date, anchor: old && old.next_date === date ? old.anchor : Number(date.slice(8)), auto, is_active: on };
+        const { error } = old ? await supabase.from('recurring').update(row).eq('id', old.id).select().single() : await supabase.from('recurring').insert({ ...row, user_id: session!.user.id }); if (error) throw error;
+        await d.reload(); return 'Tersimpan.';
+      }}>
+      <Seg label="Jenis transaksi" value={type} onChange={(v) => { setType(v); setCategory(''); }} options={[['expense', 'Pengeluaran'], ['income', 'Pemasukan']]} />
+      <Amount label="Nominal" value={amount} onChange={setAmount} autoFocus={!old} />
+      <Field label="Nama" value={name} maxLength={80} placeholder={type === 'income' ? 'Contoh: Gaji' : 'Contoh: Kos'} onChange={(e) => setName(e.target.value)} />
+      <Two>{!business && <Pick label="Kategori" value={category} onChange={setCategory} options={[['', 'Pilih'], ...cats.map((c) => [c, c] as [string, string])]} />}<Pick label="Untuk" value={business} onChange={setBusiness} options={[['', 'Pribadi'], ...withCurrent(d.businesses.map((b) => b.name), old?.business).map((b) => [b, b] as [string, string])]} /></Two>
+      {!wallets.length && <NoWallet />}
+      <Two><Pick label="Rekening" value={wallet} onChange={setWallet} options={wallets.map((w) => [w.id, w.name])} /><Field label={old ? 'Tanggal berikutnya' : 'Mulai tanggal'} type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Two>
+      <Seg label="Seberapa sering" value={freq} onChange={setFreq} options={[['weekly', 'Mingguan'], ['monthly', 'Bulanan'], ['yearly', 'Tahunan']]} />
+      <div><Toggle title="Catat otomatis" sub={auto ? 'Langsung masuk ke transaksi pada tanggalnya' : 'Anda diingatkan, lalu menekan Catat'} on={auto} onChange={setAuto} />{old && <Toggle title="Masih berjalan" sub="Matikan untuk berhenti sementara" on={on} onChange={setOn} />}</div>
+      {settings.calendar === 'hijri' && <Note>Pengulangan memakai bulan Masehi, mengikuti tanggal gajian dan tagihan.</Note>}
+    </Sheet>
+  );
+}
+
+function GoalForm({ old }: { old?: Goal }) {
+  const f = useForm(), d = useData(), { session } = useAuth();
+  const [name, setName] = useState(old?.name ?? ''), [target, setTarget] = useState(old ? String(old.target) : ''), [saved, setSaved] = useState(''), [due, setDue] = useState(old?.due_date ?? '');
+  return (
+    <Sheet title={old ? 'Ubah target' : 'Tambah target'} submit="Simpan" onClose={f.close}
+      danger={old && { text: 'Hapus target', ask: `Hapus target ${old.name}?`, run: async () => { const { error } = await supabase.from('goals').delete().eq('id', old.id); if (error) throw error; await d.reload(); return 'Target dihapus.'; } }}
+      onSubmit={async () => {
+        need(name.trim(), 'Isi nama lebih dulu.'); need(Number(target) > 0, 'Isi jumlah target lebih dulu.');
+        const row = { name: name.trim(), target: Number(target), due_date: due || null };
+        const { error } = old ? await supabase.from('goals').update(row).eq('id', old.id).select().single() : await supabase.from('goals').insert({ ...row, saved: Number(saved || 0), user_id: session!.user.id }); if (error) throw error;
+        await d.reload(); return 'Tersimpan.';
+      }}>
+      <Field label="Untuk apa" value={name} maxLength={80} placeholder="Contoh: Dana darurat" autoFocus={!old} onChange={(e) => setName(e.target.value)} />
+      <Amount label="Jumlah target" value={target} onChange={setTarget} />
+      {!old && <Amount label="Sudah terkumpul" value={saved} onChange={setSaved} />}
+      <Field label="Ingin tercapai pada" type="date" value={due} hint="Boleh dikosongkan" onChange={(e) => setDue(e.target.value)} />
+    </Sheet>
+  );
+}
+function GoalFill({ goal }: { goal: Goal }) {
+  const f = useForm(), d = useData(); const [way, setWay] = useState<'isi' | 'ambil'>('isi'), [amount, setAmount] = useState(''); const n = goal.saved + (way === 'isi' ? 1 : -1) * Number(amount || 0);
+  return (
+    <Sheet title={goal.name} submit={way === 'isi' ? 'Tambahkan' : 'Kurangi'} onClose={f.close} onSubmit={async () => {
+      need(Number(amount) > 0, 'Isi nominal lebih dulu.'); need(n >= 0, `Yang terkumpul baru ${rp(goal.saved)}.`);
+      const s = await rpc<number>('adjust_goal', { p_id: goal.id, p_amount: (way === 'isi' ? 1 : -1) * Number(amount) }); await d.reload(); return s >= goal.target ? 'Target tercapai, alhamdulillah.' : 'Tersimpan.';
+    }}>
+      <Seg label="Isi atau ambil" value={way} onChange={setWay} options={[['isi', 'Isi tabungan'], ['ambil', 'Ambil']]} />
+      <Amount label="Nominal" value={amount} onChange={setAmount} autoFocus />
+      <div className="rounded-2xl bg-inset px-4 py-1"><Row title="Terkumpul setelah ini" sub={`dari ${rp(goal.target)}`} right={rp(Math.max(0, n))} /></div>
     </Sheet>
   );
 }

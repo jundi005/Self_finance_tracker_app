@@ -1,5 +1,3 @@
-// telegram-webhook: tempel seluruh isinya di Supabase > Edge Functions > telegram-webhook > index.ts, lalu Deploy. Matikan "Verify JWT".
-
 // supabase/functions/telegram-webhook/index.ts
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -60,20 +58,21 @@ function parse(input, today) {
   if (m) return m[1] ? { kind: "todo", ...dueOf(m[1], today) } : { kind: "tanya", reason: "Tugasnya apa? Contoh: todo: kirim proposal besok" };
   m = text.match(/^(?:ide|catatan)\s*:\s*(.*)$/i);
   if (m) return m[1] ? { kind: "ide", text: m[1] } : { kind: "tanya", reason: "Idenya apa? Contoh: ide: konten reels" };
-  const hits = amounts(text), clear = hits.filter((h) => h.clear), big = hits.filter((h) => !h.clear && h.value >= 1e3);
+  const hits = amounts(text), clear = hits.filter((h) => h.clear), big = hits.filter((h) => !h.clear && h.value >= 1e3), angka = (h) => h.raw.trim();
   const pick = clear.length === 1 ? clear[0] : !clear.length && big.length === 1 ? big[0] : null;
-  if (!pick || pick.value <= 0 || pick.value > 1e12) {
+  const ragu = pick && (!pick.clear && (/^0|^\d{9,}/.test(angka(pick)) || pick.value < 1e4 && pick.value % 50 !== 0) || hits.some((h) => !h.clear && h.value >= 100 && h.index > pick.index && !text.slice(pick.index + pick.raw.length, h.index).trim()));
+  if (!pick || ragu || pick.value <= 0 || pick.value > 1e12) {
     if (!hits.length) return { kind: "tanya", reason: 'Saya belum paham. Kirim nominalnya juga, contoh: makan siang 25rb. Ketik "bantuan" untuk contoh lain.' };
     if (clear.length > 1 || big.length > 1) return { kind: "tanya", reason: "Ada lebih dari satu nominal. Kirim satu per satu, contoh: makan siang 25rb" };
-    return { kind: "tanya", reason: `Nominalnya belum jelas, belum saya catat. Maksudnya berapa? Contoh: ${hits[0].raw.replace(/\D.*$/, "") || "25"}rb atau 25.000` };
+    return { kind: "tanya", reason: `Nominalnya belum jelas, belum saya catat. Maksudnya berapa? Contoh: ${ragu ? "25" : hits[0].raw.replace(/\D.*$/, "") || "25"}rb atau 25.000` };
   }
   let note = (text.slice(0, pick.index) + " " + text.slice(pick.index + pick.raw.length)).replace(/\s+/g, " ").trim(), type = "expense", date = today;
-  const lead = note.match(/^(\+|(?:masuk|pemasukan|terima|dapat)\b)\s*/i), out = note.match(/^(-|(?:keluar|pengeluaran)\b)\s*/i);
+  const lead = note.match(/^(\+|(?:masuk(?!\s+(?:angin|tol|parkir))|pemasukan|terima(?!\s+kasih)|dapat)\b)\s*/i), out = note.match(/^(-|(?:keluar|pengeluaran)\b)\s*/i);
   if (lead) {
     type = "income";
     note = note.slice(lead[0].length);
   } else if (out) note = note.slice(out[0].length);
-  else if (/^gaji$/i.test(note)) type = "income";
+  else if (/^gaji(an)?\b(?!\s+(karyawan|pegawai|tukang|art|pembantu|sopir|guru))/i.test(note)) type = "income";
   if (/\bkemarin\b/i.test(note)) {
     date = shift(today, -1);
     note = note.replace(/\s*\bkemarin\b/i, "");
@@ -123,8 +122,9 @@ var rp = (n) => (n < 0 ? "-" : "") + "Rp" + String(Math.round(Math.abs(n))).repl
 var HELP = "Contoh pesan:\nmakan siang 25rb\nmasuk 500rb jualan\nbensin 20rb pakai Bank\ntodo: kirim proposal besok\nide: konten reels\nsaldo\nbatal (membatalkan catatan terakhir dari chat)";
 var EXPIRED = "Masa aktif akun Anda sudah habis. Buka aplikasi, menu Langganan, untuk memilih paket.";
 var DOWN = "Belum tersimpan karena ada gangguan. Coba kirim lagi sebentar lagi.";
-async function idOf(update) {
-  const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("sft-telegram:" + update)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+var kunci = globalThis.Deno?.env.get("TELEGRAM_BOT_TOKEN") ?? "sft-telegram";
+async function idOf(user, update) {
+  const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${kunci}:${user}:${update}`)))].map((x) => x.toString(16).padStart(2, "0")).join("");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 async function answer(db2, u, now = /* @__PURE__ */ new Date()) {
@@ -135,7 +135,7 @@ async function answer(db2, u, now = /* @__PURE__ */ new Date()) {
   const chat = String(msg.chat.id), first = parse(msg.text, todayIn("Asia/Jakarta", now));
   if (first.kind === "mulai") {
     const { data, error: error2 } = await db2.rpc("_telegram_link", { p_code: first.code, p_chat: chat, p_name: (msg.from?.first_name ?? msg.from?.username ?? "").slice(0, 60) });
-    if (error2) return DOWN;
+    if (error2) return /CHAT_TERPAKAI/.test(error2.message) ? "Telegram ini sudah terhubung ke akun Kashari lain. Putuskan dulu dari aplikasi, menu Telegram." : DOWN;
     return data ? "Telegram terhubung. Sekarang Anda bisa mencatat dari sini.\n\n" + HELP : "Tautan sudah tidak berlaku. Buka aplikasi, menu Telegram, lalu tekan Hubungkan Telegram lagi.";
   }
   const link = await db2.from("telegram_links").select("user_id,last_transaction_id").eq("chat_id", chat).maybeSingle();
@@ -171,7 +171,7 @@ async function answer(db2, u, now = /* @__PURE__ */ new Date()) {
 ${open2.map((x) => `${x.name}: ${rp(Number(x.balance))}`).join("\n")}`;
   }
   if (!access.data) return EXPIRED;
-  const id = await idOf(u.update_id);
+  const id = await idOf(user, u.update_id);
   if (p.kind === "todo" || p.kind === "ide") {
     const row = p.kind === "todo" ? { id, user_id: user, text: p.text.slice(0, 200), due_date: p.due } : { id, user_id: user, title: p.text.slice(0, 200) };
     const { error: error2 } = await db2.from(p.kind === "todo" ? "todos" : "ideas").upsert(row, { onConflict: "id", ignoreDuplicates: true });

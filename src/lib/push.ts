@@ -37,7 +37,11 @@ export async function disablePush() {
   await rpc('delete_push', { p_endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe();
 }
 /** Widget yang dihubungkan dari perangkat ini ikut diputus saat keluar. */
-const forgetWidget = async () => { const id = localStorage.getItem('sft_widget'); if (id) await supabase.from('widget_devices').delete().eq('id', id); };
+const widgets = () => (localStorage.getItem('sft_widget') ?? '').split(',').filter(Boolean);
+export const rememberWidget = (id: string) => localStorage.setItem('sft_widget', [...widgets(), id].slice(-20).join(','));
+const forgetWidget = async () => { const ids = widgets(); if (ids.length) await supabase.from('widget_devices').delete().in('id', ids); };
+/** Setelah kata sandi diganti: notifikasi dan widget di perangkat lain ikut berhenti. */
+export const lepasPerangkatLain = async () => rpc('lepas_perangkat_lain', { p_endpoint: (await current().catch(() => null))?.endpoint ?? null, p_widget: widgets() }).catch(() => {});
 /** Saat keluar: perangkat ini berhenti menerima notifikasi dan isi widget akun tersebut. Tidak boleh menahan proses keluar. */
 export const forgetPush = () => Promise.race([Promise.allSettled([disablePush(), forgetWidget()]).then(() => {}), new Promise<void>((ok) => setTimeout(ok, 3000))]);
 /** Saat aplikasi dibuka: perbarui pendaftaran yang berubah, atau lepaskan bila yang masuk akun lain. */

@@ -1,5 +1,3 @@
-// hapus-akun: tempel seluruh isinya di Supabase > Edge Functions > hapus-akun > index.ts, lalu Deploy. Matikan "Verify JWT".
-
 // supabase/functions/hapus-akun/index.ts
 import { createClient } from "npm:@supabase/supabase-js@2";
 var db = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
@@ -10,9 +8,19 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return reply(405, "Tidak didukung");
   const { data, error } = await db.auth.getUser((req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, ""));
   if (error || !data.user) return reply(401, "Sesi berakhir");
-  const id = data.user.id, box = db.storage.from("avatars");
-  const { data: files } = await box.list(id);
-  if (files?.length) await box.remove(files.map((f) => `${id}/${f.name}`));
+  const id = data.user.id;
+  for (const ember of ["avatars", "struk", "bukti"]) {
+    const box = db.storage.from(ember);
+    for (let i = 0; i < 50; i++) {
+      const { data: files, error: e1 } = await box.list(id, { limit: 100 });
+      if (/not found/i.test(e1?.message ?? "") || !e1 && !files?.length) break;
+      const e2 = e1 ?? (await box.remove(files.map((f) => `${id}/${f.name}`))).error;
+      if (e2) {
+        console.error("hapus-akun", ember, e2.message);
+        return reply(500, "Berkas belum terhapus");
+      }
+    }
+  }
   const wipe = await db.rpc("_delete_user_data", { p_user: id });
   if (wipe.error) {
     console.error("hapus-akun", wipe.error.message);

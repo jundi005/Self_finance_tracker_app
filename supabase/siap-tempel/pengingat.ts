@@ -1,5 +1,3 @@
-// pengingat: tempel seluruh isinya di Supabase > Edge Functions > pengingat > index.ts, lalu Deploy. Matikan "Verify JWT".
-
 // supabase/functions/pengingat/index.ts
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -22,6 +20,7 @@ function monthOf(day, calendar) {
 }
 
 // supabase/functions/_shared/bot.ts
+var kunci = globalThis.Deno?.env.get("TELEGRAM_BOT_TOKEN") ?? "sft-telegram";
 async function send(token2, chat, text) {
   return await fetch(`https://api.telegram.org/bot${token2}/sendMessage`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: chat, text, disable_web_page_preview: true }) });
 }
@@ -169,7 +168,7 @@ Deno.serve(async (req) => {
       const mark = await db.from("reminder_log").insert({ user_id: r.user_id, key: r.key });
       if (mark.error) continue;
       const p = await toDevices(subs, { title: r.title, body: r.message, url: r.url, tag: r.key }, keys);
-      const t = chat ? await send(token, chat, r.message).catch(() => null) : null;
+      const t = chat ? await send(token, chat, r.message.slice(0, 4e3)).catch(() => null) : null;
       if (t?.status === 403) await db.from("telegram_links").update({ reminders: false }).eq("user_id", r.user_id);
       if (t?.ok || p.ok) sent++;
       else if (t?.status !== 403 && !(!chat && p.dead === subs.length)) await db.from("reminder_log").delete().eq("user_id", r.user_id).eq("key", r.key);

@@ -6,6 +6,7 @@ import { today } from '../lib/dates.ts';
 import { tujuan } from '../lib/muat.ts';
 import { checkBiometric, checkPin, hasBiometric } from '../lib/pin.ts';
 import { useAuth } from '../state/auth.tsx';
+import { lepasPerangkatLain } from '../lib/push.ts';
 import { useData } from '../state/data.tsx';
 import { Amount, Brand, Field, MoneyField, Password, Pick } from '../ui/kit.tsx';
 
@@ -50,9 +51,9 @@ export function LupaSandi() {
   return <Frame title="Lupa kata sandi" sub="Masukkan email akun Anda. Kami kirim tautan untuk membuat kata sandi baru.">{sent ? <p role="status" className="rounded-2xl bg-card px-4 py-3">Bila {email.trim()} terdaftar, tautannya sudah dikirim. Periksa kotak masuk dan folder spam.</p> : <form onSubmit={s.onSubmit} className="flex flex-col gap-4"><Field label="Email" type="email" required autoComplete="email" placeholder="nama@email.com" value={email} onChange={(e) => setEmail(e.target.value)} /><Err>{s.error}</Err><button className="btn" disabled={s.busy}>{s.busy ? 'Mengirim…' : 'Kirim tautan'}</button></form>}<Link to="/masuk" className="btn-text">Kembali ke Masuk</Link></Frame>;
 }
 export function SandiBaru() {
-  const { session, ready, endRecovery } = useAuth(), nav = useNavigate(); const [a, setA] = useState(''), [b, setB] = useState('');
-  const s = useSubmit(async () => { if (a !== b) { s.setError('Kedua kata sandi belum sama.'); return; } const { error } = await supabase.auth.updateUser({ password: a }); if (error) throw error; await supabase.auth.signOut({ scope: 'others' }); endRecovery(); nav('/beranda', { replace: true }); });
-  if (ready && !session) return <Frame title="Tautan sudah tidak berlaku" sub="Tautan hanya bisa dipakai sekali dan ada batas waktunya."><Link to="/lupa-sandi" className="btn">Minta tautan baru</Link></Frame>;
+  const { session, ready, recovery, endRecovery } = useAuth(), nav = useNavigate(); const [a, setA] = useState(''), [b, setB] = useState('');
+  const s = useSubmit(async () => { if (a !== b) { s.setError('Kedua kata sandi belum sama.'); return; } const { error } = await supabase.auth.updateUser({ password: a }); if (error) throw error; await supabase.auth.signOut({ scope: 'others' }); await lepasPerangkatLain(); endRecovery(); nav('/beranda', { replace: true }); });
+  if (ready && (!session || !recovery)) return <Frame title="Tautan sudah tidak berlaku" sub="Tautan hanya bisa dipakai sekali dan ada batas waktunya."><Link to="/lupa-sandi" className="btn">Minta tautan baru</Link></Frame>;
   return <Frame title="Kata sandi baru" sub="Setelah disimpan, perangkat lain akan keluar otomatis."><form onSubmit={s.onSubmit} className="flex flex-col gap-4"><Password label="Kata sandi baru" autoComplete="new-password" value={a} onChange={(e) => setA(e.target.value)} /><Password label="Ulangi kata sandi" autoComplete="new-password" value={b} onChange={(e) => setB(e.target.value)} /><Err>{s.error}</Err><button className="btn" disabled={s.busy}>{s.busy ? 'Menyimpan…' : 'Simpan kata sandi'}</button></form></Frame>;
 }
 

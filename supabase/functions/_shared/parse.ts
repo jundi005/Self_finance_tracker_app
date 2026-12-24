@@ -52,16 +52,19 @@ export function parse(input: string, today: string): Parsed {
   m = text.match(/^(?:ide|catatan)\s*:\s*(.*)$/i);
   if (m) return m[1] ? { kind: 'ide', text: m[1] } : { kind: 'tanya', reason: 'Idenya apa? Contoh: ide: konten reels' };
 
-  const hits = amounts(text), clear = hits.filter((h) => h.clear), big = hits.filter((h) => !h.clear && h.value >= 1000);
+  const hits = amounts(text), clear = hits.filter((h) => h.clear), big = hits.filter((h) => !h.clear && h.value >= 1000), angka = (h: Hit) => h.raw.trim();
   const pick = clear.length === 1 ? clear[0] : !clear.length && big.length === 1 ? big[0] : null;
-  if (!pick || pick.value <= 0 || pick.value > 1e12) {
+  // Nomor HP, nomor rekening, tahun, dan nomor kamar bukan nominal. "1jt 500" juga belum jelas.
+  const ragu = pick && ((!pick.clear && (/^0|^\d{9,}/.test(angka(pick)) || (pick.value < 10000 && pick.value % 50 !== 0)))
+    || hits.some((h) => !h.clear && h.value >= 100 && h.index > pick.index && !text.slice(pick.index + pick.raw.length, h.index).trim()));
+  if (!pick || ragu || pick.value <= 0 || pick.value > 1e12) {
     if (!hits.length) return { kind: 'tanya', reason: 'Saya belum paham. Kirim nominalnya juga, contoh: makan siang 25rb. Ketik "bantuan" untuk contoh lain.' };
     if (clear.length > 1 || big.length > 1) return { kind: 'tanya', reason: 'Ada lebih dari satu nominal. Kirim satu per satu, contoh: makan siang 25rb' };
-    return { kind: 'tanya', reason: `Nominalnya belum jelas, belum saya catat. Maksudnya berapa? Contoh: ${hits[0].raw.replace(/\D.*$/, '') || '25'}rb atau 25.000` };
+    return { kind: 'tanya', reason: `Nominalnya belum jelas, belum saya catat. Maksudnya berapa? Contoh: ${ragu ? '25' : hits[0].raw.replace(/\D.*$/, '') || '25'}rb atau 25.000` };
   }
   let note = (text.slice(0, pick.index) + ' ' + text.slice(pick.index + pick.raw.length)).replace(/\s+/g, ' ').trim(), type: 'income' | 'expense' = 'expense', date = today;
-  const lead = note.match(/^(\+|(?:masuk|pemasukan|terima|dapat)\b)\s*/i), out = note.match(/^(-|(?:keluar|pengeluaran)\b)\s*/i);
-  if (lead) { type = 'income'; note = note.slice(lead[0].length); } else if (out) note = note.slice(out[0].length); else if (/^gaji$/i.test(note)) type = 'income';
+  const lead = note.match(/^(\+|(?:masuk(?!\s+(?:angin|tol|parkir))|pemasukan|terima(?!\s+kasih)|dapat)\b)\s*/i), out = note.match(/^(-|(?:keluar|pengeluaran)\b)\s*/i);
+  if (lead) { type = 'income'; note = note.slice(lead[0].length); } else if (out) note = note.slice(out[0].length); else if (/^gaji(an)?\b(?!\s+(karyawan|pegawai|tukang|art|pembantu|sopir|guru))/i.test(note)) type = 'income';
   if (/\bkemarin\b/i.test(note)) { date = shift(today, -1); note = note.replace(/\s*\bkemarin\b/i, ''); }
   note = note.replace(/^[\s,:-]+|[\s,:-]+$/g, '').replace(/\s+/g, ' ');
   return { kind: 'transaksi', type, amount: pick.value, note: note ? note[0].toUpperCase() + note.slice(1) : '', date };

@@ -12,3 +12,6 @@ export interface Profile { id: string; email: string; full_name: string | null; 
 export interface Settings { calendar: Calendar; timezone: string; remind_budget: boolean; remind_routine: boolean; remind_debt: boolean; remind_task?: boolean; weekly_summary: boolean; onboarded: boolean }
 export interface AppSettings { monthly_price: number; yearly_price: number; trial_days: number; whatsapp: string; bank_name?: string; bank_account?: string; bank_holder?: string; bot_username: string }
 export interface Subscription { id: string; user_id: string; plan: 'month' | 'year'; amount: number; ends_at: string; created_at: string }
+export interface Recurring { id: string; name: string; type: 'income' | 'expense'; amount: number; category: string | null; business: string | null; wallet_account_id: string | null; frequency: 'weekly' | 'monthly' | 'yearly'; next_date: string; anchor: number; auto: boolean; is_active: boolean }
+export interface Goal { id: string; name: string; target: number; saved: number; due_date: string | null; created_at: string }
+export interface PaymentRequest { id: string; user_id: string; plan: 'month' | 'year'; amount: number; path: string; status: 'menunggu' | 'disetujui' | 'ditolak' | 'diganti'; note: string | null; created_at: string }

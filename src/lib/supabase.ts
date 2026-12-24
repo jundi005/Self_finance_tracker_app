@@ -5,7 +5,10 @@ const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 export const configured = !!url && !!key;
 /** Alamat dan kunci publik, diserahkan ke aplikasi Android saat widget dihubungkan. */
 export const publicConfig = { url: url ?? '', key: key ?? '' };
-export const supabase = createClient(url || 'https://belum-diatur.supabase.co', key || 'belum-diatur');
+export const supabase = createClient(url || 'https://belum-diatur.supabase.co', key || 'belum-diatur', { auth: {
+  // Tautan berisi sesi (konfirmasi email) tidak boleh diam-diam mengganti akun yang sedang masuk.
+  detectSessionInUrl: (_url, p) => !!(p.access_token || p.error || p.error_description) && (p.type === 'recovery' || !Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k))),
+} });
 
 /** Mengambil semua baris, melewati batas 1.000 baris per permintaan. */
 export async function fetchAll<T>(build: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
@@ -31,6 +34,8 @@ export function errorText(e: unknown): string {
   if (m.includes('LANGGANAN_HABIS') || err?.code === '42501') return 'Masa aktif sudah habis. Pilih paket untuk mencatat lagi.';
   if (m.includes('BELUM_MASUK') || m.includes('JWT')) return 'Sesi berakhir. Masuk lagi untuk melanjutkan.';
   if (/fetch|network|load failed/i.test(m)) return 'Koneksi terputus. Periksa internet, lalu coba lagi.';
+  if (m === 'GAMBAR_RUSAK') return 'Gambar tidak bisa dibaca. Pakai JPG atau PNG.';
+  if (m === 'GAMBAR_GAGAL') return 'Foto gagal diunggah. Periksa internet, lalu coba lagi.';
   if (m === 'Invalid login credentials') return 'Email atau kata sandi salah.';
   if (/not confirmed/i.test(m)) return 'Email belum dikonfirmasi. Buka tautan yang kami kirim ke email Anda.';
   if (/already registered/i.test(m)) return 'Email ini sudah terdaftar. Coba masuk.';

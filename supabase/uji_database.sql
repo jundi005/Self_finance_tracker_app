@@ -106,5 +106,52 @@ select pg_temp.tolak('kunci server tertutup', 'select * from _rahasia', 'permiss
 select pg_temp.jadi(:B); select delete_push('https://fcm.googleapis.com/fcm/send/abc'); reset role;
 select pg_temp.sama('B tidak bisa mematikan notifikasi A', (select count(*) from push_subscriptions), 1::bigint);
 delete from telegram_links where user_id = :A; select pg_temp.sama('pengingat tanpa Telegram', (select count(*) from _due_reminders('2026-12-24 16:03+07') where key like 'rutin%' and chat_id is null), 1::bigint);
+-- Transaksi berulang, target, struk, impor, dan bukti pembayaran
+set local role authenticated; select pg_temp.jadi(:A);
+\set R1 '\'d1000000-0000-0000-0000-000000000001\''
+\set P1 '\'d2000000-0000-0000-0000-000000000001\''
+reset role; select pg_temp.sama('31 Januari ke Februari ke Maret', _next_date('monthly', '2027-01-31', 31) || ' ' || _next_date('monthly', '2027-02-28', 31) || ' ' || _next_date('yearly', '2028-02-29', 29) || ' ' || _next_date('weekly', '2026-12-28', 1), '2027-02-28 2027-03-31 2029-02-28 2027-01-04'); set local role authenticated;
+select create_wallet('a0000000-0000-0000-0000-000000000009', 'Rekening berulang', 'bank', 1000000);
+insert into recurring (id, user_id, name, type, amount, category, wallet_account_id, frequency, next_date, anchor, auto) values (:R1, :A, 'Kos', 'expense', 100000, 'Lain-lain', 'a0000000-0000-0000-0000-000000000009', 'weekly', current_date - 15, 1, true);
+select pg_temp.sama('berulang mengejar yang terlewat', run_recurring(), 3); select pg_temp.sama('berulang tidak dobel', run_recurring(), 0);
+select pg_temp.sama('saldo setelah berulang', pg_temp.saldo('a0000000-0000-0000-0000-000000000009'), 700000::numeric);
+update recurring set auto = false, next_date = current_date where id = :R1;
+select record_recurring(:R1, current_date); select record_recurring(:R1, current_date);
+select pg_temp.sama('catat sekali walau ditekan dua kali', pg_temp.saldo('a0000000-0000-0000-0000-000000000009'), 600000::numeric);
+insert into goals (id, user_id, name, target) values ('d3000000-0000-0000-0000-000000000001', :A, 'Umrah', 30000000); select adjust_goal('d3000000-0000-0000-0000-000000000001', 500000);
+select pg_temp.tolak('target tidak bisa minus', $$select adjust_goal('d3000000-0000-0000-0000-000000000001', -600000)$$, 'melebihi yang terkumpul');
+select pg_temp.sama('impor masuk', import_transactions('[{"d":"2026-01-05","t":"expense","a":25000,"w":"a0000000-0000-0000-0000-000000000009","c":"jajan","n":"Bakso","k":0},{"d":"2026-01-05","t":"expense","a":25000,"w":"a0000000-0000-0000-0000-000000000009","c":"Jajan","n":"Bakso","k":1},{"d":"2026-01-06","t":"income","a":90000,"w":"a0000000-0000-0000-0000-000000000009","c":"Gaji","n":""}]') ->> 'masuk', '3');
+select pg_temp.sama('impor ulang dilewati', import_transactions('[{"d":"2026-01-05","t":"expense","a":25000,"w":"a0000000-0000-0000-0000-000000000009","c":"jajan","n":"Bakso","k":0}]') ->> 'lewat', '1');
+select pg_temp.sama('impor tidak mengubah saldo', pg_temp.saldo('a0000000-0000-0000-0000-000000000009'), 600000::numeric);
+select import_transactions('[{"d":"2026-01-07","t":"expense","a":50000,"w":"a0000000-0000-0000-0000-000000000009","c":"Baru","n":"x"}]', false);
+select pg_temp.sama('impor yang mengubah saldo', pg_temp.saldo('a0000000-0000-0000-0000-000000000009'), 550000::numeric);
+select pg_temp.sama('saldo tetap cocok dengan riwayat', (select count(*) from wallet_check where difference <> 0), 0::bigint);
+select pg_temp.sama('kategori baru dari impor', (select count(*) from finance_categories where lower(name) in ('baru', 'jajan')), 2::bigint);
+select pg_temp.tolak('struk di folder orang lain', $$select save_receipt((select id from transactions limit 1), '22222222-2222-2222-2222-222222222222/a.jpg')$$, 'Foto tidak dikenal');
+select save_receipt((select id from transactions where notes = 'Bakso' limit 1), '11111111-1111-1111-1111-111111111111/a.jpg'); select delete_transaction((select transaction_id from receipts)); select pg_temp.sama('struk ikut terhapus', (select count(*) from receipts), 0::bigint);
+select request_payment(:P1, 'year', '11111111-1111-1111-1111-111111111111/b.jpg');
+select pg_temp.tolak('pengguna tidak bisa menyetujui sendiri', $$select admin_decide_payment('d2000000-0000-0000-0000-000000000001', true)$$, 'Khusus admin');
+select pg_temp.tolak('pengguna tidak bisa menulis bukti langsung', $$update payment_requests set status = 'disetujui'$$, 'permission denied');
+select pg_temp.jadi(:B); select pg_temp.sama('B tidak melihat data A', (select count(*) from recurring) + (select count(*) from goals) + (select count(*) from receipts) + (select count(*) from payment_requests), 0::bigint);
+select pg_temp.tolak('B tidak bisa mencatat berulang A', $$select record_recurring('d1000000-0000-0000-0000-000000000001', current_date)$$, 'tidak ditemukan');
+select pg_temp.tolak('B tidak bisa impor ke rekening A', $$select import_transactions('[{"d":"2026-01-07","t":"expense","a":50000,"w":"a0000000-0000-0000-0000-000000000009","c":"Baru","n":"x"}]')$$, 'Rekening tidak ditemukan');
+select pg_temp.jadi('33333333-3333-3333-3333-333333333333'); reset role;
+insert into telegram_links (user_id, chat_id) values ('33333333-3333-3333-3333-333333333333', '999777') on conflict do nothing;
+select pg_temp.sama('admin diberi tahu bukti masuk', (select count(*) from _due_reminders(now()) where key like 'bukti:%'), 1::bigint); set local role authenticated;
+select pg_temp.sama('setujui menambah setahun', admin_decide_payment(:P1, true) > now() + interval '1 year 360 days', true);
+select pg_temp.tolak('tidak bisa disetujui dua kali', $$select admin_decide_payment('d2000000-0000-0000-0000-000000000001', true)$$, 'sudah diproses'); reset role;
+select pg_temp.sama('pelanggan diberi tahu', (select title from _due_reminders(now()) where key like 'putusan:%'), 'Paket aktif');
+-- Pengerasan hasil audit
+set local role authenticated; select pg_temp.jadi(:B);
+select pg_temp.tolak('tulis saldo langsung', $$update wallet_accounts set balance = 1$$, 'permission denied');
+select pg_temp.tolak('tulis transaksi langsung', $$insert into finance_records (user_id, date, type, category, amount) values ('22222222-2222-2222-2222-222222222222', current_date, 'income', 'x', 5)$$, 'permission denied');
+select pg_temp.tolak('jatuh tempo tak wajar', $$select save_debt(gen_random_uuid(), 'payable', 'x', 1, 'infinity')$$, 'violates check');
+select pg_temp.tolak('tahun budget tak wajar', $$select save_budgets('[]', 1, 2147483647, 'gregorian')$$, 'Periode tidak valid');
+select pg_temp.tolak('tugas terlalu panjang', $$insert into todos (user_id, text) values ('22222222-2222-2222-2222-222222222222', repeat('a', 6000))$$, 'violates check');
+select pg_temp.tolak('rutinitas terlalu banyak', $$insert into routines (user_id, name, frequency) select '22222222-2222-2222-2222-222222222222', 'x' || g, 'daily' from generate_series(1, 301) g$$, 'mencapai batas');
+select pg_temp.tolak('centang rutinitas orang lain', $$insert into routine_logs (routine_id, user_id, log_date) values ('f0000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', current_date)$$, 'row-level security');
+select pg_temp.tolak('pindah saldo tanpa tujuan', $$select move_balance(gen_random_uuid(), 'a0000000-0000-0000-0000-000000000001', null, 400)$$, 'dua rekening');
+reset role; insert into auth.users (id, email) values ('44444444-4444-4444-4444-444444444444', 'uji-ulang@contoh.com'); update profiles set trial_ends_at = now() - interval '1 day' where email = 'uji-ulang@contoh.com'; delete from auth.users where email = 'uji-ulang@contoh.com';
+insert into auth.users (id, email) values ('55555555-5555-5555-5555-555555555555', 'Uji-Ulang@contoh.com'); select pg_temp.sama('masa coba tidak berulang', _has_access('55555555-5555-5555-5555-555555555555'), false);
 select _delete_user_data(:A); select pg_temp.sama('hapus akun bersih', (select count(*) from transactions where user_id = :A) + (select count(*) from wallet_accounts where user_id = :A), 0::bigint);
 rollback;

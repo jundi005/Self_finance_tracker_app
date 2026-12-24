@@ -8,27 +8,29 @@ import { useAuth } from './auth.tsx';
 import { budgetLines, loadTransactions, useData } from './data.tsx';
 
 export interface Alert { key: string; title: string; sub: string; to: string }
-let cache: { rev: number; lines: ReturnType<typeof budgetLines> } | null = null;
+let cache: { uid: string; rev: number; lines: ReturnType<typeof budgetLines> } | null = null;
 
 /** Hal yang perlu diperhatikan, dihitung dari data terbaru (tidak disimpan). */
 export function useAlerts(): Alert[] {
-  const d = useData(), { settings, endsAt, active, profile } = useAuth();
-  const [lines, setLines] = useState(cache?.lines ?? []);
+  const d = useData(), { settings, endsAt, active, profile, session } = useAuth(), uid = session?.user.id ?? '';
+  const [lines, setLines] = useState(cache?.uid === uid ? cache.lines : []);
   useEffect(() => {
     if (d.status !== 'siap') return;
-    if (cache?.rev === d.rev) { setLines(cache.lines); return; }
+    if (cache?.uid === uid && cache.rev === d.rev) { setLines(cache.lines); return; }
     const rev = d.rev;
-    loadTransactions(d.period.start, d.period.end).then((rows) => { cache = { rev, lines: budgetLines(d.categories, d.budgets, rows) }; setLines(cache.lines); }, () => {});
-  }, [d]);
+    loadTransactions(d.period.start, d.period.end).then((rows) => { cache = { uid, rev, lines: budgetLines(d.categories, d.budgets, rows) }; setLines(cache.lines); }, () => {});
+  }, [d, uid]);
   return useMemo(() => {
     const out: Alert[] = [];
     if (active && endsAt && profile?.role !== 'admin') { const n = Math.ceil((new Date(endsAt).getTime() - Date.now()) / 864e5); if (n <= 7) out.push({ key: 'masa', title: `Masa aktif sisa ${n} hari`, sub: 'Pilih paket supaya tetap bisa mencatat', to: '/langganan' }); }
+    for (const x of d.recurring) if (x.is_active && x.next_date <= today() && (!x.auto || x.next_date < today()))
+      out.push({ key: 'r' + x.id, title: `${x.name}, ${rp(x.amount)}`, sub: x.auto ? 'Belum tercatat, periksa rekeningnya' : 'Waktunya dicatat', to: '/berulang' });
     if (settings.remind_debt) for (const x of d.debts) if (x.remind !== false && x.remaining_amount > 0 && x.due_date && diffDays(x.due_date, today()) <= 3)
       out.push({ key: x.id, title: `${x.type === 'payable' ? 'Hutang ke' : 'Piutang dari'} ${x.person_name}, ${rp(x.remaining_amount)}`, sub: `Jatuh tempo ${dueText(x.due_date)}`, to: '/hutang' });
     if (settings.remind_budget) for (const l of lines) if (l.budget > 0 && l.used >= l.budget * 0.8)
       out.push({ key: 'b' + l.id, title: l.used > l.budget ? `Budget ${l.name} lewat ${rp(l.used - l.budget)}` : `Budget ${l.name} terpakai ${Math.floor((l.used * 100) / l.budget)}%`, sub: `${rp(l.used)} dari ${rp(l.budget)}`, to: '/budget' });
     return out;
-  }, [d.debts, lines, settings, endsAt, active, profile]);
+  }, [d.debts, d.recurring, lines, settings, endsAt, active, profile]);
 }
 
 export const canNotify = () => typeof window !== 'undefined' && 'Notification' in window;

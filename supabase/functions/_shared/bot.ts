@@ -11,8 +11,9 @@ const EXPIRED = 'Masa aktif akun Anda sudah habis. Buka aplikasi, menu Langganan
 const DOWN = 'Belum tersimpan karena ada gangguan. Coba kirim lagi sebentar lagi.';
 
 /** Id tetap untuk tiap pesan: bila Telegram mengirim ulang pesan yang sama, tidak tercatat dua kali. */
-async function idOf(update: number) {
-  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('sft-telegram:' + update)))].map((x) => x.toString(16).padStart(2, '0')).join('');
+const kunci = (globalThis as { Deno?: { env: { get(k: string): string | undefined } } }).Deno?.env.get('TELEGRAM_BOT_TOKEN') ?? 'sft-telegram';
+async function idOf(user: string, update: number) {
+  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${kunci}:${user}:${update}`)))].map((x) => x.toString(16).padStart(2, '0')).join('');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
@@ -24,7 +25,7 @@ export async function answer(db: Db, u: Update, now = new Date()): Promise<strin
   const chat = String(msg.chat.id), first = parse(msg.text, todayIn('Asia/Jakarta', now));
   if (first.kind === 'mulai') {
     const { data, error } = await db.rpc('_telegram_link', { p_code: first.code, p_chat: chat, p_name: (msg.from?.first_name ?? msg.from?.username ?? '').slice(0, 60) });
-    if (error) return DOWN;
+    if (error) return /CHAT_TERPAKAI/.test(error.message) ? 'Telegram ini sudah terhubung ke akun Kashari lain. Putuskan dulu dari aplikasi, menu Telegram.' : DOWN;
     return data ? 'Telegram terhubung. Sekarang Anda bisa mencatat dari sini.\n\n' + HELP : 'Tautan sudah tidak berlaku. Buka aplikasi, menu Telegram, lalu tekan Hubungkan Telegram lagi.';
   }
   const link = await db.from('telegram_links').select('user_id,last_transaction_id').eq('chat_id', chat).maybeSingle();
@@ -57,7 +58,7 @@ export async function answer(db: Db, u: Update, now = new Date()): Promise<strin
     return `Total saldo ${rp(open.reduce((n: number, x: { balance: number }) => n + Number(x.balance), 0))}.${left(await budgets())}\n\n${open.map((x: { name: string; balance: number }) => `${x.name}: ${rp(Number(x.balance))}`).join('\n')}`;
   }
   if (!access.data) return EXPIRED;
-  const id = await idOf(u.update_id);
+  const id = await idOf(user, u.update_id);
 
   if (p.kind === 'todo' || p.kind === 'ide') {
     const row = p.kind === 'todo' ? { id, user_id: user, text: p.text.slice(0, 200), due_date: p.due } : { id, user_id: user, title: p.text.slice(0, 200) };

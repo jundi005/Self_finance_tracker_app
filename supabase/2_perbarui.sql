@@ -234,7 +234,7 @@ end $uji$;
 select * from pg_temp.uji_semua()
 union all select 23, 'Saldo semua rekening asli cocok', case when count(*) = 0 then 'LOLOS' else 'GAGAL: ' || count(*) || ' rekening selisih' end from wallet_check where difference <> 0
 union all select 24, 'Sistem lama sudah mati', case when count(*) = 0 then 'LOLOS' else 'GAGAL: masih ada ' || string_agg(tgname, ', ') end
-  from pg_trigger t join pg_class c on c.oid = t.tgrelid where not t.tgisinternal and c.relnamespace = 'public'::regnamespace
+  from pg_trigger t join pg_class c on c.oid = t.tgrelid where not t.tgisinternal and c.relnamespace = 'public'::regnamespace and t.tgname not in ('batas_baris', 'ingat_masa_coba')
 union all select 25, 'Jadwal pengingat', case when to_regclass('cron.job') is null then 'BELUM: pg_cron tidak tersedia' else (xpath('/row/n/text()', query_to_xml($q$select case when count(*) filter (where jobname = 'pengingat-kashari') = 1 then 'LOLOS' else 'BELUM terpasang' end
   || case when count(*) filter (where command like '%cron-schedule-reminder%') > 0 then ', masih ada jadwal versi lama' else '' end as n from cron.job$q$, false, true, '')))[1]::text end
 order by 1;
