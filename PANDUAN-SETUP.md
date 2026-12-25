@@ -111,7 +111,7 @@ Yang terbiasa dengan terminal bisa memakai `npx supabase functions deploy --use-
 ### B6c. Pembaruan 25 Desember 2026
 
 1. SQL Editor: jalankan seluruh isi `supabase/6_pembaruan.sql`. Semua baris hasilnya harus LOLOS. Pemasangan baru lewat `1_pasang.sql` sudah memuat isi ini.
-2. Edge Functions: tempel ulang isi `telegram-webhook` dan `pengingat` dari folder `supabase/siap-tempel/`, lalu Deploy.
+2. Edge Functions: tempel ulang isi `telegram-webhook` dari folder `supabase/siap-tempel/`, lalu Deploy.
 
 ### B7. Bot Telegram (boleh menyusul)
 1. Di Telegram, buka **@BotFather**, kirim `/newbot`, lalu ikuti petunjuknya.
