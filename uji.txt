@@ -1,0 +1,63 @@
+a15 LOLOS tampilan belum terhubung
+a15 LOLOS alamat halaman memuat sidik, bukan rahasia
+a15 LOLOS tanda yang salah ditolak
+a15 LOLOS server tidak dihubungi saat tanda salah
+a15 LOLOS widget lama ikut berubah setelah terhubung
+a15 LOLOS isi widget lama tampil
+a15 LOLOS widget terhubung dan berisi
+a15 LOLOS tenggat terlambat
+a15 LOLOS rutinitas tampil
+a15 LOLOS jumlah tugas
+a15 LOLOS centang terkirim
+a15 LOLOS tercoret dan jumlah berkurang
+a15 LOLOS batal centang
+a15 LOLOS centang rutinitas
+a15 LOLOS saldo tampil
+a15 LOLOS saldo tertutup lagi
+a15 LOLOS keterangan saat putus
+a15 LOLOS centang tetap tampil saat putus
+a15 LOLOS centang tertunda terkirim setelah tersambung
+a15 LOLOS tugas selesai hilang setelah disegarkan
+a15 LOLOS masa aktif habis
+a15 LOLOS tidak bisa mencentang saat habis
+a15 LOLOS semua selesai
+a15 LOLOS tanpa tugas, rutinitas tetap tampil
+a15 LOLOS tugas baru muncul setelah kosong
+a15 LOLOS diputus dari website
+    topResumedActivity=ActivityRecord{d28cab1 u0 com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity t8}
+  ResumedActivity: ActivityRecord{d28cab1 u0 com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity t8}
+a15 LOLOS pintasan ikon terdaftar
+a15 LOLOS pintasan membuka aplikasi
+a15 LOLOS tidak ada yang berhenti mendadak
+a10 LOLOS tampilan belum terhubung
+a10 LOLOS alamat halaman memuat sidik, bukan rahasia
+a10 LOLOS tanda yang salah ditolak
+a10 LOLOS server tidak dihubungi saat tanda salah
+a10 LOLOS widget lama ikut berubah setelah terhubung
+a10 LOLOS isi widget lama tampil
+a10 LOLOS widget terhubung dan berisi
+a10 LOLOS tenggat terlambat
+a10 LOLOS rutinitas tampil
+a10 LOLOS jumlah tugas
+a10 LOLOS centang terkirim
+a10 LOLOS tercoret dan jumlah berkurang
+a10 LOLOS batal centang
+a10 LOLOS centang rutinitas
+a10 LOLOS saldo tampil
+a10 LOLOS saldo tertutup lagi
+a10 LOLOS keterangan saat putus
+a10 LOLOS centang tetap tampil saat putus
+a10 LOLOS centang tertunda terkirim setelah tersambung
+a10 LOLOS tugas selesai hilang setelah disegarkan
+a10 LOLOS masa aktif habis
+a10 LOLOS tidak bisa mencentang saat habis
+a10 LOLOS semua selesai
+a10 LOLOS tanpa tugas, rutinitas tetap tampil
+a10 LOLOS tugas baru muncul setelah kosong
+a10 LOLOS diputus dari website
+    mResumedActivity: ActivityRecord{a74d43d u0 com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity t6}
+ ResumedActivity:ActivityRecord{a74d43d u0 com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity t6}
+  ResumedActivity: ActivityRecord{a74d43d u0 com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity t6}
+a10 LOLOS pintasan ikon terdaftar
+a10 LOLOS pintasan membuka aplikasi
+a10 LOLOS tidak ada yang berhenti mendadak

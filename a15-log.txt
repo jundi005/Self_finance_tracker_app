@@ -1,0 +1,4 @@
+12-25 10:36:59.018  4110  4110 I UJI     : Besar terpasang true
+12-25 10:37:06.681  4110  4110 I UJI     : Sedang terpasang true
+12-25 10:37:06.689  4110  4110 I UJI     : Kecil terpasang true
+12-25 10:37:06.693  4110  4110 I UJI     : Saldo terpasang true

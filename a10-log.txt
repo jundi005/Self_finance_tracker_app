@@ -1,0 +1,4 @@
+12-25 10:43:28.014  5959  5959 I UJI     : Besar terpasang true
+12-25 10:43:33.991  5959  5959 I UJI     : Sedang terpasang true
+12-25 10:43:34.003  5959  5959 I UJI     : Kecil terpasang true
+12-25 10:43:34.008  5959  5959 I UJI     : Saldo terpasang true

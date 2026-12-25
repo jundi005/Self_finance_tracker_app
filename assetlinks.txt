@@ -1,0 +1,21 @@
+{
+  "statements": [
+    {
+      "source": {
+        "web": {
+          "site": "https://kashari.web.id."
+        }
+      },
+      "relation": "delegate_permission/common.handle_all_urls",
+      "target": {
+        "androidApp": {
+          "packageName": "id.kashari.app",
+          "certificate": {
+            "sha256Fingerprint": "E3:EC:E6:0E:CB:B6:0B:F3:67:9D:83:CB:93:BB:75:15:EF:88:34:21:9D:B2:EF:CF:78:2D:F3:3C:71:81:C5:BF"
+          }
+        }
+      }
+    }
+  ],
+  "maxAge": "3599.998099338s"
+}
