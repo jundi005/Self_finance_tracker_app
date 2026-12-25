@@ -11,16 +11,16 @@ import { Landing } from './pages/landing.tsx';
 import { CekEmail, Daftar, LockScreen, LupaSandi, Masuk, Mulai, SandiBaru } from './pages/masuk.tsx';
 
 // Tiap bagian diunduh saat dibutuhkan, jadi halaman depan tetap ringan.
-const keuangan = () => import('./pages/keuangan.tsx'), produktivitas = () => import('./pages/produktivitas.tsx'), akun = () => import('./pages/akun.tsx'), shell = () => import('./ui/shell.tsx'), laporan = () => import('./pages/laporan.tsx'), admin = () => import('./pages/admin.tsx'), legal = () => import('./pages/legal.tsx'), tambahan = () => import('./pages/tambahan.tsx'), unduh = () => import('./pages/unduh.tsx'), panduan = () => import('./pages/panduan.tsx');
+const keuangan = () => import('./pages/keuangan.tsx'), produktivitas = () => import('./pages/produktivitas.tsx'), akun = () => import('./pages/akun.tsx'), shell = () => import('./ui/shell.tsx'), laporan = () => import('./pages/laporan.tsx'), admin = () => import('./pages/admin.tsx'), legal = () => import('./pages/legal.tsx'), tambahan = () => import('./pages/tambahan.tsx'), unduh = () => import('./pages/unduh.tsx'), panduan = () => import('./pages/panduan.tsx'), tabungan = () => import('./pages/tabungan.tsx');
 // Membuka langsung halaman dalam aplikasi: mulai unduh sekarang, sambil sesi diperiksa.
-if (!/^\/(masuk|daftar|cek-email|lupa-sandi|sandi-baru|privasi|ketentuan|unduh|panduan)?$/.test(location.pathname)) { shell().catch(() => {}); keuangan().catch(() => {}); }
+if (!/^\/(masuk|daftar|cek-email|lupa-sandi|sandi-baru|privasi|ketentuan|unduh|panduan|panduan-telegram)?$/.test(location.pathname)) { shell().catch(() => {}); keuangan().catch(() => {}); }
 const page = <M, K extends keyof M>(load: () => Promise<M>, name: K) => lazy(async () => ({ default: (await load())[name] as ComponentType }));
 const Shell = page(shell, 'Shell');
 const Beranda = page(keuangan, 'Beranda'), Bisnis = page(keuangan, 'Bisnis'), BudgetPage = page(keuangan, 'BudgetPage'), DetailRekening = page(keuangan, 'DetailRekening'), Hutang = page(keuangan, 'Hutang'), Rekening = page(keuangan, 'Rekening'), Transaksi = page(keuangan, 'Transaksi');
 const Produktivitas = page(produktivitas, 'Produktivitas'), Laporan = page(laporan, 'Laporan'), Admin = page(admin, 'Admin'), AdminBayar = page(admin, 'AdminBayar');
-const Berulang = page(tambahan, 'Berulang'), Target = page(tambahan, 'Target'), Impor = page(tambahan, 'Impor');
+const Berulang = page(tambahan, 'Berulang'), Tabungan = page(tabungan, 'Tabungan'), DetailTabungan = page(tabungan, 'DetailTabungan'), Impor = page(tambahan, 'Impor');
 const Langganan = page(akun, 'Langganan'), Lainnya = page(akun, 'Lainnya'), Notifikasi = page(akun, 'Notifikasi'), Profil = page(akun, 'Profil'), Telegram = page(akun, 'Telegram'), Widget = page(akun, 'Widget');
-const Unduh = page(unduh, 'Unduh'), Panduan = page(panduan, 'Panduan');
+const Unduh = page(unduh, 'Unduh'), Panduan = page(panduan, 'Panduan'), PanduanTelegram = page(() => import('./pages/panduan-telegram.tsx'), 'PanduanTelegram');
 const Legal = lazy(() => legal().then((m) => ({ default: m.Legal })));
 
 class Guard extends Component<{ children: ReactNode }, { bad: boolean }> {
@@ -52,7 +52,7 @@ function Lock({ uid, children }: { uid: string; children: ReactNode }) {
 function Private() {
   const { session, ready, recovery } = useAuth();
   // Setelah masuk, siapkan bagian lain di belakang layar agar pindah menu tidak menunggu.
-  useEffect(() => { if (!session) return; const t = setTimeout(() => { diam.aktif = true; void Promise.allSettled([keuangan(), produktivitas(), akun(), laporan(), tambahan()]).then(() => { diam.aktif = false; }); }, 1500); return () => clearTimeout(t); }, [!session]); // eslint-disable-line
+  useEffect(() => { if (!session) return; const t = setTimeout(() => { diam.aktif = true; void Promise.allSettled([keuangan(), produktivitas(), akun(), laporan(), tambahan(), tabungan()]).then(() => { diam.aktif = false; }); }, 1500); return () => clearTimeout(t); }, [!session]); // eslint-disable-line
   if (!ready) return <Loading />;
   // Datang dari widget tetapi belum masuk: sesudah masuk, kembali ke halaman penghubung.
   if (!session) { if (location.pathname === '/widget' && location.search) sessionStorage.setItem('sft_tujuan', '/widget' + location.search); return <Navigate to="/masuk" replace />; }
@@ -81,13 +81,13 @@ export function App() {
       <Route element={<Guest />}>
         <Route path="/" element={<Landing />} /><Route path="/masuk" element={<Masuk />} /><Route path="/daftar" element={<Daftar />} /><Route path="/cek-email" element={<CekEmail />} /><Route path="/lupa-sandi" element={<LupaSandi />} />
       </Route>
-      <Route path="/sandi-baru" element={<SandiBaru />} /><Route path="/unduh" element={<Unduh />} /><Route path="/panduan" element={<Panduan />} /><Route path="/privasi" element={<Legal page="privasi" />} /><Route path="/ketentuan" element={<Legal page="ketentuan" />} />
+      <Route path="/sandi-baru" element={<SandiBaru />} /><Route path="/unduh" element={<Unduh />} /><Route path="/panduan" element={<Panduan />} /><Route path="/panduan-telegram" element={<PanduanTelegram />} /><Route path="/privasi" element={<Legal page="privasi" />} /><Route path="/ketentuan" element={<Legal page="ketentuan" />} />
       <Route element={<Private />}>
         <Route path="/mulai" element={<Mulai />} />
         <Route element={<Shell />}>
           <Route path="/beranda" element={<Beranda />} /><Route path="/transaksi" element={<Transaksi />} /><Route path="/rekening" element={<Rekening />} /><Route path="/rekening/:id" element={<DetailRekening />} />
           <Route path="/hutang" element={<Hutang />} /><Route path="/budget" element={<BudgetPage />} /><Route path="/bisnis" element={<Bisnis />} /><Route path="/laporan" element={<Laporan />} />
-          <Route path="/berulang" element={<Berulang />} /><Route path="/target" element={<Target />} /><Route path="/impor" element={<Impor />} />
+          <Route path="/berulang" element={<Berulang />} /><Route path="/target" element={<Navigate to="/tabungan" replace />} /><Route path="/tabungan" element={<Tabungan />} /><Route path="/tabungan/:id" element={<DetailTabungan />} /><Route path="/impor" element={<Impor />} />
           <Route path="/produktivitas" element={<Produktivitas />} /><Route path="/lainnya" element={<Lainnya />} /><Route path="/telegram" element={<Telegram />} /><Route path="/widget" element={<Widget />} /><Route path="/langganan" element={<Langganan />} />
           <Route path="/profil" element={<Profil />} /><Route path="/notifikasi" element={<Notifikasi />} /><Route path="/admin" element={<Admin />} /><Route path="/admin/pembayaran" element={<AdminBayar />} />
         </Route>

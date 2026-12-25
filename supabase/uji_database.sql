@@ -118,8 +118,6 @@ select pg_temp.sama('saldo setelah berulang', pg_temp.saldo('a0000000-0000-0000-
 update recurring set auto = false, next_date = current_date where id = :R1;
 select record_recurring(:R1, current_date); select record_recurring(:R1, current_date);
 select pg_temp.sama('catat sekali walau ditekan dua kali', pg_temp.saldo('a0000000-0000-0000-0000-000000000009'), 600000::numeric);
-insert into goals (id, user_id, name, target) values ('d3000000-0000-0000-0000-000000000001', :A, 'Umrah', 30000000); select adjust_goal('d3000000-0000-0000-0000-000000000001', 500000);
-select pg_temp.tolak('target tidak bisa minus', $$select adjust_goal('d3000000-0000-0000-0000-000000000001', -600000)$$, 'melebihi yang terkumpul');
 select pg_temp.sama('impor masuk', import_transactions('[{"d":"2026-01-05","t":"expense","a":25000,"w":"a0000000-0000-0000-0000-000000000009","c":"jajan","n":"Bakso","k":0},{"d":"2026-01-05","t":"expense","a":25000,"w":"a0000000-0000-0000-0000-000000000009","c":"Jajan","n":"Bakso","k":1},{"d":"2026-01-06","t":"income","a":90000,"w":"a0000000-0000-0000-0000-000000000009","c":"Gaji","n":""}]') ->> 'masuk', '3');
 select pg_temp.sama('impor ulang dilewati', import_transactions('[{"d":"2026-01-05","t":"expense","a":25000,"w":"a0000000-0000-0000-0000-000000000009","c":"jajan","n":"Bakso","k":0}]') ->> 'lewat', '1');
 select pg_temp.sama('impor tidak mengubah saldo', pg_temp.saldo('a0000000-0000-0000-0000-000000000009'), 600000::numeric);
@@ -141,6 +139,37 @@ select pg_temp.sama('admin diberi tahu bukti masuk', (select count(*) from _due_
 select pg_temp.sama('setujui menambah setahun', admin_decide_payment(:P1, true) > now() + interval '1 year 360 days', true);
 select pg_temp.tolak('tidak bisa disetujui dua kali', $$select admin_decide_payment('d2000000-0000-0000-0000-000000000001', true)$$, 'sudah diproses'); reset role;
 select pg_temp.sama('pelanggan diberi tahu', (select title from _due_reminders(now()) where key like 'putusan:%'), 'Paket aktif');
+-- Tabungan terpisah
+set local role authenticated; select pg_temp.jadi(:A);
+\set G '\'d3000000-0000-0000-0000-000000000002\''
+\set W '\'a0000000-0000-0000-0000-000000000019\''
+select create_wallet(:W, 'Rekening nabung', 'bank', 1000000);
+insert into goals (id, user_id, name, target) values (:G, :A, 'Umrah', 2000000);
+select pg_temp.sama('setor tabungan', goal_move('d4000000-0000-0000-0000-000000000001', :G, :W, 300000), 300000::numeric); select goal_move('d4000000-0000-0000-0000-000000000001', :G, :W, 300000);
+select pg_temp.sama('saldo berkurang sekali', pg_temp.saldo(:W), 700000::numeric);
+select pg_temp.sama('tabungan bukan pengeluaran', (select count(*) from transactions where wallet_account_id = :W), 0::bigint);
+select pg_temp.tolak('setor melebihi saldo', $$select goal_move(gen_random_uuid(), 'd3000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000019', 900000)$$, 'Saldo tidak cukup');
+select pg_temp.tolak('jumlah tabungan ditulis langsung', $$update goals set saved = 5$$, 'permission denied'); select pg_temp.tolak('tabungan dihapus langsung', $$delete from goals$$, 'permission denied');
+update goals set lock_target = true where id = :G;
+select pg_temp.tolak('tabungan terkunci', $$select goal_move(gen_random_uuid(), 'd3000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000019', -1000)$$, 'masih terkunci');
+select pg_temp.tolak('tutup tabungan terkunci', $$select delete_goal('d3000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000019')$$, 'masih terkunci');
+update goals set lock_target = false, locked_until = current_date + 30 where id = :G;
+select pg_temp.tolak('terkunci sampai tanggal', $$select goal_move(gen_random_uuid(), 'd3000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000019', -1000)$$, 'masih terkunci');
+update goals set locked_until = null, auto = 'salary', auto_percent = 10 where id = :G; select pg_temp.sama('ambil tabungan', goal_move(gen_random_uuid(), :G, :W, -100000), 200000::numeric);
+select save_transaction('d5000000-0000-0000-0000-000000000001', current_date, 'income', 1000000, :W, 'Gaji'); select pg_temp.sama('10 persen gaji masuk tabungan', (select saved from goals where id = :G), 300000::numeric);
+select pg_temp.sama('saldo setelah gaji', pg_temp.saldo(:W), 1700000::numeric); select save_transaction('d5000000-0000-0000-0000-000000000003', current_date, 'income', 500000, :W, 'Gaji'); select delete_transaction('d5000000-0000-0000-0000-000000000003'); select pg_temp.sama('hapus gaji membatalkan potongannya', (select saved from goals where id = :G)::text || ' ' || pg_temp.saldo(:W), '300000 1700000'); select save_transaction('d5000000-0000-0000-0000-000000000002', current_date - 60, 'income', 1000000, :W, 'Gaji'); select pg_temp.sama('gaji lama tidak dipotong', (select saved from goals where id = :G), 300000::numeric);
+update goals set auto = 'weekly', auto_amount = 50000, auto_next = current_date - 20, auto_wallet = :W where id = :G; select pg_temp.sama('setor otomatis sekali', run_recurring(), 1); select pg_temp.sama('tidak dobel', run_recurring(), 0);
+select pg_temp.sama('jadwal maju', (select auto_next > current_date from goals where id = :G), true);
+select cancel_goal_move('d4000000-0000-0000-0000-000000000001'); select pg_temp.sama('batal setoran', (select saved from goals where id = :G), 50000::numeric);
+select pg_temp.jadi(:B); select pg_temp.tolak('B tidak bisa mengambil tabungan A', $$select goal_move(gen_random_uuid(), 'd3000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000019', -1000)$$, 'tidak ditemukan'); select pg_temp.sama('B tidak melihat riwayat tabungan', (select count(*) from goal_moves), 0::bigint);
+select pg_temp.jadi(:A); select delete_goal(:G, :W); select pg_temp.sama('uang kembali saat ditutup', pg_temp.saldo(:W), 3000000::numeric); select pg_temp.sama('saldo dan riwayat tabungan cocok', (select count(*) from wallet_check where difference <> 0), 0::bigint);
+-- Rutinitas berjumlah dan libur
+insert into routines (id, user_id, name, frequency, target, unit) values ('d6000000-0000-0000-0000-000000000001', :A, 'Murajaah', 'daily', 3, 'halaman');
+select routine_step('d6000000-0000-0000-0000-000000000001', current_date, 1); select pg_temp.sama('langkah kedua', routine_step('d6000000-0000-0000-0000-000000000001', current_date, 1), 2); select pg_temp.sama('belum selesai', (select count(*) from routine_logs where routine_id = 'd6000000-0000-0000-0000-000000000001'), 0::bigint);
+select routine_step('d6000000-0000-0000-0000-000000000001', current_date, 1); select pg_temp.sama('selesai di langkah ketiga', (select count(*) from routine_logs where routine_id = 'd6000000-0000-0000-0000-000000000001'), 1::bigint); select pg_temp.sama('mundur satu', routine_step('d6000000-0000-0000-0000-000000000001', current_date, -1), 2);
+select routine_skip('d6000000-0000-0000-0000-000000000001', current_date, true); select pg_temp.sama('libur tersimpan', (select skipped from routine_progress where routine_id = 'd6000000-0000-0000-0000-000000000001'), true);
+insert into routine_logs (routine_id, user_id, log_date) values ('d6000000-0000-0000-0000-000000000001', :A, current_date); select pg_temp.sama('centang menghapus libur', (select count(*) from routine_progress where routine_id = 'd6000000-0000-0000-0000-000000000001'), 0::bigint);
+select pg_temp.jadi(:B); select pg_temp.tolak('B tidak bisa menambah rutinitas A', $$select routine_step('d6000000-0000-0000-0000-000000000001', current_date, 1)$$, 'tidak ditemukan'); select pg_temp.tolak('aksi bot tertutup', $$select _bot_aksi('11111111-1111-1111-1111-111111111111', gen_random_uuid(), 'batal', '{}')$$, 'permission denied'); reset role;
 -- Pengerasan hasil audit
 set local role authenticated; select pg_temp.jadi(:B);
 select pg_temp.tolak('tulis saldo langsung', $$update wallet_accounts set balance = 1$$, 'permission denied');

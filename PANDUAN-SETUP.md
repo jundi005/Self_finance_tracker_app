@@ -108,6 +108,11 @@ Yang terbiasa dengan terminal bisa memakai `npx supabase functions deploy --use-
 2. Edge Functions: tempel ulang isi `telegram-webhook`, `pengingat`, dan `hapus-akun` dari folder `supabase/siap-tempel/`, lalu Deploy.
 3. Menu Admin, Pengaturan pembayaran: isi rekening bank. Tombol **Kirim bukti transfer** baru muncul di halaman pelanggan setelah nomor rekening terisi.
 
+### B6c. Pembaruan 25 Desember 2026
+
+1. SQL Editor: jalankan seluruh isi `supabase/6_pembaruan.sql`. Semua baris hasilnya harus LOLOS. Pemasangan baru lewat `1_pasang.sql` sudah memuat isi ini.
+2. Edge Functions: tempel ulang isi `telegram-webhook` dan `pengingat` dari folder `supabase/siap-tempel/`, lalu Deploy.
+
 ### B7. Bot Telegram (boleh menyusul)
 1. Di Telegram, buka **@BotFather**, kirim `/newbot`, lalu ikuti petunjuknya.
 2. Di Supabase, buka **Edge Functions > Secrets**, tambahkan `TELEGRAM_BOT_TOKEN` berisi token dari BotFather. Jangan kirim token itu ke siapa pun.

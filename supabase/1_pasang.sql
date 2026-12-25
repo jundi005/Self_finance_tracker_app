@@ -662,7 +662,7 @@ end $$;
 create or replace function _delete_user_data(p_user uuid) returns void language plpgsql security definer set search_path = public as $$
 declare t text;
 begin
-  foreach t in array array['recurring','goals','receipts','payment_requests','reminder_log','telegram_codes','telegram_links','routine_logs','routines','daily_schedule_logs','weekly_schedules','schedule_time_blocks',
+  foreach t in array array['recurring','goal_moves','goals','receipts','payment_requests','reminder_log','routine_progress','telegram_codes','telegram_links','routine_logs','routines','daily_schedule_logs','weekly_schedules','schedule_time_blocks',
     'daily_tasks','daily_task_templates','weekly_tasks','monthly_tasks','notifications','agendas','todos','ideas','debt_payments','debts','wallet_adjustments','wallet_transfers',
     'finance_records','business_records','monthly_budgets','finance_categories','business_names','wallet_history','wallet_accounts','payments','user_settings'] loop
     if to_regclass('public.' || t) is not null then execute format('delete from public.%I where user_id = $1', t) using p_user; end if;
@@ -884,6 +884,219 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
+-- 12. TABUNGAN TERPISAH, RUTINITAS BERJUMLAH, TUGAS BERNOMINAL, DAN AKSI BOT
+-- ---------------------------------------------------------------------
+-- Uang tabungan benar-benar keluar dari saldo rekening. Setiap gerakannya tercatat di goal_moves.
+alter table goals alter column target drop not null;
+alter table goals add column if not exists locked_until date check (locked_until between '2000-01-01' and '2100-12-31'), add column if not exists lock_target boolean not null default false,
+  add column if not exists auto text check (auto in ('weekly','monthly','salary')), add column if not exists auto_amount numeric check (auto_amount > 0 and auto_amount <= 1000000000000 and auto_amount = trunc(auto_amount)),
+  add column if not exists auto_percent int check (auto_percent between 1 and 100), add column if not exists auto_next date check (auto_next between '2000-01-01' and '2100-12-31'),
+  add column if not exists auto_anchor int not null default 1 check (auto_anchor between 1 and 31), add column if not exists auto_wallet uuid references wallet_accounts(id) on delete set null;
+create table if not exists goal_moves (
+  id uuid primary key, user_id uuid not null references auth.users(id) on delete cascade, goal_id uuid references goals(id) on delete set null, goal_name text not null,
+  wallet_account_id uuid not null references wallet_accounts(id) on delete cascade, amount numeric not null check (amount <> 0), date date not null,
+  source text not null default 'manual' check (source in ('manual','otomatis','gaji','telegram','tutup')), created_at timestamptz not null default now()
+);
+create index if not exists goal_moves_user on goal_moves (user_id, created_at); create index if not exists goal_moves_goal on goal_moves (goal_id); create index if not exists goal_moves_wallet on goal_moves (wallet_account_id);
+alter table goal_moves enable row level security; revoke all on goal_moves from anon, authenticated; grant select on goal_moves to authenticated; grant all on goal_moves to service_role;
+drop policy if exists baca on goal_moves; create policy baca on goal_moves for select to authenticated using (user_id = (select auth.uid()));
+revoke update on goals from authenticated;
+grant update (name, target, due_date, locked_until, lock_target, auto, auto_amount, auto_percent, auto_next, auto_anchor, auto_wallet) on goals to authenticated;
+revoke delete on goals from authenticated;
+drop function if exists adjust_goal(uuid, numeric);
+
+create or replace function _hari(p_user uuid) returns date language sql stable security definer set search_path = public as $$
+  select (now() at time zone coalesce((select timezone from user_settings where user_id = p_user), 'Asia/Jakarta'))::date
+$$;
+create or replace function _goal_move(p_user uuid, p_id uuid, p_goal uuid, p_wallet uuid, p_amount numeric, p_source text) returns numeric language plpgsql security definer set search_path = public as $$
+declare g goals; b numeric;
+begin
+  perform _check_amount(abs(p_amount));
+  if exists (select 1 from goal_moves where id = p_id) then return (select saved from goals where id = p_goal and user_id = p_user); end if;
+  select * into g from goals where id = p_goal and user_id = p_user for update; if not found then raise exception 'Tabungan tidak ditemukan'; end if;
+  select balance into b from wallet_accounts where id = p_wallet and user_id = p_user for update; if not found then raise exception 'Rekening tidak ditemukan'; end if;
+  if p_amount > 0 and b < p_amount then raise exception 'Saldo tidak cukup'; end if;
+  if p_amount < 0 then
+    if (g.locked_until is not null and g.locked_until > _hari(p_user)) or (g.lock_target and g.target is not null and g.saved < g.target) then raise exception 'Tabungan ini masih terkunci'; end if;
+    if g.saved + p_amount < 0 then raise exception 'Jumlah yang diambil melebihi yang terkumpul'; end if;
+  end if;
+  insert into goal_moves (id, user_id, goal_id, goal_name, wallet_account_id, amount, date, source) values (p_id, p_user, p_goal, g.name, p_wallet, p_amount, _hari(p_user), p_source);
+  perform _wallet_add(p_user, p_wallet, -p_amount);
+  update goals set saved = saved + p_amount where id = p_goal returning saved into b; return b;
+end $$;
+create or replace function goal_move(p_id uuid, p_goal uuid, p_wallet uuid, p_amount numeric) returns numeric language plpgsql security definer set search_path = public as $$
+begin perform _require_access(auth.uid()); return _goal_move(auth.uid(), p_id, p_goal, p_wallet, p_amount, 'manual'); end $$;
+create or replace function _cancel_goal_move(p_user uuid, p_id uuid) returns void language plpgsql security definer set search_path = public as $$
+declare m goal_moves;
+begin
+  select * into m from goal_moves where id = p_id and user_id = p_user for update; if not found then raise exception 'Catatan tabungan tidak ditemukan'; end if;
+  if m.goal_id is null then raise exception 'Tabungannya sudah ditutup'; end if;
+  -- Batas satu hari, supaya tombol batal tidak menjadi jalan memutar untuk tabungan yang terkunci.
+  if m.created_at < now() - interval '1 day' then raise exception 'Hanya catatan 24 jam terakhir yang bisa dibatalkan'; end if;
+  update goals set saved = saved - m.amount where id = m.goal_id and saved - m.amount >= 0; if not found then raise exception 'Jumlah yang diambil melebihi yang terkumpul'; end if;
+  delete from goal_moves where id = p_id; perform _wallet_add(p_user, m.wallet_account_id, m.amount);
+end $$;
+create or replace function cancel_goal_move(p_id uuid) returns void language plpgsql security definer set search_path = public as $$
+begin perform _require_access(auth.uid()); perform _cancel_goal_move(auth.uid(), p_id); end $$;
+create or replace function delete_goal(p_id uuid, p_wallet uuid default null) returns void language plpgsql security definer set search_path = public as $$
+declare u uuid := auth.uid(); s numeric;
+begin
+  perform _require_access(u); select saved into s from goals where id = p_id and user_id = u for update; if not found then raise exception 'Tabungan tidak ditemukan'; end if;
+  if s > 0 then perform _goal_move(u, gen_random_uuid(), p_id, p_wallet, -s, 'tutup'); end if;
+  delete from goals where id = p_id;
+end $$;
+-- Setoran berkala. Bila saldonya kurang, tanggalnya tidak maju dan dicoba lagi pada jadwal berikutnya.
+create or replace function _run_savings(p_user uuid) returns int language plpgsql security definer set search_path = public as $$
+declare g goals; h date := _hari(p_user); a numeric; d date; n int := 0;
+begin
+  if not _has_access(p_user) then return 0; end if;
+  for g in select * from goals where user_id = p_user and auto in ('weekly','monthly') and auto_next <= h and auto_amount is not null and auto_wallet is not null for update skip locked loop
+    begin
+      a := least(g.auto_amount, coalesce(g.target - g.saved, g.auto_amount));
+      if a > 0 then
+        if (select balance from wallet_accounts where id = g.auto_wallet) < a then continue; end if;
+        perform _goal_move(p_user, md5('tabung' || g.id || g.auto_next)::uuid, g.id, g.auto_wallet, a, 'otomatis'); n := n + 1;
+      end if;
+      d := g.auto_next; while d <= h loop d := _next_date(g.auto, d, g.auto_anchor); end loop;
+      update goals set auto_next = d where id = g.id;
+    exception when others then raise warning 'tabungan %: %', g.id, sqlerrm; end;
+  end loop; return n;
+end $$;
+-- Sekian persen dari gaji yang baru dicatat. Gaji lama atau hasil impor tidak ikut dipotong.
+create or replace function _save_from_salary(p_user uuid, p_tx uuid) returns numeric language plpgsql security definer set search_path = public as $$
+declare t record; g goals; a numeric; n numeric := 0;
+begin
+  select amount::numeric as amount, wallet_account_id as w into t from finance_records where id = p_tx and user_id = p_user and type::text = 'income' and lower(trim(category)) in ('gaji', 'gajian') and date::date >= _hari(p_user) - 7;
+  if not found then return 0; end if;
+  for g in select * from goals where user_id = p_user and auto = 'salary' and auto_percent is not null order by created_at loop
+    begin
+      a := least(floor(t.amount * g.auto_percent / 100), coalesce(g.target - g.saved, t.amount));
+      if a > 0 and not exists (select 1 from goal_moves where id = md5('gaji' || p_tx || g.id)::uuid) then perform _goal_move(p_user, md5('gaji' || p_tx || g.id)::uuid, g.id, t.w, a, 'gaji'); n := n + a; end if;
+    exception when others then raise warning 'tabungan gaji %: %', g.id, sqlerrm; end;
+  end loop; return n;
+end $$;
+create or replace function save_transaction(p_id uuid, p_date date, p_type text, p_amount numeric, p_wallet uuid,
+  p_category text default null, p_business text default null, p_notes text default null, p_edit boolean default false) returns uuid language plpgsql security definer set search_path = public as $$
+begin
+  perform _save_transaction(auth.uid(), p_id, p_date, p_type, p_amount, p_wallet, p_category, p_business, p_notes, p_edit);
+  if not p_edit then perform _save_from_salary(auth.uid(), p_id); end if; return p_id;
+end $$;
+create or replace function delete_transaction(p_id uuid) returns void language plpgsql security definer set search_path = public as $$
+declare u uuid := auth.uid();
+begin
+  -- Potongan tabungan dari gaji yang baru saja dicatat ikut dibatalkan bersama gajinya.
+  perform _cancel_goal_move(u, m.id) from goal_moves m where m.user_id = u and m.source = 'gaji' and m.goal_id is not null and m.id = md5('gaji' || p_id || m.goal_id)::uuid and m.created_at > now() - interval '1 day';
+  perform _delete_transaction(u, p_id); delete from receipts where transaction_id = p_id and user_id = u;
+end $$;
+create or replace function _record_recurring(r recurring) returns void language plpgsql security definer set search_path = public as $$
+declare t uuid := md5('berulang' || r.id || r.next_date)::uuid;
+begin
+  perform _save_transaction(r.user_id, t, r.next_date, r.type, r.amount, r.wallet_account_id, case when coalesce(r.business, '') = '' then coalesce(r.category, 'Lain-lain') end, r.business, r.name, false);
+  perform _save_from_salary(r.user_id, t);
+end $$;
+create or replace function run_recurring() returns int language sql security definer set search_path = public as $$ select _run_recurring(auth.uid()) + _run_savings(auth.uid()) $$;
+create or replace function _run_all_recurring() returns int language sql security definer set search_path = public as $$
+  select coalesce(sum(_run_recurring(x.user_id) + _run_savings(x.user_id)), 0)::int from (select user_id from recurring where auto and is_active and next_date <= current_date + 1
+    union select user_id from goals where auto in ('weekly','monthly') and auto_next <= current_date + 1) x
+$$;
+
+-- Rutinitas berjumlah ("4 halaman") dan hari libur. routine_logs tetap berarti "selesai", jadi widget dan pengingat tidak berubah arti.
+alter table routines add column if not exists target int check (target between 2 and 1000), add column if not exists unit text check (length(unit) <= 20);
+alter table todos add column if not exists amount numeric check (amount > 0 and amount <= 1000000000000 and amount = trunc(amount));
+create table if not exists routine_progress (
+  routine_id uuid not null references routines(id) on delete cascade, user_id uuid not null references auth.users(id) on delete cascade, log_date date not null,
+  amount int not null default 0 check (amount between 0 and 1000), skipped boolean not null default false, primary key (routine_id, log_date)
+);
+create index if not exists routine_progress_user on routine_progress (user_id, log_date);
+alter table routine_progress enable row level security; revoke all on routine_progress from anon, authenticated; grant select on routine_progress to authenticated; grant all on routine_progress to service_role;
+drop policy if exists baca on routine_progress; create policy baca on routine_progress for select to authenticated using (user_id = (select auth.uid()));
+create or replace function _ikut_centang() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'DELETE' then delete from routine_progress where routine_id = old.routine_id and log_date = old.log_date; return old; end if;
+  delete from routine_progress where routine_id = new.routine_id and log_date = new.log_date; return new;
+end $$;
+drop trigger if exists ikut_centang on routine_logs; create trigger ikut_centang after insert or delete on routine_logs for each row execute function _ikut_centang();
+create or replace function routine_step(p_id uuid, p_date date, p_delta int) returns int language plpgsql security definer set search_path = public as $$
+declare u uuid := auth.uid(); r routines; n int;
+begin
+  perform _require_access(u); select * into r from routines where id = p_id and user_id = u for update;
+  if not found or r.target is null then raise exception 'Rutinitas tidak ditemukan'; end if;
+  if p_date is null or abs(p_date - current_date) > 40 then raise exception 'Tanggal di luar jangkauan'; end if;
+  n := case when exists (select 1 from routine_logs where routine_id = p_id and log_date = p_date) then r.target else coalesce((select amount from routine_progress where routine_id = p_id and log_date = p_date), 0) end;
+  n := greatest(0, least(r.target, n + coalesce(p_delta, 0)));
+  if n >= r.target then insert into routine_logs (routine_id, user_id, log_date) values (p_id, u, p_date) on conflict do nothing;
+  else
+    delete from routine_logs where routine_id = p_id and log_date = p_date;
+    insert into routine_progress (routine_id, user_id, log_date, amount) values (p_id, u, p_date, n) on conflict (routine_id, log_date) do update set amount = excluded.amount, skipped = false;
+  end if; return n;
+end $$;
+create or replace function routine_skip(p_id uuid, p_date date, p_on boolean) returns void language plpgsql security definer set search_path = public as $$
+declare u uuid := auth.uid();
+begin
+  perform _require_access(u); if not exists (select 1 from routines where id = p_id and user_id = u) then raise exception 'Rutinitas tidak ditemukan'; end if;
+  if p_date is null or abs(p_date - current_date) > 40 then raise exception 'Tanggal di luar jangkauan'; end if;
+  delete from routine_logs where routine_id = p_id and log_date = p_date;
+  if p_on then insert into routine_progress (routine_id, user_id, log_date, skipped) values (p_id, u, p_date, true) on conflict (routine_id, log_date) do update set skipped = true, amount = 0;
+  else delete from routine_progress where routine_id = p_id and log_date = p_date; end if;
+end $$;
+
+-- Semua perintah bot selain transaksi biasa. Dijalankan atas nama pemilik chat dengan aturan yang sama seperti di aplikasi.
+alter table telegram_links add column if not exists last_kind text not null default 'transaksi';
+create or replace function _bot_aksi(p_user uuid, p_id uuid, p_jenis text, p jsonb) returns jsonb language plpgsql security definer set search_path = public as $$
+declare d record; n int; x text; a numeric := (p->>'amount')::numeric; w uuid := (p->>'wallet')::uuid;
+begin
+  perform _require_access(p_user);
+  perform set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true); perform set_config('request.jwt.claim.sub', p_user::text, true);
+  if p_jenis = 'pindah' then perform move_balance(p_id, w, (p->>'to')::uuid, a, (p->>'date')::date); 
+  elsif p_jenis = 'hutang' then perform save_debt(p_id, p->>'type', left(p->>'person', 80), a, (p->>'due')::date, null, w, (p->>'date')::date);
+  elsif p_jenis = 'bayar' then
+    if exists (select 1 from debt_payments where id = p_id) then return '{}'; end if;
+    select id, person_name, remaining_amount::numeric as sisa into d from debts where user_id = p_user and type::text = p->>'type' and remaining_amount > 0
+      and (lower(person_name) = lower(p->>'person') or lower(person_name) like lower(replace(replace(p->>'person', '%', ''), '_', '')) || ' %') order by due_date nulls last, created_at limit 1;
+    if not found then return jsonb_build_object('kosong', true); end if;
+    if a > d.sisa then return jsonb_build_object('lebih', d.sisa, 'person', d.person_name); end if;
+    perform pay_debt(p_id, d.id, a, w, (p->>'date')::date); update telegram_links set last_transaction_id = p_id, last_kind = p_jenis where user_id = p_user;
+    return jsonb_build_object('person', d.person_name, 'sisa', d.sisa - a);
+  elsif p_jenis = 'tabung' then perform _goal_move(p_user, p_id, (p->>'goal')::uuid, w, a, 'telegram');
+  elsif p_jenis = 'gaji' then return jsonb_build_object('tabung', _save_from_salary(p_user, p_id));
+  elsif p_jenis = 'selesai' then
+    x := lower(trim(p->>'text'));
+    select count(*) into n from todos where user_id = p_user and not coalesce(is_completed, false) and strpos(lower(text), x) > 0;
+    if n = 0 then return jsonb_build_object('kosong', true); end if;
+    if n > 1 and not exists (select 1 from todos where user_id = p_user and not coalesce(is_completed, false) and lower(trim(text)) = x) then
+      return jsonb_build_object('banyak', (select jsonb_agg(q.text) from (select text from todos where user_id = p_user and not coalesce(is_completed, false) and strpos(lower(text), x) > 0 order by due_date nulls last limit 5) q)); end if;
+    update todos set is_completed = true where id = (select id from todos where user_id = p_user and not coalesce(is_completed, false) and strpos(lower(text), x) > 0 order by lower(trim(text)) = x desc, due_date nulls last limit 1) returning text, amount into d;
+    return jsonb_build_object('text', d.text, 'amount', d.amount);
+  elsif p_jenis = 'batal' then
+    select last_transaction_id, last_kind into d from telegram_links where user_id = p_user; if d.last_transaction_id is null then return jsonb_build_object('kosong', true); end if;
+    begin
+      case d.last_kind when 'pindah' then perform delete_transfer(d.last_transaction_id); when 'hutang' then perform delete_debt(d.last_transaction_id); when 'bayar' then perform delete_debt_payment(d.last_transaction_id);
+        when 'tabung' then perform _cancel_goal_move(p_user, d.last_transaction_id); when 'todo' then delete from todos where id = d.last_transaction_id and user_id = p_user; when 'ide' then delete from ideas where id = d.last_transaction_id and user_id = p_user;
+        else perform delete_transaction(d.last_transaction_id); end case;
+    exception when others then if sqlerrm not like '%tidak ditemukan%' then raise; end if; update telegram_links set last_transaction_id = null where user_id = p_user; return jsonb_build_object('hilang', true); end;
+    update telegram_links set last_transaction_id = null where user_id = p_user; return jsonb_build_object('jenis', d.last_kind);
+  else raise exception 'Perintah tidak dikenal'; end if;
+  update telegram_links set last_transaction_id = p_id, last_kind = p_jenis where user_id = p_user; return '{}';
+end $$;
+create or replace view wallet_mutations with (security_invoker = true) as
+  select id, user_id, wallet_account_id, date, 'transaksi'::text as source, case when notes = '' then category else notes end as title, category as detail,
+    case when type = 'income' then amount else -amount end as amount, created_at from transactions
+  union all select id, user_id, from_account_id, coalesce(date, created_at::date), 'pindah', 'Pindah saldo keluar', coalesce(notes, ''), -amount, created_at from wallet_transfers
+  union all select id, user_id, to_account_id, coalesce(date, created_at::date), 'pindah', 'Pindah saldo masuk', coalesce(notes, ''), amount, created_at from wallet_transfers
+  union all select id, user_id, wallet_account_id, coalesce(start_date, created_at::date), 'hutang', case when type = 'payable' then 'Hutang dari ' else 'Piutang ke ' end || person_name, '',
+    case when type = 'payable' then amount else -amount end, created_at from debts where wallet_account_id is not null
+  union all select p.id, p.user_id, p.wallet_account_id, p.date::date, 'bayar', case when d.type = 'payable' then 'Bayar hutang ke ' else 'Terima piutang dari ' end || d.person_name, '',
+    case when d.type = 'payable' then -p.amount else p.amount end, p.created_at from debt_payments p join debts d on d.id = p.debt_id where p.wallet_account_id is not null
+  union all select id, user_id, wallet_account_id, date, 'sesuaikan', 'Penyesuaian saldo', '', amount, created_at from wallet_adjustments
+  union all select id, user_id, wallet_account_id, date, 'tabungan', case when amount > 0 then 'Masuk tabungan' else 'Kembali dari tabungan' end, '', -amount, created_at from goal_moves;
+do $$ declare f record; begin
+  for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname in ('_hari','_goal_move','goal_move','_cancel_goal_move','cancel_goal_move','delete_goal','_run_savings','_save_from_salary',
+      'save_transaction','delete_transaction','_record_recurring','run_recurring','_run_all_recurring','_ikut_centang','routine_step','routine_skip','_bot_aksi') loop
+    execute 'revoke all on function ' || f.sig || ' from public, anon, authenticated'; execute 'grant execute on function ' || f.sig || ' to service_role';
+    if f.proname not like E'\\_%' then execute 'grant execute on function ' || f.sig || ' to authenticated'; end if;
+  end loop; end $$;
+
+-- ---------------------------------------------------------------------
 -- 8. PENGINGAT, NOTIFIKASI HP, DAN BUDGET OTOMATIS
 -- ---------------------------------------------------------------------
 alter table user_settings add column if not exists remind_task boolean not null default true;
@@ -983,6 +1196,8 @@ returns table (user_id uuid, chat_id text, key text, title text, message text, u
         or (r.frequency = 'monthly' and r.day_of_month is not null and extract(day from w.hari) = least(r.day_of_month, extract(day from date_trunc('month', w.hari) + interval '1 month - 1 day'))))
       and not exists (select 1 from routine_logs g where g.routine_id = r.id
         and g.log_date = case when r.frequency = 'monthly' then date_trunc('month', w.hari)::date else w.hari end)
+      and not exists (select 1 from routine_progress g where g.routine_id = r.id and g.skipped
+        and g.log_date = case when r.frequency = 'monthly' then date_trunc('month', w.hari)::date else w.hari end)
   ), tugas as ( -- tugas belum selesai yang tenggatnya hari ini atau sudah lewat
     select w.user_id, w.chat_id, w.hari, count(*) filter (where t.due_date::date = w.hari) as kini, count(*) filter (where t.due_date::date < w.hari) as lewat,
       array_agg(t.text order by t.created_at) filter (where t.due_date::date = w.hari) as n_kini, array_agg(t.text order by t.due_date desc) filter (where t.due_date::date < w.hari) as n_lewat
@@ -993,7 +1208,7 @@ returns table (user_id uuid, chat_id text, key text, title text, message text, u
       from jatuh where remind and time is not null and jam >= time and jam < time + interval '15 minutes' and time < '23:45'
     union all
     select user_id, chat_id, 'malam:' || hari, 'Rutinitas belum selesai', 'Masih ada ' || count(*) || ' rutinitas hari ini yang belum selesai: ' || string_agg(name, ', ' order by name) || '.', '/produktivitas'
-      from jatuh where remind_routine and jam >= '20:00' and jam < '20:15' group by user_id, chat_id, hari
+      from jatuh where remind_routine and jam >= '20:00' and jam < '20:15' and (time is null or time < '20:00') group by user_id, chat_id, hari
     union all
     select user_id, chat_id, 'tugas:' || hari, 'Tugas Anda',
       concat_ws(' ', case when kini > 0 then 'Tugas hari ini (' || kini || '): ' || array_to_string(n_kini[1:5], ', ') || case when kini > 5 then ', dan lainnya.' else '.' end end,
@@ -1110,7 +1325,8 @@ begin
         and g.log_date = case when r.frequency = 'monthly' then date_trunc('month', h)::date else h end)) order by r.time nulls last, r.created_at), '[]')
       from routines r where r.user_id = u and r.is_active and ((r.frequency = 'daily' and (r.days is null or extract(dow from h)::int = any (r.days)))
         or (r.frequency = 'weekly' and r.days is not null and extract(dow from h)::int = any (r.days))
-        or (r.frequency = 'monthly' and r.day_of_month is not null and extract(day from h) = least(r.day_of_month, extract(day from date_trunc('month', h) + interval '1 month - 1 day'))))));
+        or (r.frequency = 'monthly' and r.day_of_month is not null and extract(day from h) = least(r.day_of_month, extract(day from date_trunc('month', h) + interval '1 month - 1 day'))))
+        and not exists (select 1 from routine_progress g where g.routine_id = r.id and g.skipped and g.log_date = case when r.frequency = 'monthly' then date_trunc('month', h)::date else h end)));
 end $$;
 -- Saldo hanya diminta saat tombol mata ditekan.
 create or replace function widget_saldo(p_token text) returns numeric language sql stable security definer set search_path = public as $$
@@ -1211,7 +1427,7 @@ end $$;
 revoke all on function _batas_baris() from public, anon, authenticated;
 do $$ declare c record; begin
   for c in select * from (values ('todos',5000),('ideas',2000),('routines',300),('routine_logs',100000),('finance_categories',200),('business_names',200),('wallet_accounts',100),
-    ('finance_records',50000),('business_records',50000),('wallet_transfers',20000),('wallet_adjustments',20000),('debts',5000),('debt_payments',20000),('monthly_budgets',20000),('recurring',100),('goals',100)) v(t, n) loop
+    ('finance_records',50000),('business_records',50000),('wallet_transfers',20000),('wallet_adjustments',20000),('debts',5000),('debt_payments',20000),('monthly_budgets',20000),('recurring',100),('goals',100),('goal_moves',20000),('routine_progress',50000)) v(t, n) loop
     execute format('drop trigger if exists batas_baris on public.%I', c.t);
     execute format('create trigger batas_baris after insert on public.%I referencing new table as baru for each statement execute function _batas_baris(%L)', c.t, c.n);
   end loop; end $$;

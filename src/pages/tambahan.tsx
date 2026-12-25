@@ -1,15 +1,15 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { errorText, rpc, supabase } from '../lib/supabase.ts';
+import { errorText, rpc } from '../lib/supabase.ts';
 import { rp } from '../lib/format.ts';
-import { dateText, diffDays, dueText, shortDate, toDate, today } from '../lib/dates.ts';
+import { dateText, dueText, shortDate, today } from '../lib/dates.ts';
 import { toExcel } from '../lib/export.ts';
 import { bacaBerkas, KOLOM, olah, tebak, type Kolom, type Peta, type Sel } from '../lib/impor.ts';
-import type { Goal, Recurring } from '../types.ts';
+import type { Recurring } from '../types.ts';
 import { useAuth } from '../state/auth.tsx';
-import { sum, useData, useQuery } from '../state/data.tsx';
+import { sum, useData } from '../state/data.tsx';
 import { useToast } from '../state/toast.tsx';
-import { Bar, Card, Empty, Failed, Loading, Money, Pick, Row, Seg, Stat, Toggle, Two } from '../ui/kit.tsx';
+import { Card, Empty, Money, Pick, Row, Seg, Stat, Toggle, Two } from '../ui/kit.tsx';
 import { Do, Grid, Mobile, Page, useForm } from '../ui/shell.tsx';
 
 const KERAP = { weekly: 'Setiap pekan', monthly: 'Setiap bulan', yearly: 'Setiap tahun' }, PER_BULAN = { weekly: 52 / 12, monthly: 1, yearly: 1 / 12 };
@@ -31,26 +31,6 @@ export function Berulang() {
       <Card>{on.length ? on.map(item) : <Empty>Belum ada. Tambahkan pemasukan atau pengeluaran yang datang setiap bulan, lalu biarkan Kashari mengingatkan atau mencatatnya.</Empty>}</Card>
       <Mobile>{add}</Mobile>
       {off.length > 0 && <Card title="Dihentikan">{off.map(item)}</Card>}
-    </Page>
-  );
-}
-
-export function Target() {
-  const d = useData(), form = useForm(), { settings } = useAuth();
-  const q = useQuery(async () => { const { data, error } = await supabase.from('goals').select('*').order('created_at'); if (error) throw error; return data as Goal[]; }, []);
-  if (!d.extra) return <Belum title="Target tabungan" />;
-  const add = <button type="button" className="btn" onClick={() => form.open('target')}>Tambah target</button>;
-  const bulan = (g: Goal) => { if (!g.due_date) return 0; const a = toDate(today()), b = toDate(g.due_date); return Math.max(1, (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth()); };
-  return (
-    <Page title="Target tabungan" back="/lainnya" actions={add}>
-      {q.failed ? <Failed retry={q.retry} /> : !q.data ? <Loading /> : q.data.length ? <Grid>{q.data.map((g) => { const left = g.target - g.saved, late = !!g.due_date && diffDays(g.due_date, today()) < 0;
-        return <section key={g.id} className="card flex flex-col gap-2"><div className="flex justify-between gap-3"><h2 className="min-w-0 text-base [overflow-wrap:anywhere]">{g.name}</h2><span className="shrink-0 font-semibold">{Math.min(100, Math.floor((g.saved * 100) / g.target))}%</span></div>
-          <Bar thick pct={(g.saved * 100) / g.target} name={rp(g.saved)} right={`dari ${rp(g.target)}`} />
-          <p className={`text-sm ${left <= 0 ? 'text-up' : late ? 'text-warn' : 'text-body'}`}>{left <= 0 ? 'Tercapai, alhamdulillah.' : !g.due_date ? `Kurang ${rp(left)}` : late ? `Kurang ${rp(left)}, lewat dari ${dateText(g.due_date, settings.calendar)}` : `Sisihkan ${rp(Math.ceil(left / bulan(g) / 1000) * 1000)} per bulan sampai ${dateText(g.due_date, settings.calendar)}`}</p>
-          <div className="flex items-center justify-end gap-2"><button type="button" aria-label={`Ubah ${g.name}`} className="btn-text px-2" onClick={() => form.open('target', { id: g.id })}>Ubah</button><button type="button" aria-label={`Tambah tabungan ${g.name}`} className="btn min-h-[44px] px-4 text-[15px]" onClick={() => form.open('target-isi', { id: g.id })}>Isi tabungan</button></div></section>; })}</Grid>
-        : <Card><Empty>Belum ada target. Buat satu, misalnya dana darurat, umrah, atau laptop baru.</Empty></Card>}
-      <Mobile>{add}</Mobile>
-      <p className="muted">Target adalah catatan niat. Mengisinya tidak mengubah saldo rekening Anda.</p>
     </Page>
   );
 }

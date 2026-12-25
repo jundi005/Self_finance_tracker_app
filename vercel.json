@@ -5,6 +5,10 @@
       "destination": "/panduan.html"
     },
     {
+      "source": "/panduan-telegram",
+      "destination": "/panduan-telegram.html"
+    },
+    {
       "source": "/unduh",
       "destination": "/unduh.html"
     },

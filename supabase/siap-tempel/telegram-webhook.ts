@@ -47,6 +47,33 @@ function dueOf(text, today) {
   const rest = text.slice(0, m.index).trim();
   return due && rest ? { text: rest, due } : { text: text.trim(), due: null };
 }
+function uang(text) {
+  const hits = amounts(text), clear = hits.filter((h) => h.clear), big = hits.filter((h) => !h.clear && h.value >= 1e3), angka = (h) => h.raw.trim();
+  const pick = clear.length === 1 ? clear[0] : !clear.length && big.length === 1 ? big[0] : null;
+  const ragu = pick && (!pick.clear && (/^0|^\d{9,}/.test(angka(pick)) || pick.value < 1e4 && pick.value % 50 !== 0) || hits.some((h) => !h.clear && h.value >= 100 && h.index > pick.index && !text.slice(pick.index + pick.raw.length, h.index).trim()));
+  if (!pick || ragu || pick.value <= 0 || pick.value > 1e12) {
+    if (!hits.length) return { reason: 'Saya belum paham. Kirim nominalnya juga, contoh: makan siang 25rb. Ketik "bantuan" untuk contoh lain.' };
+    if (clear.length > 1 || big.length > 1) return { reason: "Ada lebih dari satu nominal. Kirim satu per satu, contoh: makan siang 25rb" };
+    return { reason: `Nominalnya belum jelas, belum saya catat. Maksudnya berapa? Contoh: ${ragu ? "25" : hits[0].raw.replace(/\D.*$/, "") || "25"}rb atau 25.000` };
+  }
+  return { amount: pick.value, rest: (text.slice(0, pick.index) + " " + text.slice(pick.index + pick.raw.length)).replace(/\s+/g, " ").trim() };
+}
+var PERINTAH = [
+  [/^(?:tarik\s+tunai|ambil\s+tunai)\b\s*/i, (r) => ({ kind: "pindah", ...r, tunai: true, longgar: false })],
+  [/^pindah(?:kan)?(?:\s+saldo)?\b\s*/i, (r) => ({ kind: "pindah", ...r, tunai: false, longgar: false })],
+  [/^(?:transfer|tf|isi(?:\s+saldo)?|top\s?up)\b\s*(?=.*\bdari\b)/i, (r) => ({ kind: "pindah", ...r, tunai: false, longgar: true })],
+  [/^(?:bayar|cicil|lunasi|nyicil)\s+h?utang\b\s*(?:ke|sama|pada)?\s*/i, (r) => ({ kind: "bayar", type: "payable", ...r })],
+  [/^(?:terima|dibayar)\s+piutang\b\s*(?:dari|oleh)?\s*/i, (r) => ({ kind: "bayar", type: "receivable", ...r })],
+  [/^(?:h?utang|pinjam)\b\s*(?:uang\s+)?(?:ke|dari|sama|pada)?\s*/i, (r, t) => {
+    const x = dueOf(r.rest, t);
+    return { kind: "hutang", type: "payable", amount: r.amount, date: r.date, rest: x.text, due: x.due };
+  }],
+  [/^(?:piutang|pinjami|pinjamkan|pinjamin|meminjamkan)\b\s*(?:uang\s+)?(?:ke|sama|untuk)?\s*/i, (r, t) => {
+    const x = dueOf(r.rest, t);
+    return { kind: "hutang", type: "receivable", amount: r.amount, date: r.date, rest: x.text, due: x.due };
+  }],
+  [/^(?:nabung|menabung|tabung)\b\s*(?:untuk|buat|ke)?\s*/i, (r) => ({ kind: "tabung", amount: r.amount, rest: r.rest })]
+];
 function parse(input, today) {
   const text = input.replace(/\s+/g, " ").trim(), low = text.toLowerCase();
   let m = text.match(/^\/start(?:@\w+)?(?:\s+([A-Za-z0-9_-]+))?$/i);
@@ -54,19 +81,33 @@ function parse(input, today) {
   if (/^\/?(saldo|cek saldo)(@\w+)?[?.!]*$/.test(low)) return { kind: "saldo" };
   if (/^\/?(batal|batalkan)(@\w+)?[.!]*$/.test(low)) return { kind: "batal" };
   if (/^\/?(bantuan|help|menu)(@\w+)?[?.!]*$/.test(low) || low.startsWith("/")) return { kind: "bantuan" };
-  m = text.match(/^(?:todo|tugas)\s*:\s*(.*)$/i);
-  if (m) return m[1] ? { kind: "todo", ...dueOf(m[1], today) } : { kind: "tanya", reason: "Tugasnya apa? Contoh: todo: kirim proposal besok" };
-  m = text.match(/^(?:ide|catatan)\s*:\s*(.*)$/i);
-  if (m) return m[1] ? { kind: "ide", text: m[1] } : { kind: "tanya", reason: "Idenya apa? Contoh: ide: konten reels" };
-  const hits = amounts(text), clear = hits.filter((h) => h.clear), big = hits.filter((h) => !h.clear && h.value >= 1e3), angka = (h) => h.raw.trim();
-  const pick = clear.length === 1 ? clear[0] : !clear.length && big.length === 1 ? big[0] : null;
-  const ragu = pick && (!pick.clear && (/^0|^\d{9,}/.test(angka(pick)) || pick.value < 1e4 && pick.value % 50 !== 0) || hits.some((h) => !h.clear && h.value >= 100 && h.index > pick.index && !text.slice(pick.index + pick.raw.length, h.index).trim()));
-  if (!pick || ragu || pick.value <= 0 || pick.value > 1e12) {
-    if (!hits.length) return { kind: "tanya", reason: 'Saya belum paham. Kirim nominalnya juga, contoh: makan siang 25rb. Ketik "bantuan" untuk contoh lain.' };
-    if (clear.length > 1 || big.length > 1) return { kind: "tanya", reason: "Ada lebih dari satu nominal. Kirim satu per satu, contoh: makan siang 25rb" };
-    return { kind: "tanya", reason: `Nominalnya belum jelas, belum saya catat. Maksudnya berapa? Contoh: ${ragu ? "25" : hits[0].raw.replace(/\D.*$/, "") || "25"}rb atau 25.000` };
+  if (/^\/?(?:daftar\s+)?(?:tugas|todo|to-?do)(?:\s+(?:saya|hari ini|apa saja))?[?.!]*$/.test(low)) return { kind: "daftar", apa: "tugas" };
+  if (/^\/?(?:daftar\s+)?(?:h?utang|piutang)(?:\s+(?:saya|piutang))?[?.!]*$/.test(low)) return { kind: "daftar", apa: "hutang" };
+  m = text.match(/^(?:todo|to-?do|tugas)\s*:?\s+(.+)$/i) ?? text.match(/^(?:todo|to-?do|tugas):(.+)$/i);
+  if (m) {
+    const t = dueOf(m[1], today), c = amounts(t.text).filter((h) => h.clear);
+    if (c.length !== 1) return { kind: "todo", ...t, amount: null };
+    const rest = (t.text.slice(0, c[0].index) + " " + t.text.slice(c[0].index + c[0].raw.length)).replace(/\s+/g, " ").trim();
+    return rest ? { kind: "todo", text: rest, due: t.due, amount: c[0].value } : { kind: "tanya", reason: "Tugasnya apa? Contoh: tugas bayar listrik 150rb besok" };
   }
-  let note = (text.slice(0, pick.index) + " " + text.slice(pick.index + pick.raw.length)).replace(/\s+/g, " ").trim(), type = "expense", date = today;
+  m = text.match(/^(?:selesai|beres|sudah)\s*:?\s+(.+)$/i);
+  if (m && !amounts(m[1]).some((h) => h.clear)) return { kind: "selesai", text: m[1] };
+  m = text.match(/^(?:ide|catatan)\s*:\s*(.*)$/i) ?? text.match(/^ide\s+(.+)$/i);
+  if (m) return m[1] ? { kind: "ide", text: m[1] } : { kind: "tanya", reason: "Idenya apa? Contoh: ide konten reels" };
+  const u = uang(text);
+  if ("reason" in u) return { kind: "tanya", reason: u.reason };
+  for (const [re, buat] of PERINTAH) {
+    const x = text.match(re);
+    if (!x) continue;
+    const k = uang(text.slice(x[0].length));
+    if ("reason" in k) return { kind: "tanya", reason: k.reason };
+    const lalu = /\s*\bkemarin\b/i;
+    return buat({ amount: k.amount, rest: k.rest.replace(lalu, "").trim(), date: lalu.test(k.rest) ? shift(today, -1) : today }, today);
+  }
+  return transaksi(u.amount, u.rest, today);
+}
+function transaksi(amount, isi, today) {
+  let note = isi, type = "expense", date = today;
   const lead = note.match(/^(\+|(?:masuk(?!\s+(?:angin|tol|parkir))|pemasukan|terima(?!\s+kasih)|dapat)\b)\s*/i), out = note.match(/^(-|(?:keluar|pengeluaran)\b)\s*/i);
   if (lead) {
     type = "income";
@@ -78,7 +119,7 @@ function parse(input, today) {
     note = note.replace(/\s*\bkemarin\b/i, "");
   }
   note = note.replace(/^[\s,:-]+|[\s,:-]+$/g, "").replace(/\s+/g, " ");
-  return { kind: "transaksi", type, amount: pick.value, note: note ? note[0].toUpperCase() + note.slice(1) : "", date };
+  return { kind: "transaksi", type, amount, note: note ? note[0].toUpperCase() + note.slice(1) : "", date };
 }
 var esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 var mentions = (text, name) => new RegExp(`(^|[^\\p{L}\\d])${esc(name.toLowerCase())}($|[^\\p{L}\\d])`, "u").test(text.toLowerCase());
@@ -119,7 +160,22 @@ function monthOf(day, calendar) {
 
 // supabase/functions/_shared/bot.ts
 var rp = (n) => (n < 0 ? "-" : "") + "Rp" + String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+$)/g, ".");
-var HELP = "Contoh pesan:\nmakan siang 25rb\nmasuk 500rb jualan\nbensin 20rb pakai Bank\ntodo: kirim proposal besok\nide: konten reels\nsaldo\nbatal (membatalkan catatan terakhir dari chat)";
+var HELP = `Contoh pesan:
+makan siang 25rb
+bensin 20rb pakai Bank
+buku 40rb kategori Kebutuhan
+masuk 500rb jualan
+tarik tunai 200rb dari Bank
+hutang ke Hasan 100rb
+nabung 50rb umrah
+tugas bayar listrik besok
+selesai bayar listrik
+ide konten reels
+
+saldo, tugas, dan hutang untuk melihat daftarnya
+batal untuk membatalkan yang terakhir
+
+Panduan lengkap: https://self-finance-tracker-two.vercel.app/panduan-telegram`;
 var EXPIRED = "Masa aktif akun Anda sudah habis. Buka aplikasi, menu Langganan, untuk memilih paket.";
 var DOWN = "Belum tersimpan karena ada gangguan. Coba kirim lagi sebentar lagi.";
 var kunci = globalThis.Deno?.env.get("TELEGRAM_BOT_TOKEN") ?? "sft-telegram";
@@ -127,6 +183,10 @@ async function idOf(user, update) {
   const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${kunci}:${user}:${update}`)))].map((x) => x.toString(16).padStart(2, "0")).join("");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
+var kapan = (d, today) => {
+  const n = Math.round((Date.parse(d) - Date.parse(today)) / 864e5);
+  return n === 0 ? "hari ini" : n === 1 ? "besok" : n < 0 ? `lewat ${-n} hari` : d.split("-").reverse().map(Number).join("/");
+};
 async function answer(db2, u, now = /* @__PURE__ */ new Date()) {
   const msg = u.message;
   if (!msg || msg.chat.type !== "private") return null;
@@ -172,34 +232,143 @@ ${open2.map((x) => `${x.name}: ${rp(Number(x.balance))}`).join("\n")}`;
   }
   if (!access.data) return EXPIRED;
   const id = await idOf(user, u.update_id);
+  const aksi = (jenis, isi = {}) => db2.rpc("_bot_aksi", { p_user: user, p_id: id, p_jenis: jenis, p: isi });
+  const ingat = (jenis) => db2.from("telegram_links").update({ last_transaction_id: id, last_kind: jenis }).eq("user_id", user);
+  const salah = (m) => /LANGGANAN_HABIS/.test(m) ? EXPIRED : /tidak cukup/.test(m) ? "Belum dicatat, saldo rekening itu tidak cukup." : /terkunci/.test(m) ? "Tabungan itu masih terkunci." : DOWN;
+  if (p.kind === "daftar") {
+    if (p.apa === "tugas") {
+      const { data: data2, error: error3 } = await db2.from("todos").select("text,due_date,amount").eq("user_id", user).not("is_completed", "is", true).order("due_date", { nullsFirst: false }).order("created_at").limit(15);
+      if (error3) return DOWN;
+      return data2.length ? `Tugas Anda:
+${data2.map((t2) => `- ${t2.text}${t2.amount ? ` ${rp(Number(t2.amount))}` : ""}${t2.due_date ? `, ${kapan(t2.due_date, today)}` : ""}`).join("\n")}
+
+Sudah beres? Balas: selesai ${data2[0].text}` : "Tidak ada tugas yang belum selesai.";
+    }
+    const { data, error: error2 } = await db2.from("debts").select("type,person_name,remaining_amount,due_date").eq("user_id", user).gt("remaining_amount", 0).order("due_date", { nullsFirst: false }).limit(20);
+    if (error2) return DOWN;
+    const baris = (t2) => data.filter((d) => d.type === t2).map((d) => `- ${d.person_name}: ${rp(Number(d.remaining_amount))}${d.due_date ? `, ${kapan(d.due_date, today)}` : ""}`).join("\n");
+    return data.length ? [baris("payable") && `Hutang Anda:
+${baris("payable")}`, baris("receivable") && `Piutang Anda:
+${baris("receivable")}`].filter(Boolean).join("\n\n") : "Tidak ada hutang atau piutang yang belum lunas.";
+  }
+  if (p.kind === "selesai") {
+    const { data, error: error2 } = await aksi("selesai", { text: p.text.slice(0, 200) });
+    if (error2) return salah(error2.message);
+    if (data.kosong) return `Tugas "${p.text}" tidak ditemukan. Ketik "tugas" untuk melihat daftarnya.`;
+    if (data.banyak) return `Ada beberapa yang mirip:
+${data.banyak.map((x) => "- " + x).join("\n")}
+
+Tulis namanya lebih lengkap.`;
+    return `Selesai: ${data.text}.${data.amount ? `
+
+Untuk mencatat pengeluarannya, kirim: ${data.text} ${rp(Number(data.amount))}` : ""}`;
+  }
   if (p.kind === "todo" || p.kind === "ide") {
-    const row = p.kind === "todo" ? { id, user_id: user, text: p.text.slice(0, 200), due_date: p.due } : { id, user_id: user, title: p.text.slice(0, 200) };
+    const row = p.kind === "todo" ? { id, user_id: user, text: p.text.slice(0, 200), due_date: p.due, ...p.amount ? { amount: p.amount } : {} } : { id, user_id: user, title: p.text.slice(0, 200) };
     const { error: error2 } = await db2.from(p.kind === "todo" ? "todos" : "ideas").upsert(row, { onConflict: "id", ignoreDuplicates: true });
     if (error2) return DOWN;
+    await ingat(p.kind);
     if (p.kind === "ide") return `Ide tersimpan: ${p.text}.`;
-    const n = p.due ? Math.round((Date.parse(p.due) - Date.parse(today)) / 864e5) : 0;
-    return `Tugas tersimpan: ${p.text}${p.due ? `, tenggat ${n === 0 ? "hari ini" : n === 1 ? "besok" : p.due.split("-").reverse().map(Number).join("/")}` : ""}.`;
+    return `Tugas tersimpan: ${p.text}${p.amount ? ` ${rp(p.amount)}` : ""}${p.due ? `, tenggat ${kapan(p.due, today)}` : ""}.`;
   }
   if (p.kind === "batal") {
-    if (!link.data.last_transaction_id) return "Tidak ada catatan dari chat yang bisa dibatalkan.";
-    const { error: error2 } = await db2.rpc("_delete_transaction", { p_user: user, p_id: link.data.last_transaction_id });
-    if (error2 && !/tidak ditemukan/.test(error2.message)) return DOWN;
-    await db2.from("telegram_links").update({ last_transaction_id: null }).eq("user_id", user);
-    return error2 ? "Catatan terakhir sudah tidak ada." : "Catatan terakhir dibatalkan. Saldo dikembalikan.";
+    const { data, error: error2 } = await aksi("batal");
+    if (error2) return /24 jam/.test(error2.message) ? "Setoran tabungan yang lebih dari 24 jam tidak bisa dibatalkan dari sini." : salah(error2.message);
+    if (data.kosong) return "Tidak ada catatan dari chat yang bisa dibatalkan.";
+    if (data.hilang) return "Catatan terakhir sudah tidak ada.";
+    return data.jenis === "todo" ? "Tugas terakhir dihapus." : data.jenis === "ide" ? "Ide terakhir dihapus." : "Catatan terakhir dibatalkan. Saldo dikembalikan.";
   }
   const [w, c, b] = await Promise.all([db2.from("wallet_accounts").select("id,name,kind,is_archived").eq("user_id", user).order("created_at"), db2.from("finance_categories").select("name").eq("user_id", user), db2.from("business_names").select("name").eq("user_id", user)]);
   if (w.error || c.error || b.error) return DOWN;
   const open = w.data.filter((x) => !x.is_archived);
   if (!open.length) return "Belum ada rekening. Buat dulu di aplikasi, lalu kirim lagi.";
-  const names = [...open].sort((x, y) => y.name.length - x.name.length), named = names.find((x) => mentions(p.note, x.name)), wallet = named ?? open.find((x) => x.kind === "cash") ?? open.find((x) => /^tunai$/i.test(x.name)) ?? open[0];
-  let note = p.note;
-  if (named) note = note.replace(new RegExp(`\\s*\\b(?:pakai|pake|dari|lewat|via|ke)\\s+${named.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\d])`, "iu"), "").trim();
-  const business = b.data.map((x) => x.name).sort((x, y) => y.length - x.length).find((x) => mentions(note, x)), category = business ? null : categoryOf(note, p.type, c.data.map((x) => x.name));
-  const { error } = await db2.rpc("_save_transaction", { p_user: user, p_id: id, p_date: p.date, p_type: p.type, p_amount: p.amount, p_wallet: wallet.id, p_category: category, p_business: business ?? null, p_notes: note, p_edit: false });
+  const names = [...open].sort((x, y) => y.name.length - x.name.length), tunai = open.find((x) => x.kind === "cash") ?? open.find((x) => /^tunai$/i.test(x.name)) ?? open[0], daftar = open.map((x) => x.name).join(", ");
+  const pola = (depan, nama) => new RegExp(`\\s*(?:^|\\b)(?:${depan})\\s+${nama.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\d])`, "iu");
+  const cabut = (teks, depan) => {
+    for (const x of names) {
+      const re = pola(depan, x.name);
+      if (re.test(teks)) return [teks.replace(re, "").replace(/\s+/g, " ").trim(), x];
+    }
+    return [teks, void 0];
+  };
+  let t = p;
+  if (p.kind === "pindah") {
+    let [sisa, ke] = p.tunai ? [p.rest, tunai] : cabut(p.rest, "ke"), dari;
+    [sisa, dari] = cabut(sisa, "dari|pakai|pake|lewat|via");
+    if (!ke) ke = names.find((x) => x.id !== dari?.id && mentions(sisa, x.name));
+    if (p.tunai && !dari) {
+      dari = names.find((x) => x.id !== ke?.id && mentions(sisa, x.name));
+      const bank = open.filter((x) => x.kind === "bank");
+      if (!dari && bank.length === 1) dari = bank[0];
+    }
+    if (dari && ke && dari.id !== ke.id) {
+      const { error: error2 } = await aksi("pindah", { wallet: dari.id, to: ke.id, amount: p.amount, date: p.date });
+      if (error2) return salah(error2.message);
+      return `Saldo dipindah: ${rp(p.amount)} dari ${dari.name} ke ${ke.name}. Tidak dihitung sebagai pengeluaran.
+
+Salah catat? Balas: batal`;
+    }
+    if (!p.longgar) return `Dari rekening mana ke mana? Contoh: ${p.tunai ? "tarik tunai 200rb dari" : "pindah 100rb dari"} ${(open.find((x) => x.id !== tunai.id) ?? open[0]).name}${p.tunai ? "" : " ke " + tunai.name}
+
+Rekening Anda: ${daftar}`;
+    t = transaksi(p.amount, msg.text.replace(/\s+/g, " ").trim().replace(/\s*(rp\.?\s*)?\d[\d.,]*\s*(ribu|rb|k|juta|jt)?(?![\p{L}\d])/iu, ""), today);
+  }
+  if (p.kind === "hutang" || p.kind === "bayar") {
+    const aku = p.type === "payable", masuk = p.kind === "hutang" === aku;
+    let [orang, rek] = cabut(p.rest, "pakai|pake|dari|lewat|via|ke|masuk ke|masuk");
+    orang = orang.replace(/^[\s,:-]+|[\s,:-]+$/g, "");
+    orang = orang && orang[0].toUpperCase() + orang.slice(1);
+    if (!orang) return `${p.kind === "hutang" ? "Dengan siapa" : "Kepada siapa"}? Contoh: ${p.kind === "bayar" ? aku ? "bayar hutang Hasan 50rb" : "terima piutang Umar 50rb" : aku ? "hutang ke Hasan 100rb" : "piutang Umar 100rb"}`;
+    if (p.kind === "hutang") {
+      const { error: error3 } = await aksi("hutang", { type: p.type, person: orang, amount: p.amount, wallet: rek?.id ?? null, due: p.due, date: p.date });
+      if (error3) return salah(error3.message);
+      return `${aku ? "Hutang ke" : "Piutang"} ${orang} tercatat: ${rp(p.amount)}${p.due ? `, jatuh tempo ${kapan(p.due, today)}` : ""}. ${rek ? `Uangnya ${masuk ? "masuk ke" : "keluar dari"} ${rek.name}.` : `Saldo tidak berubah. Bila uangnya ${masuk ? "masuk ke" : "diambil dari"} rekening, tambahkan "${masuk ? "ke" : "dari"} ${tunai.name}".`}
+
+Salah catat? Balas: batal`;
+    }
+    rek ??= tunai;
+    const { data, error: error2 } = await aksi("bayar", { type: p.type, person: orang, amount: p.amount, wallet: rek.id, date: p.date });
+    if (error2) return salah(error2.message);
+    if (data.kosong) return `Tidak ada ${aku ? "hutang ke" : "piutang dari"} ${orang} yang belum lunas. Ketik "hutang" untuk melihat daftarnya.`;
+    if (data.lebih) return `Sisa ${aku ? "hutang ke" : "piutang"} ${data.person} hanya ${rp(Number(data.lebih))}. Belum dicatat.`;
+    if (data.person === void 0) return "Pembayaran itu sudah tercatat.";
+    return `${aku ? "Pembayaran hutang ke" : "Pembayaran piutang dari"} ${data.person} tercatat: ${rp(p.amount)}, ${aku ? "dari" : "ke"} ${rek.name}. ${Number(data.sisa) > 0 ? `Sisa ${rp(Number(data.sisa))}.` : "Lunas, alhamdulillah."}
+
+Salah catat? Balas: batal`;
+  }
+  if (p.kind === "tabung") {
+    const g = await db2.from("goals").select("id,name").eq("user_id", user).order("created_at");
+    if (g.error) return DOWN;
+    if (!g.data.length) return "Belum ada tabungan. Buat dulu di aplikasi, menu Tabungan.";
+    const [sisa, rek] = cabut(p.rest, "dari|pakai|pake|lewat|via"), tujuan = g.data.sort((x, y) => y.name.length - x.name.length).find((x) => mentions(sisa, x.name) || sisa.length >= 3 && mentions(x.name, sisa)) ?? (g.data.length === 1 && !sisa ? g.data[0] : null);
+    if (!tujuan) return `Untuk tabungan yang mana? Contoh: nabung 50rb ${g.data[0].name}
+
+Tabungan Anda: ${g.data.map((x) => x.name).join(", ")}`;
+    const { error: error2 } = await aksi("tabung", { goal: tujuan.id, wallet: (rek ?? tunai).id, amount: p.amount });
+    if (error2) return salah(error2.message);
+    return `Masuk tabungan ${tujuan.name}: ${rp(p.amount)} dari ${(rek ?? tunai).name}. Uangnya sudah terpisah dari saldo.
+
+Salah catat? Balas: batal`;
+  }
+  if (t.kind !== "transaksi") return DOWN;
+  const cats = [...new Set(c.data.map((x) => x.name))], named = names.find((x) => mentions(t.note, x.name)), wallet = named ?? tunai;
+  let note = named ? cabut(t.note, "pakai|pake|dari|lewat|via|ke")[0] : t.note;
+  const minta = note.match(/\s*(?:^|\b)(?:kategori|budget|anggaran)\s+(.+)$/i);
+  let pilihan;
+  if (minta && t.type === "expense") {
+    pilihan = [...cats].sort((x, y) => y.length - x.length).find((x) => minta[1].toLowerCase().startsWith(x.toLowerCase()));
+    if (!pilihan) return `Kategori "${minta[1]}" belum ada, belum saya catat.
+
+Kategori Anda: ${cats.join(", ")}`;
+    note = note.replace(minta[0], " " + minta[1].slice(pilihan.length)).replace(/\s+/g, " ").trim();
+  }
+  const business = b.data.map((x) => x.name).sort((x, y) => y.length - x.length).find((x) => mentions(note, x)), category = business && !pilihan ? null : pilihan ?? categoryOf(note, t.type, cats);
+  const { error } = await db2.rpc("_save_transaction", { p_user: user, p_id: id, p_date: t.date, p_type: t.type, p_amount: t.amount, p_wallet: wallet.id, p_category: category, p_business: category ? null : business ?? null, p_notes: note, p_edit: false });
   if (error) return /LANGGANAN_HABIS/.test(error.message) ? EXPIRED : DOWN;
-  await db2.from("telegram_links").update({ last_transaction_id: id }).eq("user_id", user);
-  const rest = p.type === "expense" && category ? left(await budgets(category), category + " ") : "";
-  return `Tercatat sebagai ${p.type === "income" ? "pemasukan" : "pengeluaran"}${p.date === today ? "" : " kemarin"}: ${note ? note + ", " : ""}${rp(p.amount)}. ${business ? "Bisnis " + business : "Kategori " + category}, rekening ${wallet.name}.${rest}
+  await ingat("transaksi");
+  const gaji = category === "Gaji" ? await aksi("gaji") : null, disisihkan = Number(gaji?.data?.tabung ?? 0);
+  const rest = t.type === "expense" && category ? left(await budgets(category), category + " ") : "";
+  return `Tercatat sebagai ${t.type === "income" ? "pemasukan" : "pengeluaran"}${t.date === today ? "" : " kemarin"}: ${note ? note + ", " : ""}${rp(t.amount)}. ${category ? "Kategori " + category : "Bisnis " + business}, rekening ${wallet.name}.${rest}${disisihkan > 0 ? ` ${rp(disisihkan)} otomatis masuk tabungan.` : ""}
 
 Salah catat? Balas: batal`;
 }

@@ -47,7 +47,7 @@ export function Lainnya() {
           {item('/hutang', 'Hutang dan piutang', soon ? `${soon} perlu diperhatikan` : live.length ? `${live.length} masih berjalan` : 'Tidak ada yang berjalan')}
           {item('/laporan', 'Laporan', 'Ringkasan dan ekspor')}
           {item('/budget', 'Budget dan kategori', budget ? `${rp(budget)} untuk ${d.period.label}` : 'Belum diatur')}
-          {d.extra && <>{item('/berulang', 'Transaksi berulang', d.recurring.length ? `${d.recurring.filter((x) => x.is_active).length} aktif` : 'Gaji, kos, dan langganan')}{item('/target', 'Target tabungan', 'Pantau tabungan sampai tercapai')}{item('/impor', 'Impor dari Excel', 'Pindahkan catatan lama')}</>}
+          {d.extra && <>{item('/berulang', 'Transaksi berulang', d.recurring.length ? `${d.recurring.filter((x) => x.is_active).length} aktif` : 'Gaji, kos, dan langganan')}{d.plus && item('/tabungan', 'Tabungan', 'Terpisah dari saldo harian')}{item('/impor', 'Impor dari Excel', 'Pindahkan catatan lama')}</>}
           {item('/bisnis', 'Bisnis', d.businesses.length ? d.businesses.slice(0, 3).map((b) => b.name).join(', ') : 'Belum ada bisnis')}
         </div></section>
         <section><h2 className="mb-1.5 px-1 text-sm text-muted">Akun</h2><div className="card">
@@ -88,7 +88,7 @@ export function Telegram() {
           </Card>
           <Do className="btn-danger" confirm="Putuskan Telegram? Anda tidak bisa mencatat lewat chat sampai dihubungkan lagi." run={async () => { const { error } = await supabase.from('telegram_links').delete().eq('user_id', uid); if (error) toast(errorText(error), true); else { set({ link: null }); toast('Telegram diputuskan.'); } }}>Putuskan Telegram</Do>
         </div>
-        <Card title="Contoh pesan">{[['Makan siang 25rb', 'Mencatat pengeluaran'], ['masuk 500rb jualan', 'Mencatat pemasukan'], ['todo: kirim proposal besok', 'Menambah tugas'], ['ide: konten reels', 'Menyimpan ide'], ['saldo', 'Melihat saldo dan sisa budget'], ['batal', 'Membatalkan catatan terakhir dari chat']].map(([a, b]) => <Row key={a} title={a} sub={b} />)}</Card>
+        <Card title="Contoh pesan">{[['makan siang 25rb', 'Mencatat pengeluaran'], ['bensin 20rb pakai Bank', 'Memilih rekening'], ['beli buku 40rb kategori Kebutuhan', 'Memilih budget atau kategori'], ['tugas kirim laporan besok', 'Menambah tugas'], ['saldo', 'Melihat saldo dan sisa budget'], ['batal', 'Membatalkan catatan terakhir dari chat']].map(([a, b]) => <Row key={a} title={a} sub={b} />)}<Link to="/panduan-telegram" className="btn-2 mt-2 w-full">Lihat semua contoh pesan</Link></Card>
       </Grid>
     </Page>
   );
@@ -100,7 +100,7 @@ export function Telegram() {
           {bot ? <><p className="text-body">Tekan tombol di bawah, lalu tekan Start di Telegram. Akun langsung terhubung.</p>
             {failed ? <p role="alert" className="text-down">Tautan belum bisa dibuat. Muat ulang halaman ini.</p> : <a href={code ? `https://t.me/${bot}?start=${code}` : undefined} aria-disabled={!code} target="_blank" rel="noopener noreferrer" onClick={() => setWaiting(true)} className="btn">Hubungkan Telegram</a>}
             {waiting && <p role="status" className="muted">Menunggu Anda menekan Start di Telegram…</p>}
-            <p className="muted">Bot resmi: @{bot}. Bila nominal tidak jelas, bot bertanya dulu sebelum mencatat.</p></>
+            <p className="muted">Bot resmi: @{bot}. Bila nominal tidak jelas, bot bertanya dulu sebelum mencatat.</p><Link to="/panduan-telegram" className="btn-text self-start">Lihat semua contoh pesan</Link></>
             : <p className="text-body">Bot Telegram sedang disiapkan. Sementara ini, catat langsung dari aplikasi.</p>}
         </div>
         <ChatSample />

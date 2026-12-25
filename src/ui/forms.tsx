@@ -2,13 +2,15 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { errorText, fetchAll, rpc, supabase } from '../lib/supabase.ts';
 import { newId, rp } from '../lib/format.ts';
 import { today } from '../lib/dates.ts';
-import type { Routine } from '../lib/routines.ts';
+import { isLocked } from '../lib/tabungan.ts';
+import { isDue, logDate, type Routine } from '../lib/routines.ts';
 import { kirimFoto, lihatFoto } from '../lib/gambar.ts';
 import type { Debt, Goal, Idea, Recurring, Todo, Transaction } from '../types.ts';
 import { useAuth } from '../state/auth.tsx';
 import { useData } from '../state/data.tsx';
 import { useToast } from '../state/toast.tsx';
-import { Amount, Field, Icon, Loading, Pick, Row, Seg, Toggle, Two } from './kit.tsx';
+import { Amount, Field, Icon, Loading, MoneyField, Pick, Row, Seg, Toggle, Two } from './kit.tsx';
+import { Lembar } from './lembar.tsx';
 import { useForm } from './shell.tsx';
 
 export function Sheet({ title, submit, onSubmit, onClose, danger, children }: { title: string; submit: string; onSubmit: () => Promise<string | void>; onClose: () => void; danger?: { text: string; ask: string; run: () => Promise<string | void> }; children: ReactNode }) {
@@ -51,11 +53,12 @@ export function Forms() {
     case 'pindah': return <MoveForm key={k} />;
     case 'rekening': return <WalletForm key={k} />;
     case 'berulang': return <RecurringForm key={k} />;
-    case 'target': return f.id ? <Load key={k} id={f.id} table="goals" render={(g: Goal) => <GoalForm old={g} />} /> : <GoalForm key={k} />;
-    case 'target-isi': return <Load key={k} id={f.id!} table="goals" render={(g: Goal) => <GoalFill goal={g} />} />;
+    case 'tabungan': return f.id ? <Load key={k} id={f.id} table="goals" render={(g: Goal) => <GoalForm old={g} />} /> : <GoalForm key={k} />;
+    case 'tabungan-isi': return <Load key={k} id={f.id!} table="goals" render={(g: Goal) => <GoalFill goal={g} />} />;
     case 'hutang': return <DebtForm key={k} />;
     case 'bayar': return <PayForm key={k} />;
-    case 'tugas': return <TaskForm key={k} />;
+    case 'tugas': return f.get('arah') ? <Load key={k + f.get('arah')} id={f.get('arah')!} table="ideas" render={(i: Idea) => <TaskForm dari={i} />} /> : <TaskForm key={k} />;
+    case 'catat-tugas': return <Load key={k} id={f.id!} table="todos" render={(t: Todo) => <CatatTugas todo={t} />} />;
     case 'rutinitas-ubah': return <Load key={k} id={f.id!} table="routines" render={(r: Routine) => <TaskForm routine={r} />} />;
     case 'tugas-ubah': return <Load key={k} id={f.id!} table="todos" render={(t: Todo) => <TaskForm todo={t} />} />;
     case 'ide-ubah': return <Load key={k} id={f.id!} table="ideas" render={(t: Idea) => <TaskForm idea={t} />} />;
@@ -170,36 +173,59 @@ function RecurringForm() {
 }
 
 function GoalForm({ old }: { old?: Goal }) {
-  const f = useForm(), d = useData(), { session } = useAuth();
-  const [name, setName] = useState(old?.name ?? ''), [target, setTarget] = useState(old ? String(old.target) : ''), [saved, setSaved] = useState(''), [due, setDue] = useState(old?.due_date ?? '');
+  const f = useForm(), d = useData(), { session } = useAuth(); const wallets = d.wallets.filter((w) => !w.is_archived || w.id === old?.auto_wallet);
+  const [name, setName] = useState(old?.name ?? ''), [target, setTarget] = useState(old?.target ? String(old.target) : ''), [saved, setSaved] = useState(''), [due, setDue] = useState(old?.due_date ?? '');
+  const [lock, setLock] = useState<'' | 'tanggal' | 'target'>(old?.lock_target ? 'target' : old?.locked_until && old.locked_until > today() ? 'tanggal' : ''), [until, setUntil] = useState(old?.locked_until ?? '');
+  const [auto, setAuto] = useState<'' | 'weekly' | 'monthly' | 'salary'>(old?.auto ?? ''), [amount, setAmount] = useState(old?.auto_amount ? String(old.auto_amount) : ''), [percent, setPercent] = useState(String(old?.auto_percent ?? 10)), [next, setNext] = useState(old?.auto_next ?? today()), [wallet, setWallet] = useState(old?.auto_wallet ?? d.open[0]?.id ?? '');
+  const locked = !!old && isLocked(old), back = d.open.find((w) => w.id === old?.auto_wallet) ?? d.open[0];
   return (
-    <Sheet title={old ? 'Ubah target' : 'Tambah target'} submit="Simpan" onClose={f.close}
-      danger={old && { text: 'Hapus target', ask: `Hapus target ${old.name}?`, run: async () => { const { error } = await supabase.from('goals').delete().eq('id', old.id); if (error) throw error; await d.reload(); return 'Target dihapus.'; } }}
+    <Sheet title={old ? 'Ubah tabungan' : 'Tambah tabungan'} submit="Simpan" onClose={f.close}
+      danger={old && !locked ? { text: 'Tutup tabungan', ask: old.saved > 0 ? `Tutup ${old.name}? Uangnya kembali ke rekening ${back?.name}.` : `Hapus tabungan ${old.name}?`, run: async () => { await rpc('delete_goal', { p_id: old.id, p_wallet: back?.id ?? null }); await d.reload(); return 'Tabungan ditutup.'; } } : undefined}
       onSubmit={async () => {
-        need(name.trim(), 'Isi nama lebih dulu.'); need(Number(target) > 0, 'Isi jumlah target lebih dulu.');
-        const row = { name: name.trim(), target: Number(target), due_date: due || null };
+        need(name.trim(), 'Isi nama lebih dulu.'); need(lock !== 'target' || Number(target) > 0, 'Isi jumlah target supaya bisa dikunci sampai tercapai.'); need(lock !== 'tanggal' || until > today(), 'Pilih tanggal buka kunci setelah hari ini.');
+        need(!auto || auto === 'salary' || Number(amount) > 0, 'Isi jumlah setoran otomatis.'); need(!auto || auto === 'salary' || (next && wallet), 'Pilih tanggal dan rekening setoran.'); need(auto !== 'salary' || (Number(percent) >= 1 && Number(percent) <= 100), 'Isi persentase 1 sampai 100.');
+        const row = { name: name.trim(), target: Number(target) || null, due_date: due || null, lock_target: lock === 'target', locked_until: lock === 'tanggal' ? until : null, auto: auto || null, auto_amount: auto && auto !== 'salary' ? Number(amount) : null, auto_percent: auto === 'salary' ? Number(percent) : null, auto_next: auto && auto !== 'salary' ? next : null, auto_anchor: old && old.auto_next === next ? old.auto_anchor : Number(next.slice(8)) || 1, auto_wallet: auto && auto !== 'salary' ? wallet : null };
+        if (locked && !isLocked({ ...old, ...row })) need(window.confirm(`Buka kunci ${old.name} sebelum waktunya?`), 'Kunci tidak jadi dibuka.');
         const { error } = old ? await supabase.from('goals').update(row).eq('id', old.id).select().single() : await supabase.from('goals').insert({ ...row, saved: Number(saved || 0), user_id: session!.user.id }); if (error) throw error;
+        if (row.auto_next && row.auto_next <= today()) await rpc('run_recurring', {}).catch(() => {});
         await d.reload(); return 'Tersimpan.';
       }}>
       <Field label="Untuk apa" value={name} maxLength={80} placeholder="Contoh: Dana darurat" autoFocus={!old} onChange={(e) => setName(e.target.value)} />
-      <Amount label="Jumlah target" value={target} onChange={setTarget} />
-      {!old && <Amount label="Sudah terkumpul" value={saved} onChange={setSaved} />}
-      <Field label="Ingin tercapai pada" type="date" value={due} hint="Boleh dikosongkan" onChange={(e) => setDue(e.target.value)} />
+      <Amount label="Target, boleh dikosongkan" value={target} onChange={setTarget} />
+      {Number(target) > 0 && <Field label="Ingin tercapai pada" type="date" value={due} hint="Boleh dikosongkan" onChange={(e) => setDue(e.target.value)} />}
+      {!old && <div className="flex flex-col gap-1.5"><Amount label="Sudah terkumpul di tempat lain" value={saved} onChange={setSaved} /><Note>Isi hanya bila uangnya belum termasuk saldo rekening Anda. Selain itu, simpan dulu lalu tekan Setor.</Note></div>}
+      <Seg label="Setor otomatis" value={auto} onChange={setAuto} options={[['', 'Tidak'], ['weekly', 'Pekanan'], ['monthly', 'Bulanan'], ['salary', 'Dari gaji']]} title="Setor otomatis" />
+      {auto === 'salary' && <Field label="Persen dari setiap gaji" type="number" min={1} max={100} value={percent} hint="Disisihkan saat Anda mencatat pemasukan berkategori Gaji" onChange={(e) => setPercent(e.target.value)} />}
+      {(auto === 'weekly' || auto === 'monthly') && <><Amount label="Jumlah setoran" value={amount} onChange={setAmount} /><Two><Pick label="Dari rekening" value={wallet} onChange={setWallet} options={wallets.map((w) => [w.id, w.name])} /><Field label={old?.auto_next ? 'Berikutnya' : 'Mulai'} type="date" value={next} onChange={(e) => setNext(e.target.value)} /></Two></>}
+      <Seg label="Kunci tabungan" value={lock} onChange={setLock} options={[['', 'Tidak'], ['tanggal', 'Sampai tanggal'], ['target', 'Sampai target']]} title="Kunci" />
+      {lock === 'tanggal' && <Field label="Terkunci sampai" type="date" value={until} min={today()} onChange={(e) => setUntil(e.target.value)} />}
+      {lock && <Note>Selama terkunci, tabungan bisa diisi tetapi tidak bisa diambil.</Note>}
     </Sheet>
   );
 }
 function GoalFill({ goal }: { goal: Goal }) {
-  const f = useForm(), d = useData(); const [way, setWay] = useState<'isi' | 'ambil'>('isi'), [amount, setAmount] = useState(''); const n = goal.saved + (way === 'isi' ? 1 : -1) * Number(amount || 0);
+  const f = useForm(), d = useData(); const ambil = f.get('arah') === 'ambil', [id] = useState(newId);
+  const last = localStorage.getItem('sft_rekening'), [amount, setAmount] = useState(''), [wallet, setWallet] = useState(d.open.find((w) => w.id === last)?.id ?? d.open[0]?.id ?? ''); const w = d.open.find((x) => x.id === wallet), n = Number(amount || 0), after = (w?.balance ?? 0) + (ambil ? n : -n);
   return (
-    <Sheet title={goal.name} submit={way === 'isi' ? 'Tambahkan' : 'Kurangi'} onClose={f.close} onSubmit={async () => {
-      need(Number(amount) > 0, 'Isi nominal lebih dulu.'); need(n >= 0, `Yang terkumpul baru ${rp(goal.saved)}.`);
-      const s = await rpc<number>('adjust_goal', { p_id: goal.id, p_amount: (way === 'isi' ? 1 : -1) * Number(amount) }); await d.reload(); return s >= goal.target ? 'Target tercapai, alhamdulillah.' : 'Tersimpan.';
+    <Sheet title={`${ambil ? 'Ambil dari' : 'Setor ke'} ${goal.name}`} submit={ambil ? 'Ambil' : 'Setor'} onClose={f.close} onSubmit={async () => {
+      need(n > 0, 'Isi nominal lebih dulu.'); need(w, 'Pilih rekening lebih dulu.'); need(ambil || after >= 0, `Saldo ${w!.name} hanya ${rp(w!.balance)}.`); need(!ambil || n <= goal.saved, `Yang terkumpul baru ${rp(goal.saved)}.`);
+      const s = await rpc<number>('goal_move', { p_id: id, p_goal: goal.id, p_wallet: wallet, p_amount: ambil ? -n : n }); await d.reload(); return !ambil && goal.target && s >= goal.target ? 'Target tercapai, alhamdulillah.' : ambil ? `Kembali ke ${w!.name}.` : 'Masuk tabungan.';
     }}>
-      <Seg label="Isi atau ambil" value={way} onChange={setWay} options={[['isi', 'Isi tabungan'], ['ambil', 'Ambil']]} />
       <Amount label="Nominal" value={amount} onChange={setAmount} autoFocus />
-      <div className="rounded-2xl bg-inset px-4 py-1"><Row title="Terkumpul setelah ini" sub={`dari ${rp(goal.target)}`} right={rp(Math.max(0, n))} /></div>
+      {!d.open.length && <NoWallet />}
+      <Pick label={ambil ? 'Masuk ke rekening' : 'Dari rekening'} value={wallet} onChange={setWallet} options={d.open.map((x) => [x.id, x.name])} />
+      {w && <div className="rounded-2xl bg-inset px-4 py-1"><Row title={`Saldo ${w.name} setelah ini`} right={<span className={after < 0 ? 'text-down' : ''}>{rp(after)}</span>} /></div>}
+      <Note>{ambil ? 'Uangnya kembali ke saldo dan bisa dipakai lagi.' : 'Uangnya keluar dari saldo dan tidak dihitung sebagai pengeluaran.'}</Note>
     </Sheet>
   );
+}
+
+/** Pengingat saat mencocokkan saldo: sebagian uang mungkin sudah dipisahkan ke tabungan. */
+function Disisihkan({ id, balance }: { id: string; balance: number }) {
+  const [n, setN] = useState(0), [show, setShow] = useState(false);
+  useEffect(() => { fetchAll<{ amount: number }>((a, b) => supabase.from('goal_moves').select('amount').eq('wallet_account_id', id).order('id').range(a, b)).then((r) => setN(r.reduce((t, x) => t + Number(x.amount), 0)), () => {}); }, [id]);
+  if (n <= 0) return null;
+  return <div className="rounded-2xl bg-inset px-4 py-3 text-sm text-body">Sebagian uang dari rekening ini sudah dipisahkan ke tabungan. {show ? <>Jumlahnya {rp(n)}. Bila uangnya masih di tempat yang sama, saldo di sana sekitar <strong className="text-ink">{rp(balance + n)}</strong>.</> : <button type="button" className="min-h-[32px] font-semibold text-link" onClick={() => setShow(true)}>Lihat jumlahnya</button>}</div>;
 }
 
 function MoveForm() {
@@ -242,6 +268,7 @@ function WalletForm() {
       <Field label="Nama rekening" value={name} maxLength={60} placeholder="Contoh: Tabungan" onChange={(e) => setName(e.target.value)} />
       <Seg label="Jenis rekening" value={kind} onChange={setKind} options={KINDS} />
       <Amount label={old ? 'Saldo sebenarnya sekarang' : 'Saldo sekarang'} value={balance} onChange={(v) => { setBalance(v); setTouched(true); }} />
+      {old && d.plus && <Disisihkan id={old.id} balance={old.balance} />}
       <Note>{old ? 'Ubah saldo hanya bila angkanya tidak cocok dengan uang Anda. Selisihnya dicatat sebagai penyesuaian, bukan pemasukan atau pengeluaran.' : 'Saldo awal dicatat sebagai titik mulai, bukan pemasukan.'}</Note>
     </Sheet>
   );
@@ -294,40 +321,73 @@ function PayForm() {
 }
 
 const DAYS: [number, string][] = [[1, 'Sen'], [2, 'Sel'], [3, 'Rab'], [4, 'Kam'], [5, 'Jum'], [6, 'Sab'], [0, 'Ahd']];
-function TaskForm({ routine, todo, idea }: { routine?: Routine; todo?: Todo; idea?: Idea }) {
+/** Setelah tugas bernominal dicentang: catat pengeluarannya sekali tekan. */
+function CatatTugas({ todo }: { todo: Todo }) {
+  const f = useForm(), d = useData(), toast = useToast(), [id] = useState(newId), [busy, setBusy] = useState(false);
+  const [category, setCategory] = useState(''), [wallet, setWallet] = useState(d.open.find((w) => w.id === localStorage.getItem('sft_rekening'))?.id ?? d.open[0]?.id ?? '');
+  const cats = d.categories.map((c) => c.name);
+  // Kategori dan rekening mengikuti catatan terakhir dengan nama yang sama, bila ada.
+  useEffect(() => { let on = true; supabase.from('transactions').select('category,wallet_account_id').eq('kind', 'personal').eq('type', 'expense').ilike('notes', todo.text.replace(/[%_\\]/g, '\\$&')).order('created_at', { ascending: false }).limit(1).maybeSingle().then(({ data }) => {
+    if (!on) return; const c = data?.category as string | undefined; setCategory((x) => x || (c && cats.includes(c) ? c : cats.find((n) => /butuh|tagih/i.test(n)) ?? cats[0] ?? '')); if (data && d.open.some((w) => w.id === data.wallet_account_id)) setWallet(data.wallet_account_id as string); }); return () => { on = false; }; }, []); // eslint-disable-line
+  const save = async () => { setBusy(true); try { await rpc('save_transaction', { p_id: id, p_date: today(), p_type: 'expense', p_amount: todo.amount, p_wallet: wallet, p_category: category, p_business: null, p_notes: todo.text, p_edit: false }); localStorage.setItem('sft_rekening', wallet); await d.reload(); f.close(); toast('Pengeluaran tercatat.'); } catch (e) { toast(errorText(e), true); setBusy(false); } };
+  return (
+    <Lembar title={`Catat ${todo.text}?`} sub="Tugasnya sudah ditandai selesai." onClose={f.close}>
+      <div className="rounded-[18px] bg-card px-4 py-1.5"><Row title="Pengeluaran" right={rp(todo.amount ?? 0)} /></div>
+      {d.open.length ? <Two><Pick label="Kategori" value={category} onChange={setCategory} options={cats} /><Pick label="Rekening" value={wallet} onChange={setWallet} options={d.open.map((w) => [w.id, w.name])} /></Two> : <NoWallet />}
+      <button type="button" className="btn mt-1" disabled={busy || !wallet || !category} onClick={() => void save()}>{busy ? 'Menyimpan…' : 'Catat pengeluaran'}</button><button type="button" className="btn-2" onClick={f.close}>Tidak perlu</button>
+    </Lembar>
+  );
+}
+
+function TaskForm({ routine, todo, idea, dari }: { routine?: Routine; todo?: Todo; idea?: Idea; dari?: Idea }) {
   const f = useForm(), d = useData(), { session } = useAuth();
+  const [target, setTarget] = useState(routine?.target ? String(routine.target) : ''), [unit, setUnit] = useState(routine?.unit ?? ''), [nominal, setNominal] = useState(todo?.amount ? String(todo.amount) : '');
+  // Kemajuan hari ini hanya untuk rutinitas yang memang berlaku hari ini.
+  const kini = !!routine && d.plus && isDue(routine, today()), [awal, setAwal] = useState<{ n: number; off: boolean } | null>(null), [n, setN] = useState(0), [off, setOff] = useState(false);
+  useEffect(() => { if (!kini) return; const ld = logDate(routine!, today()); Promise.all([supabase.from('routine_logs').select('log_date').eq('routine_id', routine!.id).eq('log_date', ld).maybeSingle(), supabase.from('routine_progress').select('amount,skipped').eq('routine_id', routine!.id).eq('log_date', ld).maybeSingle()]).then(([l, p]) => { if (l.error || p.error) return; const a = l.data ? routine!.target ?? 1 : p.data?.amount ?? 0, b = !!p.data?.skipped; setAwal({ n: a, off: b }); setN(a); setOff(b); }, () => {}); }, []); // eslint-disable-line
   const old = routine ?? todo ?? idea;
   const start = (f.get('jenis') ?? 'rutinitas') as 'rutinitas' | 'tugas' | 'ide';
   const [kind, setKind] = useState(routine ? 'rutinitas' : todo ? 'tugas' : idea ? 'ide' : start);
-  const [name, setName] = useState(routine?.name ?? todo?.text ?? idea?.title ?? '');
+  const [name, setName] = useState(routine?.name ?? todo?.text ?? idea?.title ?? dari?.title ?? '');
   const [freq, setFreq] = useState<Routine['frequency']>(routine?.frequency ?? 'daily');
   const [days, setDays] = useState<number[]>(routine?.days ?? []); const [dom, setDom] = useState(routine?.day_of_month ? String(routine.day_of_month) : '');
   const [time, setTime] = useState(routine?.time?.slice(0, 5) ?? ''); const [remind, setRemind] = useState(routine?.remind ?? true);
   const [due, setDue] = useState(todo?.due_date ?? ''); const [desc, setDesc] = useState(idea?.description ?? ''); const [agenda, setAgenda] = useState(todo?.agenda ?? '');
   const table = kind === 'rutinitas' ? 'routines' : kind === 'tugas' ? 'todos' : 'ideas';
   return (
-    <Sheet title={old ? `Ubah ${kind}` : 'Tambah rutinitas atau tugas'} submit="Simpan" onClose={f.close}
+    <Sheet title={`${old ? 'Ubah' : 'Tambah'} ${kind}`} submit="Simpan" onClose={f.close}
       danger={old && { text: `Hapus ${kind}`, ask: kind === 'rutinitas' ? 'Hapus rutinitas ini beserta riwayat centangnya?' : `Hapus ${kind} ini?`, run: async () => { const { error } = await supabase.from(table).delete().eq('id', old.id); if (error) throw error; await d.reload(); return 'Dihapus.'; } }}
       onSubmit={async () => {
         need(name.trim(), 'Isi nama lebih dulu.');
         const user_id = session!.user.id;
-        const row = kind === 'rutinitas' ? { name: name.trim(), frequency: freq, days: freq === 'monthly' || !days.length || days.length === 7 ? null : days, day_of_month: freq === 'monthly' && dom ? Math.min(31, Math.max(1, Number(dom))) : null, time: time || null, remind, is_active: true }
-          : kind === 'tugas' ? { text: name.trim(), due_date: due || null, agenda: agenda.trim() || null } : { title: name.trim(), description: desc.trim() || null };
+        const row = kind === 'rutinitas' ? { name: name.trim(), frequency: freq, days: freq === 'monthly' || !days.length || days.length === 7 ? null : days, day_of_month: freq === 'monthly' && dom ? Math.min(31, Math.max(1, Number(dom))) : null, time: time || null, remind, is_active: true, ...(d.plus ? { target: Number(target) > 1 ? Math.min(1000, Number(target)) : null, unit: Number(target) > 1 && unit.trim() ? unit.trim() : null } : {}) }
+          : kind === 'tugas' ? { text: name.trim(), due_date: due || null, agenda: agenda.trim() || null, ...(d.plus ? { amount: Number(nominal) || null } : {}) } : { title: name.trim(), description: desc.trim() || null };
         const { error } = old ? await supabase.from(table).update(row).eq('id', old.id).select().single() : await supabase.from(table).insert({ ...row, user_id });
         if (error) throw error;
+        if (kini && awal) {
+          const p = { p_id: routine!.id, p_date: logDate(routine!, today()) };
+          if (off !== awal.off) await rpc('routine_skip', { ...p, p_on: off });
+          if (!off && Number(target) > 1 && routine!.target && n !== awal.n) await rpc('routine_step', { ...p, p_delta: n - awal.n });
+        }
         // Ide yang dijadikan tugas ditandai selesai.
-        if (!old && f.get('arah')) await supabase.from('ideas').update({ is_checked: true }).eq('id', f.get('arah')!);
+        if (!old && kind === 'tugas' && f.get('arah')) await supabase.from('ideas').update({ is_checked: true }).eq('id', f.get('arah')!);
         await d.reload(); return 'Tersimpan.';
       }}>
       {!old && <Seg label="Jenis" value={kind} onChange={setKind} options={[['rutinitas', 'Rutinitas'], ['tugas', 'Tugas'], ['ide', 'Ide']]} />}
       <Field label="Nama" value={name} maxLength={200} autoFocus={!old} onChange={(e) => setName(e.target.value)} />
+      {dari?.description && <Note>Keterangan ide: {dari.description}</Note>}
       {kind === 'rutinitas' && <>
         <Seg label="Seberapa sering" value={freq} onChange={setFreq} options={[['daily', 'Harian'], ['weekly', 'Mingguan'], ['monthly', 'Bulanan']]} />
         {freq === 'weekly' && <fieldset><legend className="mb-2 text-sm">Hari (kosongkan bila bebas dalam sepekan)</legend><div className="grid grid-cols-7 gap-1.5">{DAYS.map(([n, t]) => { const on = days.includes(n); return <button key={n} type="button" aria-pressed={on} onClick={() => setDays(on ? days.filter((x) => x !== n) : [...days, n])} className={`min-h-[44px] rounded-xl border text-sm ${on ? 'border-accent bg-active' : 'border-line2 bg-card'}`}>{t}</button>; })}</div></fieldset>}
         <Two>{freq === 'monthly' && <Field label="Tanggal" type="number" min={1} max={31} value={dom} placeholder="Bebas" onChange={(e) => setDom(e.target.value)} />}<Field label="Jam" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></Two>
+        {d.plus && <fieldset><legend className="mb-1.5 text-sm">Jumlah per {freq === 'daily' ? 'hari' : 'jadwal'}, boleh dikosongkan</legend><div className="grid grid-cols-2 gap-2.5"><input aria-label="Jumlah" className="field" type="number" inputMode="numeric" min={2} max={1000} placeholder="4" value={target} onChange={(e) => setTarget(e.target.value)} /><input aria-label="Satuan" className="field" maxLength={20} placeholder="halaman" value={unit} onChange={(e) => setUnit(e.target.value)} /></div></fieldset>}
         <Toggle title="Ingatkan saya" sub={time ? `Setiap jam ${time.replace(':', '.')}` : 'Isi jam supaya bisa diingatkan'} on={remind && !!time} disabled={!time} onChange={setRemind} />
+        {kini && awal && <div className="rounded-2xl bg-inset px-4 py-1.5">
+          {!!routine!.target && !off && <div className="flex min-h-[60px] items-center justify-between gap-3"><span>Hari ini<span className="muted block">{n} dari {routine!.target} {routine!.unit}</span></span><span className="flex gap-2">{([[-1, 'Kurangi satu', '−'], [1, 'Tambah satu', '+']] as const).map(([x, l, s]) => <button key={x} type="button" aria-label={l} disabled={n + x < 0 || n + x > routine!.target!} onClick={() => setN(n + x)} className="grid h-11 w-11 place-items-center rounded-xl bg-line text-xl font-semibold disabled:opacity-40">{s}</button>)}</span></div>}
+          <Toggle title="Libur hari ini" sub="Tidak diingatkan dan tidak mengurangi hasil" on={off} onChange={setOff} /></div>}
       </>}
       {kind === 'tugas' && <Two><Field label="Tenggat" type="date" value={due} onChange={(e) => setDue(e.target.value)} /><Field label="Kelompok" value={agenda} maxLength={60} placeholder="Opsional" onChange={(e) => setAgenda(e.target.value)} /></Two>}
+      {kind === 'tugas' && d.plus && <div className="flex flex-col gap-1.5"><MoneyField label="Nominal, boleh dikosongkan" value={nominal} onChange={setNominal} /><Note>Bila diisi, pengeluarannya bisa langsung dicatat saat tugas ini dicentang.</Note></div>}
       {kind === 'ide' && <Field label="Keterangan" value={desc} maxLength={500} placeholder="Opsional" onChange={(e) => setDesc(e.target.value)} />}
     </Sheet>
   );

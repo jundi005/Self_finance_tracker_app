@@ -37,12 +37,12 @@ export function Bar({ name, right, below, pct, over, thick }: { name?: ReactNode
     </div>
   );
 }
-export function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: readonly (T | readonly [T, string])[]; onChange: (v: T) => void; label: string }) {
+export function Seg<T extends string>({ value, options, onChange, label, title }: { title?: string; value: T; options: readonly (T | readonly [T, string])[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="group" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1 rounded-[14px] border border-line bg-inset p-1">
+    <div className={title ? 'flex flex-col gap-1.5' : undefined}>{title && <span className="text-sm">{title}</span>}<div role="group" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1 rounded-[14px] border border-line bg-inset p-1">
       {options.map((o) => { const [v, t] = typeof o === 'string' ? [o, o] : o; const on = v === value;
         return <button key={v} type="button" aria-pressed={on} onClick={() => onChange(v as T)} className={`min-h-[44px] rounded-[11px] px-1 text-sm font-semibold ${on ? 'bg-brand text-white' : 'text-body hover:text-ink'}`}>{t}</button>; })}
-    </div>
+    </div></div>
   );
 }
 export const Toggle = ({ title, sub, on, onChange, disabled }: { title: string; sub?: string; on: boolean; onChange: (v: boolean) => void; disabled?: boolean }) => (
@@ -51,11 +51,15 @@ export const Toggle = ({ title, sub, on, onChange, disabled }: { title: string; 
     <span aria-hidden="true" className={`relative h-[26px] w-[46px] shrink-0 rounded-full transition-colors ${on ? 'bg-brand' : 'bg-edge'}`}><span className={`absolute top-0.5 h-[22px] w-[22px] rounded-full bg-white transition-[left] ${on ? 'left-[22px]' : 'left-0.5'}`} /></span>
   </button>
 );
-export const Check = ({ on, title, right, onToggle, onOpen }: { on: boolean; title: string; right?: ReactNode; onToggle: () => void; onOpen?: () => void }) => (
-  <div className="flex min-h-[48px] items-center gap-1">
+/** Kotak centang saja. */
+export const Centang = ({ on, title, onToggle }: { on: boolean; title: string; onToggle: () => void }) => (
     <button type="button" role="checkbox" aria-checked={on} aria-label={title} onClick={onToggle} className="-ml-2.5 grid h-11 w-11 shrink-0 place-items-center">
       <span className={`grid h-[22px] w-[22px] place-items-center rounded-[7px] ${on ? 'bg-accent text-bg' : 'border-2 border-[#8b9bb8]'}`}>{on && <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l5 5 9-11" /></svg>}</span>
     </button>
+);
+export const Check = ({ on, title, right, onToggle, onOpen }: { on: boolean; title: string; right?: ReactNode; onToggle: () => void; onOpen?: () => void }) => (
+  <div className="flex min-h-[48px] items-center gap-1">
+    <Centang on={on} title={title} onToggle={onToggle} />
     <button type="button" onClick={onOpen ?? onToggle} aria-label={onOpen ? `Ubah ${title}` : title} className={`min-h-[44px] flex-1 text-left [overflow-wrap:anywhere] ${on ? 'text-muted line-through' : ''}`}>{title}</button>
     <span className="muted shrink-0">{right}</span>
   </div>

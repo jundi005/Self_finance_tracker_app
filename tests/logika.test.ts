@@ -22,7 +22,7 @@ describe('pesan Telegram', () => {
   it('perintah', () => {
     expect(parse('Saldo', T).kind).toBe('saldo'); expect(parse('/saldo@bot_saya', T).kind).toBe('saldo'); expect(parse('batal', T).kind).toBe('batal');
     expect(parse('/start abc123', T)).toEqual({ kind: 'mulai', code: 'abc123' }); expect(parse('/start', T).kind).toBe('bantuan');
-    expect(parse('todo: kirim proposal besok', T)).toEqual({ kind: 'todo', text: 'kirim proposal', due: '2026-12-24' });
+    expect(parse('todo: kirim proposal besok', T)).toEqual({ kind: 'todo', text: 'kirim proposal', due: '2026-12-24', amount: null });
     expect(parse('ide: konten 25rb', T)).toEqual({ kind: 'ide', text: 'konten 25rb' }); expect(parse('todo:', T).kind).toBe('tanya');
   });
   it('tenggat', () => {

@@ -25,12 +25,13 @@ export function useAlerts(): Alert[] {
     if (active && endsAt && profile?.role !== 'admin') { const n = Math.ceil((new Date(endsAt).getTime() - Date.now()) / 864e5); if (n <= 7) out.push({ key: 'masa', title: `Masa aktif sisa ${n} hari`, sub: 'Pilih paket supaya tetap bisa mencatat', to: '/langganan' }); }
     for (const x of d.recurring) if (x.is_active && x.next_date <= today() && (!x.auto || x.next_date < today()))
       out.push({ key: 'r' + x.id, title: `${x.name}, ${rp(x.amount)}`, sub: x.auto ? 'Belum tercatat, periksa rekeningnya' : 'Waktunya dicatat', to: '/berulang' });
+    for (const g of d.goals) if (g.auto && g.auto !== 'salary' && g.auto_next && g.auto_next < today()) out.push({ key: 'g' + g.id, title: `Setoran ${g.name} tertunda`, sub: `Saldo ${d.walletName(g.auto_wallet)} belum cukup`, to: '/tabungan' });
     if (settings.remind_debt) for (const x of d.debts) if (x.remind !== false && x.remaining_amount > 0 && x.due_date && diffDays(x.due_date, today()) <= 3)
       out.push({ key: x.id, title: `${x.type === 'payable' ? 'Hutang ke' : 'Piutang dari'} ${x.person_name}, ${rp(x.remaining_amount)}`, sub: `Jatuh tempo ${dueText(x.due_date)}`, to: '/hutang' });
     if (settings.remind_budget) for (const l of lines) if (l.budget > 0 && l.used >= l.budget * 0.8)
       out.push({ key: 'b' + l.id, title: l.used > l.budget ? `Budget ${l.name} lewat ${rp(l.used - l.budget)}` : `Budget ${l.name} terpakai ${Math.floor((l.used * 100) / l.budget)}%`, sub: `${rp(l.used)} dari ${rp(l.budget)}`, to: '/budget' });
     return out;
-  }, [d.debts, d.recurring, lines, settings, endsAt, active, profile]);
+  }, [d.debts, d.recurring, d.goals, lines, settings, endsAt, active, profile]);
 }
 
 export const canNotify = () => typeof window !== 'undefined' && 'Notification' in window;
@@ -55,6 +56,7 @@ export function useLocalReminders() {
         const key = r.id + day;
         if (!isDue(r, day) || sent.has(key)) continue;
         sent.add(key);
+        const libur = await supabase.from('routine_progress').select('*', { count: 'exact', head: true }).eq('routine_id', r.id).eq('log_date', logDate(r, day)).is('skipped', true); if (libur.count) continue;
         const { count } = await supabase.from('routine_logs').select('*', { count: 'exact', head: true }).eq('routine_id', r.id).eq('log_date', logDate(r, day));
         if (!count) void notify('Waktunya rutinitas', r.name);
       }

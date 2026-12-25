@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { rp, short, signed } from '../lib/format.ts';
-import { addDays, dateText, dayNumber, diffDays, periodOf, monthShort, shiftPeriod, today, yearStart } from '../lib/dates.ts';
-import { toExcel, toPdf, transactionTable } from '../lib/export.ts';
+import { addDays, dateText, dayNumber, diffDays, periodOf, monthShort, shiftPeriod, shortDate, today, yearStart } from '../lib/dates.ts';
+import { toExcel, transactionTable } from '../lib/export.ts';
+import { laporanPdf } from '../lib/pdf.ts';
 import type { Transaction } from '../types.ts';
 import { useAuth } from '../state/auth.tsx';
 import { loadTransactions, totals, useData, useQuery } from '../state/data.tsx';
@@ -23,7 +24,7 @@ function buckets(rows: Transaction[], start: string, end: string, cal: 'gregoria
 const byCategory = (rows: Transaction[]) => { const m = new Map<string, number>(); for (const r of rows) if (r.type === 'expense' && !r.is_debt) { const k = r.kind === 'business' ? 'Bisnis' : r.category; m.set(k, (m.get(k) ?? 0) + Number(r.amount)); } return m; };
 
 export function Laporan() {
-  const d = useData(), { settings } = useAuth(), toast = useToast(); const cal = settings.calendar, now = d.period, prev = shiftPeriod(now, -1), year = yearStart(today(), cal);
+  const d = useData(), { settings, profile } = useAuth(), toast = useToast(); const cal = settings.calendar, now = d.period, prev = shiftPeriod(now, -1), year = yearStart(today(), cal);
   const [range, setRange] = useState<Range>('ini'), [custom, setCustom] = useState({ from: now.start, to: today() }), [f, setF] = useState(BLANK), [open, setOpen] = useState(false);
   const [from, to, bFrom, bTo, bLabel] = useMemo((): [string, string, string, string, string] => {
     if (range === 'ini') return [now.start, today(), prev.start, prev.end, 'Bulan lalu'];
@@ -35,9 +36,10 @@ export function Laporan() {
   const pass = (t: Transaction) => (!f.kind || t.kind === f.kind) && (!f.type || t.type === f.type) && (!f.category || t.category === f.category) && (!f.wallet || t.wallet_account_id === f.wallet);
   const rows = (q.data?.a ?? []).filter(pass), old = (q.data?.b ?? []).filter(pass), t = totals(rows), o = totals(old), cats = [...byCategory(rows)].sort((a, b) => b[1] - a[1]), was = byCategory(old), filtered = Object.values(f).some(Boolean);
   const bars = buckets(rows, from, to, cal), top = Math.max(1, ...bars.flatMap((b) => [b.masuk, b.keluar])), label = `${dateText(from, cal)} sampai ${dateText(to, cal)}`, file = `laporan-${from}-${to}`;
+  const tanggal = (s: string) => (cal === 'hijri' ? dateText(s, cal) : `${shortDate(s)} ${s.slice(0, 4)}`);
   const names = [...new Set([...cats.map((c) => c[0]), ...was.keys()])];
   const guard = (fn: () => Promise<void>) => async () => { if (!rows.length) { toast('Belum ada transaksi untuk diunduh.', true); return; } try { await fn(); } catch { toast('Berkas gagal dibuat. Coba lagi.', true); } };
-  const acts = <><Do className="btn-2" run={guard(() => toExcel(file, [transactionTable(rows, d.walletName), { name: 'Per kategori', head: ['Kategori', 'Keluar'], rows: cats }]))}>Unduh Excel</Do><Do className="btn-2" run={guard(() => toPdf(file, 'Laporan Keuangan', [label, `Masuk ${rp(t.masuk)}`, `Keluar ${rp(t.keluar)}`, `Selisih ${signed(t.selisih)}`], transactionTable(rows, d.walletName), [5, 6]))}>Unduh PDF</Do></>;
+  const acts = <><Do className="btn-2" run={guard(() => toExcel(file, [transactionTable(rows, d.walletName), { name: 'Per kategori', head: ['Kategori', 'Keluar'], rows: cats }]))}>Unduh Excel</Do><Do className="btn-2" run={guard(() => laporanPdf({ file, nama: profile?.full_name || profile?.email || '', rentang: label, dibuat: dateText(today(), cal), saring: [f.kind && (f.kind === 'business' ? 'Bisnis' : 'Pribadi'), f.type && (f.type === 'income' ? 'Uang masuk' : 'Uang keluar'), f.category, f.wallet && d.walletName(f.wallet)].filter(Boolean).join(', '), masuk: t.masuk, keluar: t.keluar, lalu: { label: bLabel, masuk: o.masuk, keluar: o.keluar }, batang: bars, kategori: cats, banding: names.map((n) => [n, was.get(n) ?? 0, cats.find((c) => c[0] === n)?.[1] ?? 0]), transaksi: ((x) => ({ ...x, rows: x.rows.map((r) => [tanggal(String(r[0])), ...r.slice(1)]) }))(transactionTable(rows, d.walletName)) }))}>Unduh PDF</Do></>;
   return (
     <Page title="Laporan" sub={label} back="/lainnya" actions={acts}>
       <div className="flex gap-2.5"><div className="min-w-0 flex-1 lg:max-w-[420px]"><Seg label="Rentang" value={range} onChange={(v) => (v === 'pilih' ? setOpen(true) : setRange(v))} options={[['ini', 'Bulan ini'], ['lalu', 'Bulan lalu'], ['tahun', 'Tahun ini'], ...(range === 'pilih' ? [['pilih', 'Pilihan'] as const] : [])]} /></div><button type="button" className="btn-2 px-4 text-[15px]" onClick={() => setOpen(true)}>Filter{filtered && <span className="h-2 w-2 rounded-full bg-accent"><span className="sr-only">aktif</span></span>}</button></div>

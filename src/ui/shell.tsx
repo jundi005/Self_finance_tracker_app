@@ -28,11 +28,11 @@ export function useForm() {
 
 const GROUPS: [string, [string, string][]][] = [
   ['Utama', [['/beranda', 'Beranda'], ['/transaksi', 'Transaksi']]],
-  ['Keuangan', [['/rekening', 'Rekening'], ['/hutang', 'Hutang dan piutang'], ['/budget', 'Budget dan kategori'], ['/berulang', 'Transaksi berulang'], ['/target', 'Target tabungan'], ['/bisnis', 'Bisnis'], ['/laporan', 'Laporan']]],
+  ['Keuangan', [['/rekening', 'Rekening'], ['/hutang', 'Hutang dan piutang'], ['/budget', 'Budget dan kategori'], ['/berulang', 'Transaksi berulang'], ['/tabungan', 'Tabungan'], ['/bisnis', 'Bisnis'], ['/laporan', 'Laporan']]],
   ['Pendamping', [['/produktivitas', 'Produktivitas']]],
   ['Akun', [['/telegram', 'Telegram'], ['/widget', 'Widget HP'], ['/langganan', 'Langganan'], ['/profil', 'Profil dan keamanan']]],
 ];
-const LAINNYA = ['/lainnya', '/rekening', '/hutang', '/budget', '/bisnis', '/laporan', '/berulang', '/target', '/impor', '/telegram', '/widget', '/langganan', '/profil', '/admin'];
+const LAINNYA = ['/lainnya', '/rekening', '/hutang', '/budget', '/bisnis', '/laporan', '/berulang', '/tabungan', '/impor', '/telegram', '/widget', '/langganan', '/profil', '/admin'];
 
 export function Shell() {
   const { signOut, session, profile, state, reload, active } = useAuth();
@@ -43,9 +43,9 @@ export function Shell() {
   const path = useLocation().pathname;
   useEffect(() => { window.scrollTo(0, 0); }, [path]);
   const out = async () => { await signOut(); nav('/masuk', { replace: true }); };
-  const groups = data.extra ? GROUPS : GROUPS.map(([g, items]) => [g, items.filter(([to]) => to !== '/berulang' && to !== '/target')] as [string, [string, string][]]);
+  const groups = GROUPS.map(([g, items]) => [g, items.filter(([to]) => (data.extra || to !== '/berulang') && (data.plus || to !== '/tabungan'))] as [string, [string, string][]]);
   const side = profile?.role === 'admin' ? [...groups, ['Admin', [['/admin', 'Pengguna'], ['/admin/pembayaran', 'Pembayaran']]] as [string, [string, string][]]] : groups;
-  const tab = (to: string, icon: string, text: string, on: boolean) => <Link to={to} aria-current={on ? 'page' : undefined} className={`flex min-h-[52px] flex-col items-center justify-center gap-1 text-xs ${on ? 'font-semibold text-link' : 'text-muted'}`}><Icon name={icon} />{text}</Link>;
+  const tab = (to: string, icon: string, text: string, on: boolean) => <Link to={to} aria-current={on ? 'page' : undefined} className={`flex min-h-[52px] flex-col items-center justify-center gap-1 text-xs ${on ? 'font-semibold text-link' : 'text-muted'}`}><Icon name={icon} />{text.length > 11 ? <span className="text-[11px] tracking-tight">{text}</span> : text}</Link>;
   return (
     <div className="lg:flex">
       <aside className="sticky top-0 hidden h-screen w-[232px] shrink-0 flex-col overflow-y-auto bg-side px-4 py-5 lg:flex">
