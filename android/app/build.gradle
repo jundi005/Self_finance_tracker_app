@@ -1,5 +1,5 @@
 plugins { id 'com.android.application' version '9.5.3' }
-def situs = 'self-finance-tracker-two.vercel.app' // ganti bila alamat website berubah
+def situs = 'kashari.web.id' // ganti bila alamat website berubah
 android {
     namespace = 'id.kashari.app'
     compileSdk = 36
@@ -7,12 +7,12 @@ android {
         applicationId = 'id.kashari.app'
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = '1.2'
+        versionCode = 4
+        versionName = '1.3'
         manifestPlaceholders = [situs: situs]
         resValue 'string', 'situs', 'https://' + situs
-        resValue 'string', 'url_catat', 'https://' + situs + '/beranda?form=transaksi&apk=3'
-        resValue 'string', 'url_tugas', 'https://' + situs + '/produktivitas?apk=3'
+        resValue 'string', 'url_catat', 'https://' + situs + '/beranda?form=transaksi&apk=4'
+        resValue 'string', 'url_tugas', 'https://' + situs + '/produktivitas?apk=4'
         resValue 'string', 'asset_statements', '[{ \\"relation\\": [\\"delegate_permission/common.handle_all_urls\\"], \\"target\\": { \\"namespace\\": \\"web\\", \\"site\\": \\"https://' + situs + '\\" } }]'
     }
     buildFeatures { buildConfig = true; resValues = true }

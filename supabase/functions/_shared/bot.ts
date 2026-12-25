@@ -21,7 +21,7 @@ ide konten reels
 saldo, tugas, dan hutang untuk melihat daftarnya
 batal untuk membatalkan yang terakhir
 
-Panduan lengkap: https://self-finance-tracker-two.vercel.app/panduan-telegram`;
+Panduan lengkap: https://kashari.web.id/panduan-telegram`;
 const EXPIRED = 'Masa aktif akun Anda sudah habis. Buka aplikasi, menu Langganan, untuk memilih paket.';
 const DOWN = 'Belum tersimpan karena ada gangguan. Coba kirim lagi sebentar lagi.';
 

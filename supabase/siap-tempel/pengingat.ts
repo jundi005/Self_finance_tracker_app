@@ -82,7 +82,7 @@ async function push(sub, data, keys, subject) {
 }
 
 // supabase/functions/pengingat/index.ts
-var URL_APP = "https://self-finance-tracker-two.vercel.app";
+var URL_APP = "https://kashari.web.id";
 var db = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
 var token = Deno.env.get("TELEGRAM_BOT_TOKEN")?.trim();
 var cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };

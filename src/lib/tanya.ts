@@ -3,7 +3,7 @@ import { dateText } from './dates.ts';
 import type { AppSettings } from '../types.ts';
 import { rp, trialText } from './format.ts';
 
-export const SITUS = 'https://self-finance-tracker-two.vercel.app';
+export const SITUS = 'https://kashari.web.id';
 /** Versi aplikasi Android terbaru yang bisa diunduh. Naikkan bersama versionCode di android/app/build.gradle. */
 export const APK = { kode: 3, nama: '1.2', berkas: '/unduh/Kashari.apk' };
 

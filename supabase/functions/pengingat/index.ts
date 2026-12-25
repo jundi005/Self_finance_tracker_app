@@ -3,7 +3,7 @@ import { same, send } from '../_shared/bot.ts';
 import { monthOf, todayIn } from '../_shared/kalender.ts';
 import { newKeys, push, type Keys, type Sub } from '../_shared/push.ts';
 
-const URL_APP = 'https://self-finance-tracker-two.vercel.app';
+const URL_APP = 'https://kashari.web.id';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const token = Deno.env.get('TELEGRAM_BOT_TOKEN')?.trim();
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };

@@ -52,8 +52,8 @@ Bila muncul pesan "Pemasangan dihentikan", salin pesannya dan kirim ke saya. Tid
 
 ### B3. Atur email dan alamat di Supabase (Authentication)
 1. **URL Configuration**
-   - Site URL: `https://self-finance-tracker-two.vercel.app`
-   - Redirect URLs: `https://self-finance-tracker-two.vercel.app/**`
+   - Site URL: `https://kashari.web.id`
+   - Redirect URLs: `https://kashari.web.id/**` dan `https://self-finance-tracker-two.vercel.app/**` (alamat lama, masih dipakai APK 1.2)
 2. **SMTP Settings: wajib sebelum dijual.** Tanpa SMTP sendiri, email konfirmasi hanya terkirim ke anggota tim proyek, jadi pelanggan tidak bisa mendaftar. Pakai layanan seperti Brevo atau Resend, lalu isi host, port, username, dan password dari mereka. Matikan pelacakan tautan di layanan itu.
 3. **Email Templates**: ganti ke bahasa Indonesia.
    - Confirm signup, judul `Konfirmasi email Anda`:

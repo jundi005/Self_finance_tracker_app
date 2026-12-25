@@ -1,7 +1,7 @@
 // Dijalankan setelah vite build. index.html = halaman depan yang sudah berisi, app.html = kerangka untuk halaman lain.
 import fs from 'node:fs'; import path from 'node:path'; import { build } from 'vite';
 const out = 'node_modules/.depan'; await build({ logLevel: 'error', build: { ssr: 'src/depan.tsx', outDir: out, emptyOutDir: true } });
-const m = await import(path.resolve(out, 'depan.js')), kosong = fs.readFileSync('dist/index.html', 'utf8'), situs = 'https://self-finance-tracker-two.vercel.app';
+const m = await import(path.resolve(out, 'depan.js')), kosong = fs.readFileSync('dist/index.html', 'utf8'), situs = 'https://kashari.web.id';
 const sampai = m.harga.until ? { priceValidUntil: m.harga.until } : {};
 const data = { '@context': 'https://schema.org', '@graph': [
   { '@type': 'WebApplication', name: 'Kashari', url: situs + '/', applicationCategory: 'FinanceApplication', operatingSystem: 'Android, iOS, Web', inLanguage: 'id', description: 'Aplikasi catatan keuangan pribadi dan bisnis berbahasa Indonesia.', offers: [{ '@type': 'Offer', name: 'Bulanan', price: m.harga.month, ...sampai, priceCurrency: 'IDR' }, { '@type': 'Offer', name: 'Tahunan', price: m.harga.year, ...sampai, priceCurrency: 'IDR' }] },

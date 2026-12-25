@@ -31,7 +31,7 @@ jobs:
       - name: Simpan hasil
         if: always()
         run: |
-          curl -s "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://self-finance-tracker-two.vercel.app&relation=delegate_permission/common.handle_all_urls" > /tmp/hasil/assetlinks.txt || true
+          curl -s "https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://kashari.web.id&relation=delegate_permission/common.handle_all_urls" > /tmp/hasil/assetlinks.txt || true
           echo "$GITHUB_SHA" > /tmp/hasil/versi.txt; mkdir /tmp/g; cd /tmp/g; git init -q; git checkout -q -b hasil-apk; cp -r /tmp/hasil/. .; echo '{"git":{"deploymentEnabled":false}}' > vercel.json
           git config user.name bangun; git config user.email bangun@users.noreply.github.com; git add -A; git commit -qm "Hasil $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" hasil-apk
