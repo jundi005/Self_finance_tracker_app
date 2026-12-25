@@ -32,7 +32,7 @@ export function Beranda() {
   const name = profile?.full_name?.split(' ')[0];
   return (
     <Page title={`Assalamu’alaikum${name ? ', ' + name : ''}`} sub={dateText(today(), settings.calendar, true)}>
-      {apkLama() && <Link to="/unduh" className="card block text-ink"><Row title={`Aplikasi Android versi ${APK.nama} tersedia`} sub="Pasang di atas yang lama, data tidak hilang" right={<span className="text-link">Perbarui</span>} /></Link>}
+      {apkLama() && <Link to="/unduh" className="card block text-ink"><Row title={`Aplikasi Android versi ${APK.nama} tersedia`} sub="Pasang di atas yang lama, lalu masuk sekali lagi. Data tidak hilang" right={<span className="text-link">Perbarui</span>} /></Link>}
       {(q.failed || latest.failed) && <Failed retry={() => { q.retry(); latest.retry(); }} />}
       <Grid>
         <section className="rounded-[20px] bg-hero px-[18px] py-4 lg:p-[22px]">

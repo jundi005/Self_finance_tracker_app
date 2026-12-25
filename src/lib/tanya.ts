@@ -5,7 +5,7 @@ import { rp, trialText } from './format.ts';
 
 export const SITUS = 'https://kashari.web.id';
 /** Versi aplikasi Android terbaru yang bisa diunduh. Naikkan bersama versionCode di android/app/build.gradle. */
-export const APK = { kode: 3, nama: '1.2', berkas: '/unduh/Kashari.apk' };
+export const APK = { kode: 4, nama: '1.3', berkas: '/unduh/Kashari.apk' };
 
 // Aplikasi Android membuka alamat dengan ?apk=versi. Dicatat saat halaman pertama dimuat, sebelum alamatnya berganti.
 if (typeof window !== 'undefined') { const v = new URLSearchParams(location.search).get('apk'); if (v && /^\d{1,4}$/.test(v)) try { sessionStorage.setItem('sft_apk', v); } catch { /* mode privat */ } }
