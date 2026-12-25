@@ -134,5 +134,5 @@ end $uji$;
 select * from pg_temp.uji_semua()
 union all select 20, 'Saldo semua rekening asli cocok', case when count(*) = 0 then 'LOLOS' else 'GAGAL: ' || count(*) || ' rekening selisih' end from wallet_check where difference <> 0
 union all select 21, 'Sistem lama sudah mati', case when count(*) = 0 then 'LOLOS' else 'GAGAL: masih ada ' || string_agg(tgname, ', ') end
-  from pg_trigger t join pg_class c on c.oid = t.tgrelid where not t.tgisinternal and c.relnamespace = 'public'::regnamespace and t.tgname not in ('batas_baris', 'ikut_centang', 'ingat_masa_coba')
+  from pg_trigger t join pg_class c on c.oid = t.tgrelid where not t.tgisinternal and c.relnamespace = 'public'::regnamespace and t.tgname not in ('batas_baris', 'ikut_centang', 'kunci_harga', 'ingat_masa_coba')
 order by 1;

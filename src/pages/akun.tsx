@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { errorText, publicConfig, rpc, supabase } from '../lib/supabase.ts';
+import { hargaOf } from '../lib/harga.ts';
 import { newId, rp, waLabel, waLink } from '../lib/format.ts';
 import { dateText, diffDays, iso, today } from '../lib/dates.ts';
 import { biometricAvailable, clearDevice, disableBiometric, enableBiometric, hasBiometric, hasPin, removePin, setPin } from '../lib/pin.ts';
@@ -146,14 +147,16 @@ export function Langganan() {
     try { const path = await kirimFoto('bukti', session!.user.id, f); await rpc('request_payment', { p_id: newId(), p_plan: plan, p_path: path }); req.retry(); toast('Bukti terkirim. Admin akan memeriksanya.'); }
     catch (e) { toast(errorText(e), true); } finally { setBusy(false); if (pick.current) pick.current.value = ''; }
   };
-  const save = app.monthly_price * 12 - app.yearly_price, price = plan === 'year' ? app.yearly_price : app.monthly_price, name = plan === 'year' ? 'Tahunan' : 'Bulanan';
-  const card = (v: 'year' | 'month', t: string, sub: string, p: number, per: string) => <label className={`flex cursor-pointer items-center gap-3.5 rounded-[18px] border-2 bg-card px-4 py-3.5 ${plan === v ? 'border-accent' : 'border-line2'}`}><input type="radio" name="paket" checked={plan === v} onChange={() => setPlan(v)} className="h-5 w-5 accent-[#a78bfa]" /><span className="flex-1"><span className="block text-base font-semibold">{t}</span><span className="muted">{sub}</span></span><span className="text-right"><span className="block text-lg font-bold">{rp(p)}</span><span className="muted">{per}</span></span></label>;
+  // Harga pribadi dari server: bisa lebih murah dari harga umum bila mendaftar saat promo.
+  const mine = useQuery(() => rpc<{ month: number; year: number; tetap: boolean }>('my_prices', {}).catch(() => null), [app.monthly_price, app.promo_until]).data, h = hargaOf(app), bulan = Number(mine?.month ?? h.month), tahun = Number(mine?.year ?? h.year);
+  const save = bulan * 12 - tahun, price = plan === 'year' ? tahun : bulan, name = plan === 'year' ? 'Tahunan' : 'Bulanan';
+  const card = (v: 'year' | 'month', t: string, sub: string, p: number, asli: number, per: string) => <label className={`flex cursor-pointer items-center gap-3.5 rounded-[18px] border-2 bg-card px-4 py-3.5 ${plan === v ? 'border-accent' : 'border-line2'}`}><input type="radio" name="paket" checked={plan === v} onChange={() => setPlan(v)} className="h-5 w-5 accent-[#a78bfa]" /><span className="flex-1"><span className="block text-base font-semibold">{t}</span><span className="muted">{sub}</span></span><span className="text-right">{asli > p && <span className="muted block"><span className="sr-only">Harga normal </span><s>{rp(asli)}</s></span>}<span className="block text-lg font-bold">{rp(p)}</span><span className="muted">{per}</span></span></label>;
   const wa = <a className={upload ? 'btn-2' : 'btn'} target="_blank" rel="noopener noreferrer" href={waLink(app.whatsapp, `Assalamu’alaikum, saya ingin mengaktifkan paket ${name} (${rp(price)}) Kashari. Email akun: ${profile?.email ?? ''}`)}>{upload ? 'Tanya admin' : `Konfirmasi ke ${waLabel(app.whatsapp)}`}</a>;
   return (
     <Page title="Langganan" sub={active ? (endsAt && profile?.role !== 'admin' ? `${status}, sampai ${dateText(localDate(endsAt), settings.calendar)}` : status) : undefined} back="/lainnya" actions={<Do className="btn-2" run={download}>Unduh data saya</Do>}>
       {!active && <div><h2 className="text-[22px] leading-7">{status}</h2><p className="mt-1 text-body">Data Anda tetap aman. Pilih paket untuk mencatat lagi.</p></div>}
       <Grid>
-        <fieldset className="flex flex-col gap-3"><legend className="sr-only">Pilih paket</legend>{card('year', 'Tahunan', save > 0 ? `Hemat ${rp(save)}` : 'Sekali bayar setahun', app.yearly_price, 'per tahun')}{card('month', 'Bulanan', 'Bisa berhenti kapan saja', app.monthly_price, 'per bulan')}<p className="muted">Kedua paket berisi semua fitur.</p></fieldset>
+        <fieldset className="flex flex-col gap-3"><legend className="sr-only">Pilih paket</legend>{card('year', 'Tahunan', save > 0 ? `Hemat ${rp(save)}` : 'Sekali bayar setahun', tahun, h.normalYear, 'per tahun')}{card('month', 'Bulanan', 'Bisa berhenti kapan saja', bulan, h.normalMonth, 'per bulan')}<p className="muted">Kedua paket berisi semua fitur.{bulan < h.normalMonth && (mine?.tetap ? ' Harga ini tetap berlaku untuk Anda saat memperpanjang.' : h.promo ? ` Harga promo sampai ${dateText(h.until!, settings.calendar)}.` : '')}</p></fieldset>
         <div className="flex flex-col gap-3">
           <Card title="Cara membayar"><ol className="list-inside list-decimal text-body [&>li]:py-0.5">{app.bank_account ? <><li>Transfer {rp(price)} ke {app.bank_name} <strong className="select-all text-ink">{app.bank_account}</strong>{app.bank_holder ? `, atas nama ${app.bank_holder}` : ''}</li><li>{upload ? 'Kirim foto atau tangkapan layar bukti transfer' : 'Kirim bukti lewat WhatsApp'}</li></> : <li>Hubungi admin lewat WhatsApp untuk cara pembayaran</li>}<li>{upload ? 'Paket aktif setelah admin memeriksa' : 'Admin mengaktifkan paket'}</li></ol></Card>
           {last && wait && <div role="status" className="rounded-2xl bg-active px-4 py-3"><p className="font-semibold">Bukti sedang diperiksa</p><p className="text-sm text-body">Paket {last.plan === 'year' ? 'tahunan' : 'bulanan'}, {rp(last.amount)}, dikirim {dateText(localDate(last.created_at), settings.calendar)}.</p></div>}

@@ -6,7 +6,7 @@ import { forgetPush } from '../lib/push.ts';
 import type { AppSettings, Profile, Settings } from '../types.ts';
 
 const DEFAULTS: Settings = { calendar: 'gregorian', timezone: 'Asia/Jakarta', remind_budget: true, remind_routine: true, remind_debt: true, weekly_summary: false, onboarded: true };
-export const FALLBACK_APP: AppSettings = { monthly_price: 15000, yearly_price: 150000, trial_days: 30, whatsapp: '082134342089', bot_username: '' };
+export const FALLBACK_APP: AppSettings = { monthly_price: 25000, yearly_price: 220000, promo_monthly: 17500, promo_yearly: 150000, promo_until: '2027-01-15', trial_days: 30, whatsapp: '082134342089', bot_username: '' };
 
 interface Auth {
   session: Session | null; ready: boolean; recovery: boolean; profile: Profile | null; settings: Settings; app: AppSettings;
@@ -57,7 +57,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Harga dan nomor kontak untuk landing page, sebelum masuk.
   useEffect(() => {
     if (!ready || uid) return;
-    supabase.from('app_settings').select('monthly_price,yearly_price,trial_days,whatsapp,bot_username').single().then(({ data }) => { if (data) setApp(data); }, () => {});
+    const umum = 'monthly_price,yearly_price,trial_days,whatsapp,bot_username';
+    // Server yang belum diperbarui belum mengenal harga promo.
+    supabase.from('app_settings').select(umum + ',promo_monthly,promo_yearly,promo_until').single().then(async (r) => { const { data } = r.error ? await supabase.from('app_settings').select(umum).single() : r; if (data) setApp(data as unknown as AppSettings); }).then(undefined, () => {});
   }, [ready, uid]);
 
   const value = useMemo<Auth>(() => ({

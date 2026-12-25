@@ -1,3 +1,5 @@
+import { hargaOf } from './harga.ts';
+import { dateText } from './dates.ts';
 import type { AppSettings } from '../types.ts';
 import { rp, trialText } from './format.ts';
 
@@ -10,9 +12,10 @@ if (typeof window !== 'undefined') { const v = new URLSearchParams(location.sear
 export const apkLama = () => { const n = Number(sessionStorage.getItem('sft_apk') ?? 0); return n > 0 && n < APK.kode; };
 
 /** Tanya jawab di halaman depan, dipakai juga untuk hasil pencarian Google. */
-export const tanya = (app: AppSettings): [string, string][] => [
+export const tanya = (app: AppSettings, h = hargaOf(app)): [string, string][] => [
   ['Apakah saldo saya terhubung ke bank?', 'Tidak. Anda mencatat sendiri, dan Kashari tidak pernah meminta PIN, kata sandi, atau OTP bank Anda.'],
-  app.trial_days > 0 ? ['Apa yang terjadi setelah masa gratis habis?', `Setelah ${trialText(app.trial_days)} gratis, data Anda tetap tersimpan, bisa dilihat, dan bisa diunduh. Untuk mencatat lagi, pilih paket ${rp(app.monthly_price)} per bulan atau ${rp(app.yearly_price)} per tahun.`] : ['Berapa harganya?', `${rp(app.monthly_price)} per bulan atau ${rp(app.yearly_price)} per tahun, semua fitur terbuka.`],
+  app.trial_days > 0 ? ['Apa yang terjadi setelah masa gratis habis?', `Setelah ${trialText(app.trial_days)} gratis, data Anda tetap tersimpan, bisa dilihat, dan bisa diunduh. Untuk mencatat lagi, pilih paket ${rp(h.month)} per bulan atau ${rp(h.year)} per tahun.`] : ['Berapa harganya?', `${rp(h.month)} per bulan atau ${rp(h.year)} per tahun, semua fitur terbuka.`],
+  ...(h.promo ? [['Sampai kapan harga promonya?', `Sampai ${dateText(h.until!)}. Setelah itu harganya ${rp(h.normalMonth)} per bulan atau ${rp(h.normalYear)} per tahun. Yang mendaftar sebelum promo berakhir tetap membayar harga promo saat memperpanjang.`] as [string, string]] : []),
   ['Bagaimana cara membayar?', 'Transfer ke rekening yang tertera di halaman Langganan, lalu kirim buktinya. Paket aktif setelah admin memeriksa. Langganan tidak diperpanjang otomatis.'],
   ['Apakah harus memakai Telegram?', 'Tidak. Semua bisa dicatat dari aplikasi. Telegram hanya mempercepat.'],
   ['Siapa yang bisa melihat catatan saya?', 'Dari aplikasi, hanya akun Anda. Halaman admin menampilkan nama, email, masa aktif, dan bukti pembayaran, bukan catatan keuangan.'],

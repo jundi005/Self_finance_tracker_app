@@ -113,6 +113,10 @@ Yang terbiasa dengan terminal bisa memakai `npx supabase functions deploy --use-
 1. SQL Editor: jalankan seluruh isi `supabase/6_pembaruan.sql`. Semua baris hasilnya harus LOLOS. Pemasangan baru lewat `1_pasang.sql` sudah memuat isi ini.
 2. Edge Functions: tempel ulang isi `telegram-webhook` dari folder `supabase/siap-tempel/`, lalu Deploy.
 
+### B6d. Harga promo
+
+SQL Editor: jalankan seluruh isi `supabase/7_harga_promo.sql`. Harga dan tanggal promo berikutnya diatur dari **Admin > Pengaturan pembayaran**.
+
 ### B7. Bot Telegram (boleh menyusul)
 1. Di Telegram, buka **@BotFather**, kirim `/newbot`, lalu ikuti petunjuknya.
 2. Di Supabase, buka **Edge Functions > Secrets**, tambahkan `TELEGRAM_BOT_TOKEN` berisi token dari BotFather. Jangan kirim token itu ke siapa pun.

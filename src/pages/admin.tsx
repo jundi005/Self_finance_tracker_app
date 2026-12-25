@@ -8,7 +8,7 @@ import type { PaymentRequest, Profile, Subscription } from '../types.ts';
 import { isActive, useAuth } from '../state/auth.tsx';
 import { useQuery } from '../state/data.tsx';
 import { useToast } from '../state/toast.tsx';
-import { Card, Empty, Failed, Field, Loading, MoneyField, Row, Seg, Stat, Two } from '../ui/kit.tsx';
+import { Card, Empty, Failed, Field, Loading, MoneyField, Row, Seg, Stat, Toggle, Two } from '../ui/kit.tsx';
 import { FormError, Sheet } from '../ui/forms.tsx';
 import { Do, Grid, Page } from '../ui/shell.tsx';
 
@@ -55,20 +55,21 @@ export function Admin() {
 }
 
 export function AdminBayar() {
-  const { profile, app, reload } = useAuth(), toast = useToast(); const [v, setV] = useState(app);
+  const { profile, app, reload } = useAuth(), toast = useToast(); const [v, setV] = useState(app), bisa = app.promo_until !== undefined, [promo, setPromo] = useState(!!app.promo_until);
   const q = useQuery(async () => { const { data, error } = await supabase.from('payments').select('*').order('created_at', { ascending: false }).limit(50); if (error) throw error; const ids = [...new Set(data.map((x) => x.user_id))]; const p = await supabase.from('profiles').select('id,full_name,email').in('id', ids); if (p.error) throw p.error; return data.map((x) => ({ ...x, profiles: p.data.find((y) => y.id === x.user_id) })) as Paid[]; }, []);
   if (profile?.role !== 'admin') return <Navigate to="/beranda" replace />;
   const t = (k: 'bank_name' | 'bank_account' | 'bank_holder' | 'whatsapp' | 'bot_username') => ({ value: v[k] ?? '', onChange: (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value }) });
   const save = async () => {
+    if (promo && (!v.promo_until || !Number(v.promo_monthly) || !Number(v.promo_yearly) || Number(v.promo_monthly) >= v.monthly_price || Number(v.promo_yearly) >= v.yearly_price)) { toast('Isi tanggal berakhir, dan pastikan harga promo lebih murah dari harga normal.', true); return; }
     if (v.whatsapp.replace(/\D/g, '').length < 9) { toast('Nomor WhatsApp belum lengkap.', true); return; }
-    const { error } = await supabase.from('app_settings').update({ monthly_price: v.monthly_price, yearly_price: v.yearly_price, trial_days: v.trial_days, whatsapp: v.whatsapp.trim(), bank_name: v.bank_name?.trim() ?? '', bank_account: v.bank_account?.trim() ?? '', bank_holder: v.bank_holder?.trim() ?? '', bot_username: v.bot_username.trim().replace(/^@|^https:\/\/t\.me\//, '') }).eq('id', true).select().single();
+    const { error } = await supabase.from('app_settings').update({ monthly_price: v.monthly_price, yearly_price: v.yearly_price, ...(bisa ? { promo_monthly: promo ? v.promo_monthly : null, promo_yearly: promo ? v.promo_yearly : null, promo_until: promo ? v.promo_until : null } : {}), trial_days: v.trial_days, whatsapp: v.whatsapp.trim(), bank_name: v.bank_name?.trim() ?? '', bank_account: v.bank_account?.trim() ?? '', bank_holder: v.bank_holder?.trim() ?? '', bot_username: v.bot_username.trim().replace(/^@|^https:\/\/t\.me\//, '') }).eq('id', true).select().single();
     if (error) toast(errorText(error), true); else { await reload(); toast('Pengaturan tersimpan.'); }
   };
   return (
     <Page title="Pengaturan pembayaran" back="/admin" actions={<Do run={save}>Simpan</Do>}>
       <Grid>
         <Card title="Tujuan pembayaran"><div className="flex flex-col gap-3"><Field label="Nama bank" {...t('bank_name')} /><Field label="Nomor rekening" inputMode="numeric" {...t('bank_account')} /><Field label="Atas nama" {...t('bank_holder')} /><Field label="WhatsApp konfirmasi" inputMode="tel" {...t('whatsapp')} /><p className="muted">Selama nomor rekening kosong, halaman Langganan hanya menampilkan tombol WhatsApp.</p></div></Card>
-        <div className="flex flex-col gap-3 lg:gap-5"><Card title="Harga dan trial"><div className="flex flex-col gap-3"><Two><MoneyField label="Harga bulanan" value={String(v.monthly_price)} onChange={(x) => setV({ ...v, monthly_price: Number(x) })} /><MoneyField label="Harga tahunan" value={String(v.yearly_price)} onChange={(x) => setV({ ...v, yearly_price: Number(x) })} /></Two><Field label="Lama trial (hari)" inputMode="numeric" value={v.trial_days} onChange={(e) => setV({ ...v, trial_days: Math.min(365, Number(digits(e.target.value) || 0)) })} /><p className="muted">Harga ini dipakai di landing page dan halaman Langganan. Lama trial berlaku untuk pendaftar berikutnya.</p></div></Card>
+        <div className="flex flex-col gap-3 lg:gap-5"><Card title="Harga dan trial"><div className="flex flex-col gap-3"><Two><MoneyField label={bisa ? 'Harga normal bulanan' : 'Harga bulanan'} value={String(v.monthly_price)} onChange={(x) => setV({ ...v, monthly_price: Number(x) })} /><MoneyField label={bisa ? 'Harga normal tahunan' : 'Harga tahunan'} value={String(v.yearly_price)} onChange={(x) => setV({ ...v, yearly_price: Number(x) })} /></Two>{bisa && <Toggle title="Harga promo" sub={promo ? 'Harga normal tampil dicoret' : 'Semua membayar harga normal'} on={promo} onChange={setPromo} />}{bisa && promo && <><Two><MoneyField label="Promo bulanan" value={String(v.promo_monthly ?? '')} onChange={(x) => setV({ ...v, promo_monthly: Number(x) })} /><MoneyField label="Promo tahunan" value={String(v.promo_yearly ?? '')} onChange={(x) => setV({ ...v, promo_yearly: Number(x) })} /></Two><Field label="Berlaku sampai" type="date" value={v.promo_until ?? ''} onChange={(e) => setV({ ...v, promo_until: e.target.value })} /><p className="muted">Setelah tanggal ini harga kembali normal sendiri. Yang mendaftar selama promo tetap membayar harga promo saat memperpanjang.</p></>}<Field label="Lama trial (hari)" inputMode="numeric" value={v.trial_days} onChange={(e) => setV({ ...v, trial_days: Math.min(365, Number(digits(e.target.value) || 0)) })} /><p className="muted">Harga ini dipakai di landing page dan halaman Langganan. Lama trial berlaku untuk pendaftar berikutnya.</p></div></Card>
           <Card title="Bot Telegram resmi"><Field label="Username bot" placeholder="contoh_bot" hint="Tanpa @. Token bot tidak diisi di sini, tetapi di Supabase." {...t('bot_username')} /></Card></div>
       </Grid>
       <Do className="btn lg:hidden" run={save}>Simpan</Do>
