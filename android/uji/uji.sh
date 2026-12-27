@@ -47,12 +47,22 @@ kill $SV; sleep 1; layar 1; tekan "Segarkan"; sleep 7; catat "keterangan saat pu
 nyala; sleep 1; tekan "Segarkan"; sleep 6; catat "centang tertunda terkirim setelah tersambung" $(tail -5 $L | grep widget_centang | grep t2 | grep -q true && echo ya || echo tidak); catat "tugas selesai hilang setelah disegarkan" $(ada "Bayar listrik" | sed 's/ya/x/;s/tidak/ya/;s/x/tidak/')
 atur '{"aktif":false}'; tekan "Segarkan"; sleep 4; tekan "Tandai selesai: Belanja bahan bola susu"; sleep 3; foto 10-habis; catat "masa aktif habis" $(ada "Masa aktif habis"); catat "tidak bisa mencentang saat habis" $(grep widget_centang $L | grep -q t3 && echo tidak || echo ya); atur '{"aktif":true}'
 layar 1 230; foto 11-pendek; layar 1 600; foto 12-tinggi
+# daftar panjang: digulir sampai bawah, rutinitas berjumlah ditambah satu per satu
+geser() { adb shell input swipe 500 $1 500 $2 400; sleep 2; }
+atur '{"tugas":[["p1","Tugas panjang 1",0],["p2","Tugas panjang 2",0],["p3","Tugas panjang 3",0],["p4","Tugas panjang 4",0],["p5","Tugas panjang 5",0],["p6","Tugas panjang 6",0],["p7","Tugas panjang 7",0],["p8","Tugas panjang 8",0],["p9","Tugas panjang 9",0],["p10","Tugas panjang 10",0],["p11","Tugas panjang 11",0],["p12","Tugas terakhir",0]],"rutin":[["h1","Murajaah halaman","06.00",false,4,2],["h2","Baca buku","21.30",false]]}'; layar 1; tekan "Segarkan"; sleep 5; foto 20-panjang
+catat "tugas ke-12 belum terlihat sebelum digulir" $(ada "Tugas terakhir" | sed 's/ya/x/;s/tidak/ya/;s/x/tidak/')
+geser 900 300; geser 900 300; geser 900 300; foto 21-digulir; catat "digulir sampai tugas terakhir" $(ada "Tugas terakhir"); catat "rutinitas berjumlah tampil" $(ada "2 dari 4"); catat "rutinitas terakhir tampil" $(ada "Baca buku")
+tekan "Tambah satu: Murajaah halaman"; sleep 5; foto 22-ditambah; catat "tombol tambah menjadi 3 dari 4" $(ada "3 dari 4"); catat "jumlah terkirim" $(grep widget_jumlah $L | grep h1 | grep -q '"p_jumlah": 3' && echo ya || echo tidak); catat "posisi gulir tetap setelah menekan" $(ada "Baca buku")
+tekan "Tambah satu: Murajaah halaman"; sleep 5; catat "penuh langsung tercentang" $(ada "Batalkan centang: Murajaah halaman"); foto 23-penuh
+tekan "Tandai selesai: Tugas terakhir"; sleep 5; catat "centang tugas di bawah" $(grep widget_centang $L | grep p12 | grep -q true && echo ya || echo tidak)
+layar 2; geser 500 300; geser 500 300; geser 500 300; geser 500 300; geser 500 300; foto 24-sedang-digulir; catat "widget sedang bisa digulir" $(ada "Tugas panjang 11")
+layar 1; tekan "Tugas panjang 1"; sleep 8; catat "menekan nama membuka aplikasi" $(adb shell dumpsys activity activities | grep ResumedActivity | grep -qiE "chrome|$P/.Buka" && echo ya || echo tidak); adb shell input keyevent KEYCODE_HOME; sleep 2
 atur '{"tugas":[],"rutin":[]}'; layar 1; tekan "Segarkan"; sleep 4; foto 13-kosong; catat "semua selesai" $(ada "Semua tugas selesai")
 atur '{"rutin":[["r1","Tasmi Halaqah","05.00",true],["r2","Al Muharror","05.30",true],["r3","Tidur malam","23.00",false]]}'; tekan "Segarkan"; sleep 4; foto 17-tanpa-tugas; catat "tanpa tugas, rutinitas tetap tampil" $(ada "Tidur malam")
 atur '{"tugas":[["t9","Tugas baru",0]]}'; tekan "Segarkan"; sleep 4; foto 18-tugas-baru; catat "tugas baru muncul setelah kosong" $(ada "Tugas baru")
 atur '{"putus":true}'; tekan "Segarkan"; sleep 4; foto 14-diputus; catat "diputus dari website" $(ada "Hubungkan akun")
 adb shell cmd uimode night no; adb shell am start -n $P/.Buka >/dev/null; sleep 25; foto 15-aplikasi; adb shell dumpsys activity activities | grep ResumedActivity >> $O/uji.txt
 catat "pintasan ikon terdaftar" $([ "$(adb shell dumpsys shortcut $P | grep -oE 'id=(catat|tugas)' | sort -u | wc -l)" = 2 ] && echo ya || echo tidak)
-adb shell am start -a android.intent.action.VIEW -n $P/.Buka -d "https://kashari.web.id/produktivitas?apk=4" >/dev/null; sleep 6; catat "pintasan membuka aplikasi" $(adb shell dumpsys activity activities | grep ResumedActivity | grep -qiE "chrome|$P" && echo ya || echo tidak)
+adb shell am start -a android.intent.action.VIEW -n $P/.Buka -d "https://kashari.web.id/produktivitas?apk=5" >/dev/null; sleep 6; catat "pintasan membuka aplikasi" $(adb shell dumpsys activity activities | grep ResumedActivity | grep -qiE "chrome|$P" && echo ya || echo tidak)
 adb logcat -d -b main,system,crash | grep -E "E AndroidRuntime|ANR in id.kashari|UJI" | tail -80 > "$O/$V-log.txt"; catat "tidak ada yang berhenti mendadak" $(grep -qE "FATAL|ANR" "$O/$V-log.txt" && echo tidak || echo ya)
 cp $L "$O/"; kill $SV; exit 0

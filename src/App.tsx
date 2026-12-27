@@ -17,7 +17,7 @@ if (!/^\/(masuk|daftar|cek-email|lupa-sandi|sandi-baru|privasi|ketentuan|unduh|p
 const page = <M, K extends keyof M>(load: () => Promise<M>, name: K) => lazy(async () => ({ default: (await load())[name] as ComponentType }));
 const Shell = page(shell, 'Shell');
 const Beranda = page(keuangan, 'Beranda'), Bisnis = page(keuangan, 'Bisnis'), BudgetPage = page(keuangan, 'BudgetPage'), DetailRekening = page(keuangan, 'DetailRekening'), Hutang = page(keuangan, 'Hutang'), Rekening = page(keuangan, 'Rekening'), Transaksi = page(keuangan, 'Transaksi');
-const Produktivitas = page(produktivitas, 'Produktivitas'), Laporan = page(laporan, 'Laporan'), Admin = page(admin, 'Admin'), AdminBayar = page(admin, 'AdminBayar');
+const Produktivitas = page(produktivitas, 'Produktivitas'), Laporan = page(laporan, 'Laporan'), Admin = page(admin, 'Admin'), AdminBayar = page(admin, 'Pembayaran'), AdminPengguna = page(admin, 'Pengguna'), AdminDetail = page(admin, 'DetailPengguna'), AdminBukti = page(admin, 'BuktiTransfer'), AdminPaket = page(admin, 'Paket'), AdminSetelan = page(admin, 'Setelan'), AdminTim = page(admin, 'Tim'), AdminRiwayat = page(admin, 'Riwayat');
 const Berulang = page(tambahan, 'Berulang'), Tabungan = page(tabungan, 'Tabungan'), DetailTabungan = page(tabungan, 'DetailTabungan'), Impor = page(tambahan, 'Impor');
 const Langganan = page(akun, 'Langganan'), Lainnya = page(akun, 'Lainnya'), Notifikasi = page(akun, 'Notifikasi'), Profil = page(akun, 'Profil'), Telegram = page(akun, 'Telegram'), Widget = page(akun, 'Widget');
 const Unduh = page(unduh, 'Unduh'), Panduan = page(panduan, 'Panduan'), PanduanTelegram = page(() => import('./pages/panduan-telegram.tsx'), 'PanduanTelegram');
@@ -90,6 +90,7 @@ export function App() {
           <Route path="/berulang" element={<Berulang />} /><Route path="/target" element={<Navigate to="/tabungan" replace />} /><Route path="/tabungan" element={<Tabungan />} /><Route path="/tabungan/:id" element={<DetailTabungan />} /><Route path="/impor" element={<Impor />} />
           <Route path="/produktivitas" element={<Produktivitas />} /><Route path="/lainnya" element={<Lainnya />} /><Route path="/telegram" element={<Telegram />} /><Route path="/widget" element={<Widget />} /><Route path="/langganan" element={<Langganan />} />
           <Route path="/profil" element={<Profil />} /><Route path="/notifikasi" element={<Notifikasi />} /><Route path="/admin" element={<Admin />} /><Route path="/admin/pembayaran" element={<AdminBayar />} />
+          <Route path="/admin/pengguna" element={<AdminPengguna />} /><Route path="/admin/pengguna/:id" element={<AdminDetail />} /><Route path="/admin/bukti" element={<AdminBukti />} /><Route path="/admin/paket" element={<AdminPaket />} /><Route path="/admin/setelan" element={<AdminSetelan />} /><Route path="/admin/tim" element={<AdminTim />} /><Route path="/admin/riwayat" element={<AdminRiwayat />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

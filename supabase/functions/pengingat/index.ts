@@ -1,6 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { same, send } from '../_shared/bot.ts';
 import { monthOf, todayIn } from '../_shared/kalender.ts';
+import { kirimEmail, type Kiriman } from '../_shared/email.ts';
 import { newKeys, push, type Keys, type Sub } from '../_shared/push.ts';
 
 const URL_APP = 'https://kashari.web.id';
@@ -43,6 +44,21 @@ async function toDevices(subs: Row[], data: { title: string; body: string; url: 
   return { ok, dead };
 }
 
+/** Email langganan. Tidak berjalan selama RESEND_API_KEY belum diisi, atau databasenya belum diperbarui. */
+async function kirimSurat() {
+  const kunci = Deno.env.get('RESEND_API_KEY')?.trim(); if (!kunci) return 0;
+  const { data, error } = await db.rpc('_email_jatuh_tempo'); if (error) { console.error('email', error.message); return 0; }
+  const dari = Deno.env.get('EMAIL_PENGIRIM')?.trim() || 'Kashari <halo@kashari.web.id>'; let n = 0;
+  for (const r of data as (Kiriman & { user_id: string })[]) {
+    const mark = await db.from('reminder_log').insert({ user_id: r.user_id, key: r.key }); if (mark.error) continue;
+    const h = await kirimEmail(kunci, dari, { ...r, key: `${r.user_id}:${r.key}` }).catch(() => 'berhenti' as const);
+    if (h === 'ok') n++;
+    if (h === 'berhenti') { await db.from('reminder_log').delete().eq('user_id', r.user_id).eq('key', r.key); break; } // dicoba lagi 5 menit kemudian
+    await new Promise((ok) => setTimeout(ok, 550)); // batas Resend: 2 email per detik
+  }
+  return n;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return reply(405, { message: 'Tidak didukung' });
@@ -80,6 +96,7 @@ Deno.serve(async (req) => {
       await new Promise((ok) => setTimeout(ok, 40)); // batas Telegram: 30 pesan per detik
     }
     await db.from('reminder_log').delete().lt('sent_at', new Date(Date.now() - 60 * 864e5).toISOString());
-    return reply(200, { terkirim: sent });
+    const surat = await kirimSurat().catch((e) => { console.error('email', (e as Error)?.message); return 0; });
+    return reply(200, { terkirim: sent, email: surat });
   } catch (e) { console.error('pengingat', (e as Error)?.message ?? 'galat'); return reply(500, { message: 'Gagal' }); }
 });

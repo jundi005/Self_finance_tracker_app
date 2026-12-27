@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { syncPush } from '../lib/push.ts';
-import { useAuth } from '../state/auth.tsx';
+import { peranOf, useAuth } from '../state/auth.tsx';
 import { useToast } from '../state/toast.tsx';
 import { useData } from '../state/data.tsx';
 import { useAlerts, useLocalReminders } from '../state/alerts.ts';
@@ -11,11 +11,11 @@ import { Forms } from './forms.tsx';
 /** Formulir dibuka lewat alamat (?form=...), jadi tombol Back menutupnya. */
 export function useForm() {
   const [params, setParams] = useSearchParams();
-  const { active } = useAuth(); const nav = useNavigate(); const toast = useToast();
+  const { active, profile } = useAuth(); const nav = useNavigate(); const toast = useToast();
   return {
     name: params.get('form'), id: params.get('id'), get: (k: string) => params.get(k),
     open: (form: string, extra: Record<string, string> = {}) => {
-      if (!active) { toast('Masa aktif sudah habis. Pilih paket untuk mencatat lagi.', true); nav('/langganan'); return; }
+      if (!active) { toast(profile?.nonaktif_sejak ? 'Akun ini dinonaktifkan. Hubungi admin.' : 'Masa aktif sudah habis. Pilih paket untuk mencatat lagi.', true); nav('/langganan'); return; }
       const p = new URLSearchParams(params); p.delete('id'); p.set('form', form); for (const k in extra) p.set(k, extra[k]);
       setParams(p, { state: { form: true } });
     },
@@ -35,7 +35,7 @@ const GROUPS: [string, [string, string][]][] = [
 const LAINNYA = ['/lainnya', '/rekening', '/hutang', '/budget', '/bisnis', '/laporan', '/berulang', '/tabungan', '/impor', '/telegram', '/widget', '/langganan', '/profil', '/admin'];
 
 export function Shell() {
-  const { signOut, session, profile, state, reload, active } = useAuth();
+  const { signOut, session, profile, state, reload, active, app } = useAuth();
   const data = useData(); const form = useForm(); const nav = useNavigate();
   useLocalReminders();
   const uid = session?.user.id;
@@ -44,7 +44,8 @@ export function Shell() {
   useEffect(() => { window.scrollTo(0, 0); }, [path]);
   const out = async () => { await signOut(); nav('/masuk', { replace: true }); };
   const groups = GROUPS.map(([g, items]) => [g, items.filter(([to]) => (data.extra || to !== '/berulang') && (data.plus || to !== '/tabungan'))] as [string, [string, string][]]);
-  const side = profile?.role === 'admin' ? [...groups, ['Admin', [['/admin', 'Pengguna'], ['/admin/pembayaran', 'Pembayaran']]] as [string, [string, string][]]] : groups;
+  const peran = peranOf(profile), admin: [string, string][] = !app.versi ? [['/admin', 'Pengguna'], ['/admin/pembayaran', 'Pembayaran']] : peran === 'petugas' ? [['/admin', 'Bukti transfer']] : [['/admin', 'Ringkasan'], ['/admin/pengguna', 'Pengguna'], ...(peran === 'super' ? [['/admin/paket', 'Paket'], ['/admin/tim', 'Tim']] as [string, string][] : [])];
+  const side = peran ? [...groups, ['Admin', admin] as [string, [string, string][]]] : groups;
   const tab = (to: string, icon: string, text: string, on: boolean) => <Link to={to} aria-current={on ? 'page' : undefined} className={`flex min-h-[52px] flex-col items-center justify-center gap-1 text-xs ${on ? 'font-semibold text-link' : 'text-muted'}`}><Icon name={icon} />{text.length > 11 ? <span className="text-[11px] tracking-tight">{text}</span> : text}</Link>;
   return (
     <div className="lg:flex">
@@ -57,7 +58,7 @@ export function Shell() {
         <button type="button" onClick={out} className="mt-2 min-h-[44px] px-3 text-left text-down">Keluar</button>
       </aside>
       <main className="mx-auto min-h-screen w-full max-w-[1200px] flex-1 px-4 pb-28 pt-4 lg:px-8 lg:pb-10 lg:pt-6">
-        {state === 'siap' && !active && path !== '/langganan' && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 rounded-2xl bg-[#3b2a10] px-4 py-2 text-warn"><span>Masa aktif sudah habis. Data Anda tetap bisa dilihat dan diunduh.</span><Link to="/langganan" className="btn-text font-semibold text-warn underline">Pilih paket</Link></div>}
+        {state === 'siap' && !active && path !== '/langganan' && <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 rounded-2xl bg-[#3b2a10] px-4 py-2 text-warn"><span>{profile?.nonaktif_sejak ? 'Akun ini dinonaktifkan.' : 'Masa aktif sudah habis.'} Data Anda tetap bisa dilihat dan diunduh.</span><Link to="/langganan" className="btn-text font-semibold text-warn underline">{profile?.nonaktif_sejak ? 'Lihat' : 'Pilih paket'}</Link></div>}
         {state === 'gagal' ? <Failed retry={reload} /> : data.status === 'gagal' ? <Failed retry={data.reload} /> : state === 'memuat' || data.status === 'memuat' ? <Loading /> : <Suspense fallback={<Loading />}><Outlet /></Suspense>}
       </main>
       <nav aria-label="Menu utama" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-center border-t border-line bg-side px-1 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5 lg:hidden">

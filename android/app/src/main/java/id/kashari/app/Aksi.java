@@ -21,33 +21,38 @@ public class Aksi extends BroadcastReceiver {
             try {
                 switch (u.getHost()) {
                     case "segarkan": if (!(Sinkron.kirim(c) && Sinkron.ambil(c))) { Widget.gambarSemua(c); pesan(c, "Belum bisa diperbarui. Periksa internet."); } break;
-                    case "centang": centang(c, u); break;
+                    case "centang": ubah(c, u.getPathSegments().get(0), u.getPathSegments().get(1), "1".equals(u.getLastPathSegment()), false); break;
+                    case "tambah": ubah(c, "rutinitas", u.getLastPathSegment(), true, true); break;
                     case "saldo": saldo(c); break;
                     default: break;
                 }
             } finally { hasil.finish(); }
         }).start();
     }
-    private static void centang(Context c, Uri u) {
-        String jenis = u.getPathSegments().get(0), id = u.getPathSegments().get(1); boolean selesai = "1".equals(u.getLastPathSegment());
+    /** "tambah" menambah satu pada rutinitas berjumlah, dan mencentangnya begitu targetnya tercapai. */
+    private static void ubah(Context c, String jenis, String id, boolean selesai, boolean tambah) {
         Simpan s = new Simpan(c);
         synchronized (Simpan.UBAH) {
         JSONObject d = s.data(); if (d == null) return;
         if (!d.optBoolean("aktif", true)) { pesan(c, "Masa aktif habis. Pilih paket di aplikasi."); return; }
         try {
-            JSONArray a = d.getJSONArray(jenis);
+            JSONArray a = d.getJSONArray(jenis); int jumlah = 0;
             for (int k = 0; k < a.length(); k++) {
                 JSONObject x = a.getJSONObject(k); if (!x.getString("id").equals(id) || x.optBoolean("selesai") == selesai) continue;
+                if (tambah) { jumlah = Math.min(x.optInt("jumlah") + 1, x.optInt("target")); x.put("jumlah", jumlah); if (jumlah < x.optInt("target")) continue; }
+                else if (x.optInt("target") > 1 && !selesai) x.put("jumlah", 0);
                 x.put("selesai", selesai);
                 if (jenis.equals("tugas")) {
                     int n = selesai ? -1 : 1; d.put("jumlah", d.getInt("jumlah") + n);
                     if (!x.isNull("sisa") && x.getInt("sisa") < 0) d.put("terlambat", d.getInt("terlambat") + n);
                 }
             }
+            if (tambah && jumlah == 0) return; // sudah penuh
             s.data(d);
             JSONArray lama = s.antrean(), baru = new JSONArray();
             for (int k = 0; k < lama.length(); k++) if (!lama.getJSONObject(k).getString("id").equals(id)) baru.put(lama.getJSONObject(k));
-            baru.put(new JSONObject().put("jenis", jenis).put("id", id).put("selesai", selesai).put("hari", d.getString("hari")));
+            JSONObject x = new JSONObject().put("jenis", jenis).put("id", id).put("selesai", selesai).put("hari", d.getString("hari")); if (tambah) x.put("jumlah", jumlah);
+            baru.put(x);
             s.antrean(baru);
         } catch (JSONException e) { return; }
         }

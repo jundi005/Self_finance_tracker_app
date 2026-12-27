@@ -5,3 +5,5 @@ verify_jwt = false # Telegram tidak mengirim JWT. Pengaman: kunci rahasia webhoo
 verify_jwt = false # Dipanggil pg_cron. Pengaman: kunci rahasia jadwal, atau token pengguna.
 [functions.hapus-akun]
 verify_jwt = false # Token pengguna diperiksa di dalam fungsi.
+[functions.hapus-pengguna]
+verify_jwt = false # Token super admin diperiksa di dalam fungsi.

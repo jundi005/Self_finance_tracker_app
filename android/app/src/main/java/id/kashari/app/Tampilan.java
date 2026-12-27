@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Paint;
 import android.net.Uri;
+import android.os.Build;
 import android.view.View;
 import android.widget.RemoteViews;
 import java.text.SimpleDateFormat;
@@ -19,9 +20,8 @@ import org.json.JSONObject;
 
 /** Menyusun tampilan widget dari data yang tersimpan. */
 final class Tampilan {
-    private static final int BARIS = 40;
-    private final Context c; private final Class<?> jenis; private final Simpan s; private final JSONObject d; private final String situs, paket;
-    Tampilan(Context c, Class<?> jenis) { this.c = c; this.jenis = jenis; s = new Simpan(c); d = s.data(); situs = c.getString(R.string.situs); paket = c.getPackageName(); }
+    private final Context c; private final Class<?> jenis; private final int id; private final Simpan s; private final JSONObject d; private final String situs, paket;
+    Tampilan(Context c, Class<?> jenis, int id) { this.c = c; this.jenis = jenis; this.id = id; s = new Simpan(c); d = s.data(); situs = c.getString(R.string.situs); paket = c.getPackageName(); }
 
     RemoteViews buat(float tinggi) { return jenis == Widget.Kecil.class ? kecil() : jenis == Widget.Saldo.class ? saldo() : daftar(tinggi, jenis == Widget.Besar.class); }
 
@@ -48,7 +48,6 @@ final class Tampilan {
 
     private RemoteViews daftar(float tinggi, boolean besar) {
         RemoteViews v = new RemoteViews(paket, R.layout.w_daftar);
-        v.removeAllViews(R.id.daftar);
         // Peluncur sering memakai ulang tampilan lama, jadi setiap bagian harus selalu disebut: tampil atau tidak.
         boolean ada = s.terhubung();
         v.setViewVisibility(R.id.kepala, ada ? View.VISIBLE : View.GONE); v.setViewVisibility(R.id.daftar, ada ? View.VISIBLE : View.GONE); v.setViewVisibility(R.id.tengah, ada ? View.GONE : View.VISIBLE);
@@ -63,37 +62,50 @@ final class Tampilan {
         v.setOnClickPendingIntent(R.id.judul, buka("/produktivitas")); v.setOnClickPendingIntent(R.id.latar, buka("/produktivitas"));
         v.setOnClickPendingIntent(R.id.segarkan, aksi("segarkan")); v.setOnClickPendingIntent(R.id.tambah, buka("/produktivitas?form=tugas&jenis=tugas"));
         boolean tombol = besar && tinggi >= 230; v.setViewVisibility(R.id.catat, tombol ? View.VISIBLE : View.GONE); v.setOnClickPendingIntent(R.id.catat, buka("/beranda?form=transaksi"));
-        List<JSONObject> tugas = isi("tugas"), rutin = besar ? isi("rutinitas") : new ArrayList<>();
-        float ruang = tinggi - 24 - 40 - 4 - (tombol ? 50 : 0); // bantalan, kepala, jarak, tombol
-        int nT = tugas.size(), nR = rutin.size(), muat = Math.max(1, (int) (ruang / BARIS));
-        if (nR > 0 && ruang >= 32 + 2 * BARIS) { muat = (int) ((ruang - 32) / BARIS); int jatah = Math.max(1, Math.round(muat * 0.6f)); nT = Math.min(nT, Math.max(jatah, muat - nR)); nR = Math.min(nR, muat - nT); }
-        else { if (nR > 0 && nT == 0 && ruang >= 32 + BARIS) nR = Math.min(nR, (int) ((ruang - 32) / BARIS)); else nR = 0; nT = Math.min(nT, muat); }
-        for (int i = 0; i < nT; i++) v.addView(R.id.daftar, baris(tugas.get(i), "tugas"));
-        if (tugas.isEmpty() && nR > 0) { RemoteViews k = new RemoteViews(paket, R.layout.w_kosong); v.addView(R.id.daftar, k); if (nR > 1) nR--; }
-        if (nR > 0) {
-            int sudah = 0; for (JSONObject x : rutin) if (x.optBoolean("selesai")) sudah++;
-            RemoteViews j = new RemoteViews(paket, R.layout.w_bagian); j.setTextViewText(R.id.bagian, "Rutinitas hari ini, " + sudah + " dari " + rutin.size()); v.addView(R.id.daftar, j);
-            // Yang belum selesai didahulukan, urut jam.
-            List<JSONObject> urut = new ArrayList<>(); for (JSONObject x : rutin) if (!x.optBoolean("selesai")) urut.add(x); for (JSONObject x : rutin) if (x.optBoolean("selesai")) urut.add(x);
-            for (int i = 0; i < nR; i++) v.addView(R.id.daftar, baris(urut.get(i), "rutinitas"));
-        }
-        if (d != null && nT == 0 && nR == 0) {
+        // Isi daftarnya diberikan oleh Daftar, supaya bisa digulir.
+        v.setRemoteAdapter(R.id.daftar, new Intent(c, Daftar.class).setData(Uri.parse("daftar://" + (besar ? "besar" : "sedang") + "/" + id)));
+        v.setPendingIntentTemplate(R.id.daftar, PendingIntent.getActivity(c, 0, new Intent(c, Tekan.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0)));
+        if (d != null && isi("tugas").isEmpty() && (!besar || isi("rutinitas").isEmpty())) {
             v.setViewVisibility(R.id.daftar, View.GONE); v.setViewVisibility(R.id.tengah, View.VISIBLE);
             v.setTextViewText(R.id.tengah_judul, "Semua tugas selesai"); v.setTextViewText(R.id.tengah_isi, "Tekan tambah untuk mencatat yang baru");
         }
         return v;
     }
+    /** Semua baris di dalam daftar: tugas, lalu rutinitas hari ini. */
+    static List<RemoteViews> semuaBaris(Context c, boolean besar) {
+        Tampilan t = new Tampilan(c, besar ? Widget.Besar.class : Widget.Sedang.class, 0); List<RemoteViews> l = new ArrayList<>();
+        List<JSONObject> tugas = t.isi("tugas"), rutin = besar ? t.isi("rutinitas") : new ArrayList<>();
+        for (JSONObject x : tugas) l.add(t.baris(x, "tugas"));
+        if (rutin.isEmpty()) return l;
+        if (tugas.isEmpty()) l.add(new RemoteViews(t.paket, R.layout.w_kosong));
+        int sudah = 0; for (JSONObject x : rutin) if (x.optBoolean("selesai")) sudah++;
+        RemoteViews j = new RemoteViews(t.paket, R.layout.w_bagian); j.setTextViewText(R.id.bagian, "Rutinitas hari ini, " + sudah + " dari " + rutin.size()); l.add(j);
+        // Yang belum selesai didahulukan, urut jam.
+        for (JSONObject x : rutin) if (!x.optBoolean("selesai")) l.add(t.baris(x, "rutinitas"));
+        for (JSONObject x : rutin) if (x.optBoolean("selesai")) l.add(t.baris(x, "rutinitas"));
+        return l;
+    }
     private List<JSONObject> isi(String k) { List<JSONObject> l = new ArrayList<>(); JSONArray a = d == null ? null : d.optJSONArray(k); for (int i = 0; a != null && i < a.length(); i++) if (a.optJSONObject(i) != null) l.add(a.optJSONObject(i)); return l; }
 
+    /** Baris di dalam daftar hanya boleh menitipkan alamat; yang menjalankannya adalah Tekan. */
+    private static Intent titip(String u) { return new Intent().setData(Uri.parse(u)); }
     private RemoteViews baris(JSONObject x, String macam) {
         boolean on = x.optBoolean("selesai"); String nama = x.optString("nama"), id = x.optString("id"), kanan = macam.equals("tugas") ? (on ? "Selesai" : tenggat(x)) : x.isNull("jam") ? "" : x.optString("jam");
+        Intent ubah = titip(situs + "/produktivitas?form=" + macam + "-ubah&id=" + Uri.encode(id));
+        int target = x.optInt("target");
+        if (!on && target > 1) { // rutinitas berjumlah: ditambah satu per satu
+            RemoteViews v = new RemoteViews(paket, R.layout.w_hitung);
+            v.setTextViewText(R.id.nama, nama); v.setTextViewText(R.id.kanan, x.optInt("jumlah") + " dari " + target);
+            v.setContentDescription(R.id.tambah, "Tambah satu: " + nama);
+            v.setOnClickFillInIntent(R.id.tambah, titip("w://tambah/" + id)); v.setOnClickFillInIntent(R.id.nama, ubah);
+            return v;
+        }
         boolean lewat = !on && kanan.startsWith("Lewat");
         RemoteViews v = new RemoteViews(paket, on ? R.layout.w_baris_selesai : R.layout.w_baris);
         v.setTextViewText(R.id.nama, nama); if (on) v.setInt(R.id.nama, "setPaintFlags", Paint.STRIKE_THRU_TEXT_FLAG | Paint.ANTI_ALIAS_FLAG);
         v.setTextViewText(R.id.kanan, lewat ? "" : kanan); if (!on) v.setTextViewText(R.id.lewat, lewat ? kanan : "");
         v.setContentDescription(R.id.kotak, (on ? "Batalkan centang: " : "Tandai selesai: ") + nama);
-        v.setOnClickPendingIntent(R.id.kotak, aksi("centang/" + macam + "/" + id + "/" + (on ? "0" : "1")));
-        v.setOnClickPendingIntent(R.id.nama, buka("/produktivitas?form=" + macam + "-ubah&id=" + Uri.encode(id)));
+        v.setOnClickFillInIntent(R.id.kotak, titip("w://centang/" + macam + "/" + id + "/" + (on ? "0" : "1"))); v.setOnClickFillInIntent(R.id.nama, ubah);
         return v;
     }
 

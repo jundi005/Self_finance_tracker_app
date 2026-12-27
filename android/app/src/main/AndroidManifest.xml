@@ -9,7 +9,7 @@
 
     <!-- Aplikasinya: menampilkan website Kashari layar penuh. -->
     <activity android:name=".Buka" android:exported="true" android:theme="@style/Tema.Buka">
-      <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://${situs}/beranda?apk=4" />
+      <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://${situs}/beranda?apk=5" />
       <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/latar" />
       <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR_DARK" android:resource="@color/latar" />
       <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR" android:resource="@color/latar" />
@@ -44,6 +44,9 @@
       </intent-filter>
     </activity>
 
+    <!-- Isi daftar yang bisa digulir, dan penerus sentuhan pada barisnya. -->
+    <service android:name=".Daftar" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false" />
+    <activity android:name=".Tekan" android:theme="@android:style/Theme.NoDisplay" android:exported="false" android:taskAffinity="" android:excludeFromRecents="true" android:noHistory="true" />
     <receiver android:name=".Aksi" android:exported="false" />
     <receiver android:name=".Widget$Besar" android:label="@string/w_besar" android:exported="false">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>

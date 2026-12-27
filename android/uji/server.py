@@ -13,12 +13,16 @@ class S(BaseHTTPRequestHandler):
         elif f != 'atur' and (b.get('p_token') != T or D['putus']): r = 'putus' if f == 'widget_centang' else None
         elif f == 'widget_data':
             t = [x for x in D['tugas'] if x[0] not in D['selesai']]
-            r = {'hari': H, 'aktif': D['aktif'], 'jumlah': len(t), 'terlambat': sum(1 for x in t if x[2] is not None and x[2] < 0), 'tugas': [{'id': a, 'nama': n, 'sisa': s} for a, n, s in t], 'rutinitas': [{'id': a, 'nama': n, 'jam': j, 'selesai': s} for a, n, j, s in D['rutin']]}
+            r = {'hari': H, 'aktif': D['aktif'], 'jumlah': len(t), 'terlambat': sum(1 for x in t if x[2] is not None and x[2] < 0), 'tugas': [{'id': a, 'nama': n, 'sisa': s} for a, n, s in t], 'rutinitas': [{'id': x[0], 'nama': x[1], 'jam': x[2], 'selesai': x[3], **({'target': x[4], 'jumlah': x[5]} if len(x) > 4 else {})} for x in D['rutin']]}
         elif f == 'widget_saldo': r = 4765000
         elif f == 'widget_centang':
             if b['p_jenis'] == 'tugas': (D['selesai'].add if b['p_selesai'] else D['selesai'].discard)(b['p_id'])
             for x in D['rutin']:
-                if x[0] == b['p_id']: x[3] = b['p_selesai']
+                if x[0] == b['p_id']: x[3] = b['p_selesai']; x[5:] = [0] if len(x) > 4 else []
+            r = 'ok'
+        elif f == 'widget_jumlah':
+            for x in D['rutin']:
+                if x[0] == b['p_id']: x[5] = b['p_jumlah']; x[3] = x[5] >= x[4]
             r = 'ok'
         elif f == 'atur': D.update(b['isi']); r = 'ok'
         o = json.dumps(r).encode(); self.send_response(200); self.send_header('content-length', str(len(o))); self.end_headers(); self.wfile.write(o)

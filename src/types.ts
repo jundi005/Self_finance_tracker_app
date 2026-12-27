@@ -8,12 +8,14 @@ export interface Debt { id: string; type: 'payable' | 'receivable'; person_name:
 export interface Payment { id: string; debt_id: string; amount: number; date: string; wallet_account_id: string | null; created_at: string }
 export interface Todo { id: string; text: string; is_completed: boolean | null; due_date: string | null; agenda: string | null; amount?: number | null; created_at: string }
 export interface Idea { id: string; title: string; description: string | null; is_checked: boolean | null; created_at: string }
-export interface Profile { id: string; email: string; full_name: string | null; avatar_url?: string | null; role: string; status: string; trial_ends_at: string | null; premium_ends_at: string | null; created_at: string }
+export interface Profile { id: string; email: string; full_name: string | null; avatar_url?: string | null; role: string; peran?: Peran | null; nonaktif_sejak?: string | null; terakhir_dibuka?: string | null; status: string; trial_ends_at: string | null; premium_ends_at: string | null; created_at: string }
 export interface Settings { calendar: Calendar; timezone: string; remind_budget: boolean; remind_routine: boolean; remind_debt: boolean; remind_task?: boolean; weekly_summary: boolean; onboarded: boolean }
-export interface AppSettings { monthly_price: number; yearly_price: number; trial_days: number; whatsapp: string; bank_name?: string; bank_account?: string; bank_holder?: string; bot_username: string; promo_monthly?: number | null; promo_yearly?: number | null; promo_until?: string | null }
-export interface Subscription { id: string; user_id: string; plan: 'month' | 'year'; amount: number; ends_at: string; created_at: string }
+export interface AppSettings { monthly_price: number; yearly_price: number; trial_days: number; whatsapp: string; bank_name?: string; bank_account?: string; bank_holder?: string; bot_username: string; promo_monthly?: number | null; promo_yearly?: number | null; promo_until?: string | null; versi?: number }
+export type Peran = 'super' | 'admin' | 'petugas';
+export interface Paket { id: string; nama: string; lama: number; satuan: 'hari' | 'bulan'; harga: number; harga_promo: number | null; keterangan: string; tampil: boolean; paling_hemat: boolean }
+export interface Subscription { id: string; user_id: string; plan: string; amount: number; ends_at: string; created_at: string }
 export interface Recurring { id: string; name: string; type: 'income' | 'expense'; amount: number; category: string | null; business: string | null; wallet_account_id: string | null; frequency: 'weekly' | 'monthly' | 'yearly'; next_date: string; anchor: number; auto: boolean; is_active: boolean }
 export interface GoalPlan { id: string; name: string; auto: 'weekly' | 'monthly' | 'salary' | null; auto_amount: number | null; auto_percent: number | null; auto_next: string | null; auto_wallet: string | null }
 export interface Goal extends GoalPlan { target: number | null; saved: number; due_date: string | null; locked_until: string | null; lock_target: boolean; auto_anchor: number; created_at: string }
 export interface GoalMove { id: string; goal_id: string | null; goal_name: string; wallet_account_id: string; amount: number; date: string; source: 'manual' | 'otomatis' | 'gaji' | 'telegram' | 'tutup'; created_at: string }
-export interface PaymentRequest { id: string; user_id: string; plan: 'month' | 'year'; amount: number; path: string; status: 'menunggu' | 'disetujui' | 'ditolak' | 'diganti'; note: string | null; created_at: string }
+export interface PaymentRequest { id: string; user_id: string; plan: string; amount: number; path: string; status: 'menunggu' | 'disetujui' | 'ditolak' | 'diganti'; note: string | null; created_at: string }

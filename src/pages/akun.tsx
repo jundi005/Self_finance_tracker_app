@@ -2,14 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { errorText, publicConfig, rpc, supabase } from '../lib/supabase.ts';
 import { hargaOf } from '../lib/harga.ts';
+import { hargaKini, hemat, per, urutPaket } from '../lib/paket.ts';
 import { newId, rp, waLabel, waLink } from '../lib/format.ts';
 import { dateText, diffDays, iso, today } from '../lib/dates.ts';
 import { biometricAvailable, clearDevice, disableBiometric, enableBiometric, hasBiometric, hasPin, removePin, setPin } from '../lib/pin.ts';
 import { exportAll } from '../lib/export.ts';
 import { kirimFoto, shrink } from '../lib/gambar.ts';
 import { disablePush, enablePush, forgetPush, lepasPerangkatLain, pushState, rememberWidget, type PushState } from '../lib/push.ts';
-import type { PaymentRequest, Settings, Subscription } from '../types.ts';
-import { useAuth } from '../state/auth.tsx';
+import type { Paket, PaymentRequest, Settings, Subscription } from '../types.ts';
+import { peranOf, useAuth } from '../state/auth.tsx';
 import { sum, useData, useQuery } from '../state/data.tsx';
 import { useAlerts } from '../state/alerts.ts';
 import { useToast } from '../state/toast.tsx';
@@ -30,7 +31,8 @@ function useDownload() {
 }
 function useStatusText() {
   const { profile, active, endsAt } = useAuth();
-  if (profile?.role === 'admin') return 'Admin, aktif tanpa batas waktu';
+  if (profile?.nonaktif_sejak) return 'Akun dinonaktifkan';
+  if (profile?.role === 'admin') return 'Anggota tim, aktif tanpa batas waktu';
   const kind = profile?.status === 'premium' ? 'Aktif' : 'Trial';
   return !active ? (kind === 'Trial' ? 'Trial sudah berakhir' : 'Masa aktif sudah berakhir') : endsAt ? `${kind}, sisa ${daysLeft(endsAt)} hari` : 'Aktif tanpa batas waktu';
 }
@@ -58,7 +60,7 @@ export function Lainnya() {
           {item('/profil', 'Profil dan keamanan', 'Kata sandi, PIN, kalender Hijriah')}
           {item('/panduan', 'Panduan', 'Cara memakai, dengan gambar')}
           <a href={waLink(app.whatsapp, 'Assalamu’alaikum, saya butuh bantuan soal Kashari.')} target="_blank" rel="noopener noreferrer" className="block text-ink"><Row title="Bantuan" sub={`WhatsApp ${waLabel(app.whatsapp)}`} right={Chevron} /></a>
-          {profile?.role === 'admin' && <>{item('/admin', 'Admin: pengguna', 'Perpanjang masa aktif')}{item('/admin/pembayaran', 'Admin: pembayaran', 'Rekening, harga, dan bot')}</>}
+          {app.versi ? peranOf(profile) && item('/admin', 'Admin', peranOf(profile) === 'petugas' ? 'Periksa bukti transfer' : peranOf(profile) === 'super' ? 'Pengguna, paket, dan tim' : 'Bukti transfer dan pengguna') : profile?.role === 'admin' && <>{item('/admin', 'Admin: pengguna', 'Perpanjang masa aktif')}{item('/admin/pembayaran', 'Admin: pembayaran', 'Rekening, harga, dan bot')}</>}
         </div></section>
       </Grid>
       <Do className="btn-danger lg:hidden" run={async () => { await signOut(); nav('/masuk', { replace: true }); }}>Keluar</Do>
@@ -137,35 +139,37 @@ export function Widget() {
 }
 
 export function Langganan() {
-  const { app, active, profile, session, settings, reload, endsAt } = useAuth(); useEffect(() => { void reload(); }, [reload]); const status = useStatusText(), download = useDownload(); const [plan, setPlan] = useState<'year' | 'month'>('year');
+  const { app, paket, active, profile, session, settings, reload, endsAt } = useAuth(); useEffect(() => { void reload(); }, [reload]); const status = useStatusText(), download = useDownload(); const [pilih, setPilih] = useState('');
   const q = useQuery(async () => { const { data, error } = await supabase.from('payments').select('id,plan,amount,ends_at,created_at').eq('user_id', session!.user.id).order('created_at', { ascending: false }).limit(24); if (error) throw error; return data as Subscription[]; }, []);
   // Kiriman bukti terakhir. "null" berarti server belum mendukung, jadi hanya WhatsApp yang ditawarkan.
   const req = useQuery(async () => { const { data, error } = await supabase.from('payment_requests').select('id,plan,amount,status,note,created_at').eq('user_id', session!.user.id).neq('status', 'diganti').order('created_at', { ascending: false }).limit(1); return { ready: !error, last: (data?.[0] ?? null) as PaymentRequest | null }; }, []);
-  const toast = useToast(), pick = useRef<HTMLInputElement>(null), [busy, setBusy] = useState(false), last = req.data?.last, wait = last?.status === 'menunggu', upload = !!req.data?.ready && !!app.bank_account;
+  const toast = useToast(), pick = useRef<HTMLInputElement>(null), [busy, setBusy] = useState(false), last = req.data?.last, wait = last?.status === 'menunggu', upload = !!req.data?.ready && !!app.bank_account && !profile?.nonaktif_sejak;
   const send = async (f?: File) => {
     if (!f) return; setBusy(true);
-    try { const path = await kirimFoto('bukti', session!.user.id, f); await rpc('request_payment', { p_id: newId(), p_plan: plan, p_path: path }); req.retry(); toast('Bukti terkirim. Admin akan memeriksanya.'); }
+    try { const path = await kirimFoto('bukti', session!.user.id, f); await rpc('request_payment', { p_id: newId(), p_plan: plan.id, p_path: path }); req.retry(); toast('Bukti terkirim. Admin akan memeriksanya.'); }
     catch (e) { toast(errorText(e), true); } finally { setBusy(false); if (pick.current) pick.current.value = ''; }
   };
   // Harga pribadi dari server: bisa lebih murah dari harga umum bila mendaftar saat promo.
-  const mine = useQuery(() => rpc<{ month: number; year: number; tetap: boolean }>('my_prices', {}).catch(() => null), [app.monthly_price, app.promo_until]).data, h = hargaOf(app), bulan = Number(mine?.month ?? h.month), tahun = Number(mine?.year ?? h.year);
-  const save = bulan * 12 - tahun, price = plan === 'year' ? tahun : bulan, name = plan === 'year' ? 'Tahunan' : 'Bulanan';
-  const card = (v: 'year' | 'month', t: string, sub: string, p: number, asli: number, per: string) => <label className={`flex cursor-pointer items-center gap-3.5 rounded-[18px] border-2 bg-card px-4 py-3.5 ${plan === v ? 'border-accent' : 'border-line2'}`}><input type="radio" name="paket" checked={plan === v} onChange={() => setPlan(v)} className="h-5 w-5 accent-[#a78bfa]" /><span className="flex-1"><span className="block text-base font-semibold">{t}</span><span className="muted">{sub}</span></span><span className="text-right">{asli > p && <span className="muted block"><span className="sr-only">Harga normal </span><s>{rp(asli)}</s></span>}<span className="block text-lg font-bold">{rp(p)}</span><span className="muted">{per}</span></span></label>;
+  const mine = useQuery(() => rpc<{ month: number; year: number; tetap: boolean; harga?: Record<string, number> | null }>('my_prices', {}).catch(() => null), [app.monthly_price, app.yearly_price, app.promo_until, paket.map((p) => `${p.id}${p.harga}${p.harga_promo}`).join()]).data, h = hargaOf(app);
+  const harga = (p: Paket) => Number(mine?.harga?.[p.id] ?? (p.id === 'month' ? mine?.month : p.id === 'year' ? mine?.year : undefined) ?? hargaKini(p, h.promo));
+  const daftar = urutPaket(paket.filter((p) => p.tampil)).reverse(), plan = daftar.find((p) => p.id === pilih) ?? daftar.find((p) => p.paling_hemat) ?? daftar[0], price = harga(plan), name = plan.nama, namaPaket = (id: string) => paket.find((p) => p.id === id)?.nama ?? (id === 'khusus' ? 'Masa aktif khusus' : 'Langganan');
+  const murah = daftar.some((p) => harga(p) < p.harga), khusus = daftar.some((p) => harga(p) < hargaKini(p, false)) && !!mine?.tetap;
+  const card = (p: Paket) => { const n = harga(p), x = hemat(p, daftar, harga), on = p.id === plan.id; return <label key={p.id} className={`flex cursor-pointer items-center gap-3.5 rounded-[18px] border-2 bg-card px-4 py-3.5 ${on ? 'border-accent' : 'border-line2'}`}><input type="radio" name="paket" checked={on} onChange={() => setPilih(p.id)} className="h-5 w-5 shrink-0 accent-[#a78bfa]" /><span className="min-w-0 flex-1"><span className="block text-base font-semibold [overflow-wrap:anywhere]">{p.nama}</span>{p.paling_hemat && <span className="block text-[13px] font-semibold leading-[18px] text-up">Paling hemat</span>}<span className="muted">{p.keterangan || (x > 0 ? `Hemat ${rp(x)}` : `Sekali bayar, ${p.lama} ${p.satuan}`)}</span></span><span className="shrink-0 text-right">{p.harga > n && <span className="muted block"><span className="sr-only">Harga normal </span><s>{rp(p.harga)}</s></span>}<span className="block text-lg font-bold">{rp(n)}</span><span className="muted">{per(p)}</span></span></label>; };
   const wa = <a className={upload ? 'btn-2' : 'btn'} target="_blank" rel="noopener noreferrer" href={waLink(app.whatsapp, `Assalamu’alaikum, saya ingin mengaktifkan paket ${name} (${rp(price)}) Kashari. Email akun: ${profile?.email ?? ''}`)}>{upload ? 'Tanya admin' : `Konfirmasi ke ${waLabel(app.whatsapp)}`}</a>;
   return (
     <Page title="Langganan" sub={active ? (endsAt && profile?.role !== 'admin' ? `${status}, sampai ${dateText(localDate(endsAt), settings.calendar)}` : status) : undefined} back="/lainnya" actions={<Do className="btn-2" run={download}>Unduh data saya</Do>}>
-      {!active && <div><h2 className="text-[22px] leading-7">{status}</h2><p className="mt-1 text-body">Data Anda tetap aman. Pilih paket untuk mencatat lagi.</p></div>}
+      {!active && <div><h2 className="text-[22px] leading-7">{status}</h2><p className="mt-1 text-body">{profile?.nonaktif_sejak ? 'Data Anda tetap bisa dilihat dan diunduh. Hubungi admin untuk mengaktifkannya lagi.' : 'Data Anda tetap aman. Pilih paket untuk mencatat lagi.'}</p></div>}
       <Grid>
-        <fieldset className="flex flex-col gap-3"><legend className="sr-only">Pilih paket</legend>{card('year', 'Tahunan', save > 0 ? `Hemat ${rp(save)}` : 'Sekali bayar setahun', tahun, h.normalYear, 'per tahun')}{card('month', 'Bulanan', 'Bisa berhenti kapan saja', bulan, h.normalMonth, 'per bulan')}<p className="muted">Kedua paket berisi semua fitur.{bulan < h.normalMonth && (mine?.tetap ? ' Harga ini tetap berlaku untuk Anda saat memperpanjang.' : h.promo ? ` Harga promo sampai ${dateText(h.until!, settings.calendar)}.` : '')}</p></fieldset>
+        <fieldset className="flex flex-col gap-3"><legend className="sr-only">Pilih paket</legend>{daftar.map(card)}<p className="muted">Semua paket berisi semua fitur.{murah && (khusus ? ' Harga ini tetap berlaku untuk Anda saat memperpanjang.' : h.promo ? ` Harga promo sampai ${dateText(h.until!, settings.calendar)}.` : '')}</p></fieldset>
         <div className="flex flex-col gap-3">
           <Card title="Cara membayar"><ol className="list-inside list-decimal text-body [&>li]:py-0.5">{app.bank_account ? <><li>Transfer {rp(price)} ke {app.bank_name} <strong className="select-all text-ink">{app.bank_account}</strong>{app.bank_holder ? `, atas nama ${app.bank_holder}` : ''}</li><li>{upload ? 'Kirim foto atau tangkapan layar bukti transfer' : 'Kirim bukti lewat WhatsApp'}</li></> : <li>Hubungi admin lewat WhatsApp untuk cara pembayaran</li>}<li>{upload ? 'Paket aktif setelah admin memeriksa' : 'Admin mengaktifkan paket'}</li></ol></Card>
-          {last && wait && <div role="status" className="rounded-2xl bg-active px-4 py-3"><p className="font-semibold">Bukti sedang diperiksa</p><p className="text-sm text-body">Paket {last.plan === 'year' ? 'tahunan' : 'bulanan'}, {rp(last.amount)}, dikirim {dateText(localDate(last.created_at), settings.calendar)}.</p></div>}
+          {last && wait && <div role="status" className="rounded-2xl bg-active px-4 py-3"><p className="font-semibold">Bukti sedang diperiksa</p><p className="text-sm text-body">Paket {namaPaket(last.plan)}, {rp(last.amount)}, dikirim {dateText(localDate(last.created_at), settings.calendar)}.</p></div>}
           {last?.status === 'ditolak' && <div role="status" className="rounded-2xl bg-[#3b1a2b] px-4 py-3 text-down"><p className="font-semibold">Bukti belum bisa diterima</p><p className="text-sm">{last.note || 'Kirim ulang bukti yang terbaca jelas.'}</p></div>}
           {upload && <><input ref={pick} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-label="Pilih bukti transfer" onChange={(e) => void send(e.target.files?.[0])} /><button type="button" disabled={busy} className={wait ? 'btn-2' : 'btn'} onClick={() => pick.current?.click()}>{busy ? 'Mengirim…' : wait ? 'Ganti bukti transfer' : 'Kirim bukti transfer'}</button></>}
           {wa}<p className="muted">Masa aktif baru ditambahkan ke sisa masa aktif Anda.</p>
         </div>
       </Grid>
-      <Card title="Riwayat pembayaran">{q.failed ? <Failed retry={q.retry} /> : q.data?.length ? q.data.map((p) => <Row key={p.id} title={p.plan === 'year' ? 'Paket tahunan' : 'Paket bulanan'} sub={`${dateText(localDate(p.created_at), settings.calendar)}, berlaku sampai ${dateText(localDate(p.ends_at), settings.calendar)}`} right={rp(p.amount)} />) : <Empty>Belum ada pembayaran.</Empty>}</Card>
+      <Card title="Riwayat pembayaran">{q.failed ? <Failed retry={q.retry} /> : q.data?.length ? q.data.map((p) => <Row key={p.id} title={p.plan === 'khusus' ? namaPaket(p.plan) : `Paket ${namaPaket(p.plan)}`} sub={`${dateText(localDate(p.created_at), settings.calendar)}, berlaku sampai ${dateText(localDate(p.ends_at), settings.calendar)}`} right={rp(p.amount)} />) : <Empty>Belum ada pembayaran.</Empty>}</Card>
       <Do className="btn-text lg:hidden" run={download}>Unduh data saya</Do>
     </Page>
   );

@@ -63,7 +63,7 @@ select pg_temp.tolak('B memakai rekening A', $$select save_transaction(gen_rando
 select pg_temp.tolak('B menyisipkan data atas nama A', $$insert into todos (user_id, text) values ('11111111-1111-1111-1111-111111111111', 'x')$$, 'row-level security');
 select pg_temp.tolak('fungsi server tertutup', $$select _wallet_add('11111111-1111-1111-1111-111111111111', 'a0000000-0000-0000-0000-000000000001', 5)$$, 'permission denied');
 select pg_temp.tolak('B bukan admin', $$select admin_extend('22222222-2222-2222-2222-222222222222', 'year')$$, 'Khusus admin');
-update profiles set status = 'premium' where id = :B; select pg_temp.sama('B tidak bisa mengaktifkan diri', (select status from profiles), 'trial');
+select pg_temp.tolak('B tidak bisa mengaktifkan diri', $$update profiles set status = 'premium'$$, 'permission denied');
 select pg_temp.tolak('B tidak bisa mengubah peran', $$update profiles set role = 'admin'$$, 'permission denied');
 -- Langganan
 reset role; update profiles set trial_ends_at = now() - interval '1 day' where id = :A; set local role authenticated; select pg_temp.jadi(:A);
@@ -182,5 +182,37 @@ select pg_temp.tolak('centang rutinitas orang lain', $$insert into routine_logs 
 select pg_temp.tolak('pindah saldo tanpa tujuan', $$select move_balance(gen_random_uuid(), 'a0000000-0000-0000-0000-000000000001', null, 400)$$, 'dua rekening');
 reset role; insert into auth.users (id, email) values ('44444444-4444-4444-4444-444444444444', 'uji-ulang@contoh.com'); update profiles set trial_ends_at = now() - interval '1 day' where email = 'uji-ulang@contoh.com'; delete from auth.users where email = 'uji-ulang@contoh.com';
 insert into auth.users (id, email) values ('55555555-5555-5555-5555-555555555555', 'Uji-Ulang@contoh.com'); select pg_temp.sama('masa coba tidak berulang', _has_access('55555555-5555-5555-5555-555555555555'), false);
+-- Tim admin, paket, dan email
+\set S '\'77777777-7777-7777-7777-777777777771\''
+\set M '\'77777777-7777-7777-7777-777777777772\''
+\set K '\'77777777-7777-7777-7777-777777777773\''
+\set L '\'77777777-7777-7777-7777-777777777774\''
+insert into auth.users (id, email, email_confirmed_at) values (:S, 'super@contoh.com', now()), (:M, 'adm2@contoh.com', now()), (:K, 'petugas@contoh.com', now()), (:L, 'langganan@contoh.com', now());
+update profiles set role = 'admin' where id = :S; update app_settings set promo_until = null; update profiles set harga_khusus = '{}' where id = :L; set local role authenticated; select pg_temp.jadi(:S);
+select pg_temp.sama('admin lama menjadi super', boleh('super'), true); select admin_tim('ADM2@contoh.com ', 'admin'); select admin_tim('petugas@contoh.com', 'petugas');
+select pg_temp.tolak('email tidak dikenal', $$select admin_tim('tidakada@contoh.com', 'admin')$$, 'Belum ada akun');
+select admin_simpan_paket(null, '3 bulan', 3, 'bulan', 70000, null, '', true, true) as pk \gset
+select pg_temp.tolak('promo lebih mahal', $$select admin_simpan_paket('month', 'Bulanan', 1, 'bulan', 25000, 30000, '', true, false)$$, 'lebih murah');
+select admin_atur_masa(:L, p_paket => 'month', p_jumlah => 25000); select admin_simpan_paket('month', 'Bulanan', 1, 'bulan', 30000, null, '', true, false);
+select pg_temp.sama('harga naik, pelanggan lama tetap', ((admin_detail(:L)->'harga'->>'month')::numeric, (select monthly_price from app_settings)), (25000::numeric, 30000::numeric));
+select admin_harga(:L, '{"year": 100000, "month": null}'); select pg_temp.sama('harga khusus', admin_detail(:L)->'harga'->>'year', '100000'); select pg_temp.tolak('harga khusus ngawur', $$select admin_harga('77777777-7777-7777-7777-777777777774', '{"year": -5}')$$, 'angka rupiah');
+select admin_atur_masa(:L, p_tanggal => current_date + 40); select pg_temp.sama('sampai akhir hari yang dipilih', (admin_detail(:L)->>'premium_ends_at')::timestamptz at time zone 'Asia/Jakarta', (current_date + 41)::timestamp - interval '1 second');
+select admin_atur_masa(:L, p_hari => 7, p_alasan => 'Menunggu gajian'); select pg_temp.sama('gratis bukan pendapatan', jsonb_array_length(admin_detail(:L)->'pembayaran'), 1);
+select admin_undo_payment((select id from payments where user_id = :L)); select pg_temp.sama('batal bayar setelah diubah hanya mengurangi lamanya', (admin_detail(:L)->>'premium_ends_at')::timestamptz between now() + interval '10 days' and now() + interval '22 days', true);
+select pg_temp.tolak('dua cara sekaligus', $$select admin_atur_masa('77777777-7777-7777-7777-777777777774', 7, current_date)$$, 'satu cara'); select pg_temp.tolak('tim tidak perlu masa aktif', $$select admin_atur_masa('77777777-7777-7777-7777-777777777772', 7)$$, 'selalu aktif');
+select pg_temp.jadi(:K); select pg_temp.sama('petugas tidak melihat pengguna', (select count(*) from profiles), 1::bigint); select pg_temp.sama('petugas melihat daftar bukti', (select count(*) >= 0 from admin_bukti()), true);
+select pg_temp.tolak('petugas membuka detail', $$select admin_detail('77777777-7777-7777-7777-777777777774')$$, 'tidak diizinkan'); select pg_temp.tolak('petugas menaikkan peran', $$select admin_tim('petugas@contoh.com', 'super')$$, 'tidak diizinkan'); select pg_temp.sama('petugas tidak melihat riwayat', (select count(*) from riwayat_admin), 0::bigint);
+select pg_temp.jadi(:M); select pg_temp.sama('admin melihat pengguna', (select count(*) > 3 from profiles), true); select pg_temp.tolak('admin mengubah harga', $$select admin_simpan_paket('month', 'x', 1, 'bulan', 1, null, '', true, false)$$, 'tidak diizinkan');
+update app_settings set monthly_price = 1; select pg_temp.sama('admin tidak bisa menulis pengaturan', (select monthly_price from app_settings), 30000::numeric); select pg_temp.sama('admin tidak melihat semua pembayaran', (select count(*) from payments), 0::bigint);
+select admin_nonaktif(:L, true, 'Uji'); select pg_temp.tolak('menonaktifkan anggota tim', $$select admin_nonaktif('77777777-7777-7777-7777-777777777773', true)$$, 'Keluarkan dari tim');
+select pg_temp.jadi(:L); select pg_temp.sama('nonaktif tidak bisa mencatat', has_access(), false); select pg_temp.tolak('nonaktif tidak bisa mengirim bukti', $$select request_payment(gen_random_uuid(), 'month', '77777777-7777-7777-7777-777777777774/a.jpg')$$, 'dinonaktifkan'); select pg_temp.sama('catatan admin tertutup', has_table_privilege('catatan_admin', 'select'), false);
+select pg_temp.jadi(:S); select admin_nonaktif(:L, false); select admin_simpan_paket(:'pk', '3 bulan', 3, 'bulan', 70000, null, '', false, false);
+select pg_temp.jadi(:L); select pg_temp.tolak('paket tersembunyi', format($$select request_payment(gen_random_uuid(), %L, '77777777-7777-7777-7777-777777777774/a.jpg')$$, :'pk'), 'tidak tersedia'); select pg_temp.sama('paket tersembunyi tidak terlihat', (select count(*) from paket), 2::bigint);
+reset role; set local role anon; select pg_temp.sama('pengunjung melihat paket yang tampil', (select count(*) from paket), 2::bigint); reset role;
+update profiles set status = 'trial', premium_ends_at = null, trial_ends_at = '2027-03-10 12:00+07' where id = :L; update profiles set trial_ends_at = '2027-04-30' where id = :B;
+select pg_temp.sama('email tiga hari sebelum habis', (select (isi->>'sampai') || ' ' || (isi->'paket'->0->>1) from _email_jatuh_tempo('2027-03-07 09:05+07') where user_id = :L), '10 Maret 2027 Rp30.000'); select pg_temp.sama('belum jam sembilan', (select count(*) from _email_jatuh_tempo('2027-03-07 08:55+07') where user_id = :L), 0::bigint);
+insert into reminder_log (user_id, key) values (:L, 'email:masa:2027-03-10'); select pg_temp.sama('email tidak dobel', (select count(*) from _email_jatuh_tempo('2027-03-07 09:10+07') where user_id = :L), 0::bigint);
+select pg_temp.sama('email selamat datang', (select jenis from _email_jatuh_tempo() where user_id = :L), 'selamat');
+insert into payments (user_id, plan, amount, ends_at) values (:L, 'month', 12345, now()); select _delete_user_data(:L); select pg_temp.sama('pendapatan akun terhapus tetap terhitung', (select jumlah >= 12345 from pendapatan_arsip where bulan = date_trunc('month', now() at time zone 'Asia/Jakarta')::date), true); select pg_temp.sama('nama di riwayat ikut hilang', (select count(*) from riwayat_admin where sasaran = :L or sasaran_nama = 'langganan@contoh.com'), 0::bigint);
 select _delete_user_data(:A); select pg_temp.sama('hapus akun bersih', (select count(*) from transactions where user_id = :A) + (select count(*) from wallet_accounts where user_id = :A), 0::bigint);
 rollback;

@@ -39,8 +39,9 @@ public class Sinkron extends Worker {
             while (true) {
                 JSONArray a = s.antrean(); JSONObject x = a.optJSONObject(0); if (x == null) break;
                 try {
-                    String h = Server.panggil(s.p.getString("url", ""), s.p.getString("kunci", ""), "widget_centang", new JSONObject()
-                        .put("p_token", s.p.getString("token", "")).put("p_jenis", x.getString("jenis")).put("p_id", x.getString("id")).put("p_selesai", x.getBoolean("selesai")).put("p_hari", x.getString("hari")));
+                    boolean hitung = x.has("jumlah"); JSONObject o = new JSONObject().put("p_token", s.p.getString("token", "")).put("p_id", x.getString("id")).put("p_hari", x.getString("hari"));
+                    if (hitung) o.put("p_jumlah", x.getInt("jumlah")); else o.put("p_jenis", x.getString("jenis")).put("p_selesai", x.getBoolean("selesai"));
+                    String h = Server.panggil(s.p.getString("url", ""), s.p.getString("kunci", ""), hitung ? "widget_jumlah" : "widget_centang", o);
                     if (h.contains("putus")) { s.putus(); break; }
                     if (h.contains("habis")) habis = true;
                 } catch (IOException e) { s.p.edit().putBoolean("gagal", true).commit(); return false; } catch (JSONException e) { /* catatan rusak, dilewati */ }

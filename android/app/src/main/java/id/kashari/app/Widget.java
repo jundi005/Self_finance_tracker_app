@@ -34,7 +34,11 @@ public abstract class Widget extends AppWidgetProvider {
         for (Class<?> k : SEMUA) for (int id : m.getAppWidgetIds(new ComponentName(c, k))) gambar(c, m, id, k);
     }
     private static void gambar(Context c, AppWidgetManager m, int id, Class<?> k) {
-        Bundle o = m.getAppWidgetOptions(id); Tampilan t = new Tampilan(c, k);
+        pasang(c, m, id, k);
+        if (k == Besar.class || k == Sedang.class) m.notifyAppWidgetViewDataChanged(id, R.id.daftar);
+    }
+    private static void pasang(Context c, AppWidgetManager m, int id, Class<?> k) {
+        Bundle o = m.getAppWidgetOptions(id); Tampilan t = new Tampilan(c, k, id);
         if (Build.VERSION.SDK_INT >= 31) {
             ArrayList<SizeF> z = o.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
             if (z != null && !z.isEmpty()) {

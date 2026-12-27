@@ -1,0 +1,17 @@
+Template email Kashari untuk Supabase
+Buka Authentication > Emails > Templates. Untuk tiap template, salin subjeknya, lalu tempel seluruh isi berkas HTML-nya ke kolom isi pesan.
+
+1 Confirm signup.html
+Subjek: Konfirmasi email Anda untuk mulai memakai Kashari
+
+2 Reset password.html
+Subjek: Buat kata sandi baru untuk Kashari
+
+3 Change email address.html
+Subjek: Konfirmasi alamat email baru Anda di Kashari
+
+4 Password changed.html
+Subjek: Kata sandi Kashari Anda sudah diganti
+
+Nomor 4 ada di bagian Security notifications dan perlu dinyalakan dulu.
+Matikan pelacakan tautan (click tracking) di Resend, supaya tautan konfirmasi tidak rusak.

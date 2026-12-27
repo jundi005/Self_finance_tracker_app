@@ -117,10 +117,20 @@ Yang terbiasa dengan terminal bisa memakai `npx supabase functions deploy --use-
 
 SQL Editor: jalankan seluruh isi `supabase/7_harga_promo.sql`. Harga dan tanggal promo berikutnya diatur dari **Admin > Pengaturan pembayaran**.
 
+### B6e. Super admin, paket, dan email langganan (27 Desember 2026)
+
+1. SQL Editor: jalankan seluruh isi `supabase/8_admin_paket_widget.sql`. Semua baris hasilnya harus LOLOS. Admin yang sudah ada menjadi Super admin.
+2. Edge Functions: tempel ulang isi `pengingat` dari folder `supabase/siap-tempel/`, lalu Deploy.
+3. Edge Functions: buat fungsi baru bernama persis `hapus-pengguna` dari `supabase/siap-tempel/hapus-pengguna.ts`, matikan **Verify JWT**, lalu Deploy. Dipakai tombol **Hapus akun** di halaman admin.
+4. Email: verifikasi domain di Resend, lalu di **Edge Functions > Secrets** tambahkan `RESEND_API_KEY`. Pengirimnya `Kashari <halo@kashari.web.id>`; bila ingin berbeda, tambahkan `EMAIL_PENGIRIM`.
+5. Template email akun ada di `supabase/email/`. Petunjuknya di `Baca dulu.txt`.
+
+Tim diatur dari **Admin > Tim**, paket dan promo dari **Admin > Paket**, dan rekening tujuan dari **Admin > Paket > Tujuan transfer**.
+
 ### B7. Bot Telegram (boleh menyusul)
 1. Di Telegram, buka **@BotFather**, kirim `/newbot`, lalu ikuti petunjuknya.
 2. Di Supabase, buka **Edge Functions > Secrets**, tambahkan `TELEGRAM_BOT_TOKEN` berisi token dari BotFather. Jangan kirim token itu ke siapa pun.
-3. Tunggu 5 menit. Bot tersambung sendiri dan username-nya terisi di Admin > Pembayaran.
+3. Tunggu 5 menit. Bot tersambung sendiri dan username-nya terisi di Admin > Paket > Tujuan transfer.
 4. Di aplikasi, buka menu **Telegram**, hubungkan akun Anda, dan kirim `makan siang 25rb`.
 5. Bila hasil `2_perbarui.sql` menyebut "masih ada jadwal versi lama", hentikan dengan perintah di bagian bawah `3_jadwal_pengingat.sql`, lalu hapus fungsi `cron-schedule-reminder`.
 
