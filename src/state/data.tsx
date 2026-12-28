@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { fetchAll, supabase } from '../lib/supabase.ts';
 import { periodOf, today, type Period } from '../lib/dates.ts';
-import type { Budget, Business, Category, Debt, GoalPlan, Recurring, Transaction, Wallet } from '../types.ts';
+import type { Budget, Business, Category, Debt, GoalPlan, Penitip, Recurring, Transaction, Wallet } from '../types.ts';
 import { useAuth } from './auth.tsx';
 
 interface Data {
@@ -10,6 +10,8 @@ interface Data {
   extra: boolean;
   /** Rencana setoran tabungan, tanpa jumlahnya. "plus" salah bila pembaruan tabungan belum dipasang di server. */
   goals: GoalPlan[]; plus: boolean;
+  /** Titipan orang lain. Kosong (null) bila belum dipasang di server. "saldo" adalah uang sendiri: isi rekening aktif di luar titipan. */
+  penitip: Penitip[] | null; titipan: number; saldo: number;
   status: 'memuat' | 'gagal' | 'siap'; rev: number; reload: () => Promise<void>; walletName: (id: string | null) => string;
 }
 const Ctx = createContext<Data>(null!);
@@ -19,7 +21,7 @@ const budgetsOf = (p: Period) => supabase.from('monthly_budgets').select('catego
 
 export function DataProvider({ children }: { children: ReactNode }) {
   const { settings, active } = useAuth();
-  const [d, setD] = useState<Pick<Data, 'wallets' | 'categories' | 'businesses' | 'debts' | 'budgets' | 'recurring' | 'extra' | 'goals' | 'plus'>>({ wallets: [], categories: [], businesses: [], debts: [], budgets: [], recurring: [], extra: false, goals: [], plus: false });
+  const [d, setD] = useState<Pick<Data, 'wallets' | 'categories' | 'businesses' | 'debts' | 'budgets' | 'recurring' | 'extra' | 'goals' | 'plus' | 'penitip'>>({ wallets: [], categories: [], businesses: [], debts: [], budgets: [], recurring: [], extra: false, goals: [], plus: false, penitip: null });
   const [status, setStatus] = useState<Data['status']>('memuat');
   const [rev, setRev] = useState(0);
   const carried = useRef(''), ran = useRef('');
@@ -35,9 +37,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       budgetsOf(period),
       supabase.from('recurring').select('id,name,type,amount,category,business,wallet_account_id,frequency,next_date,anchor,auto,is_active').order('next_date'),
       supabase.from('goals').select('id,name,auto,auto_amount,auto_percent,auto_next,auto_wallet').order('created_at'),
+      supabase.from('penitip').select('id,nama,kelompok,wa,arsip,terima,pakai,kembali,sisa,terakhir').order('nama').limit(1000),
     ]).catch(() => null);
     if (!r || r.slice(0, 5).some((x) => x.error)) { setStatus((s) => (s === 'siap' ? s : 'gagal')); return; }
-    setD({ wallets: r[0].data as Wallet[], categories: r[1].data as Category[], businesses: r[2].data as Business[], debts: r[3].data as Debt[], budgets: r[4].data as Budget[], recurring: (r[5].data ?? []) as Recurring[], extra: !r[5].error, goals: (r[6].data ?? []) as GoalPlan[], plus: !r[6].error });
+    setD({ wallets: r[0].data as Wallet[], categories: r[1].data as Category[], businesses: r[2].data as Business[], debts: r[3].data as Debt[], budgets: r[4].data as Budget[], recurring: (r[5].data ?? []) as Recurring[], extra: !r[5].error, goals: (r[6].data ?? []) as GoalPlan[], plus: !r[6].error, penitip: r[7].error ? null : (r[7].data as Penitip[]) });
     setStatus('siap'); setRev((n) => n + 1);
   }, [period]);
   useEffect(() => { void reload(); }, [reload]);
@@ -60,7 +63,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f);
   }, [reload]);
 
-  const value = useMemo<Data>(() => ({ ...d, open: d.wallets.filter((w) => !w.is_archived), period, status, rev, reload, walletName: (id) => d.wallets.find((w) => w.id === id)?.name ?? 'Tanpa rekening' }), [d, period, status, rev, reload]);
+  const value = useMemo<Data>(() => { const open = d.wallets.filter((w) => !w.is_archived), titipan = sum(d.penitip ?? [], (p) => Math.max(0, Number(p.sisa))); return ({ ...d, open, titipan, saldo: sum(open, (w) => Number(w.balance)) - titipan, period, status, rev, reload, walletName: (id) => d.wallets.find((w) => w.id === id)?.name ?? 'Tanpa rekening' }); }, [d, period, status, rev, reload]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

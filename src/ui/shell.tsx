@@ -28,11 +28,11 @@ export function useForm() {
 
 const GROUPS: [string, [string, string][]][] = [
   ['Utama', [['/beranda', 'Beranda'], ['/transaksi', 'Transaksi']]],
-  ['Keuangan', [['/rekening', 'Rekening'], ['/hutang', 'Hutang dan piutang'], ['/budget', 'Budget dan kategori'], ['/berulang', 'Transaksi berulang'], ['/tabungan', 'Tabungan'], ['/bisnis', 'Bisnis'], ['/laporan', 'Laporan']]],
+  ['Keuangan', [['/rekening', 'Rekening'], ['/hutang', 'Hutang dan piutang'], ['/budget', 'Budget dan kategori'], ['/berulang', 'Transaksi berulang'], ['/tabungan', 'Tabungan'], ['/titipan', 'Titipan'], ['/bisnis', 'Bisnis'], ['/laporan', 'Laporan']]],
   ['Pendamping', [['/produktivitas', 'Produktivitas']]],
   ['Akun', [['/telegram', 'Telegram'], ['/widget', 'Widget HP'], ['/langganan', 'Langganan'], ['/profil', 'Profil dan keamanan']]],
 ];
-const LAINNYA = ['/lainnya', '/rekening', '/hutang', '/budget', '/bisnis', '/laporan', '/berulang', '/tabungan', '/impor', '/telegram', '/widget', '/langganan', '/profil', '/admin'];
+const LAINNYA = ['/lainnya', '/rekening', '/hutang', '/budget', '/bisnis', '/laporan', '/berulang', '/tabungan', '/titipan', '/impor', '/telegram', '/widget', '/langganan', '/profil', '/admin'];
 
 export function Shell() {
   const { signOut, session, profile, state, reload, active, app } = useAuth();
@@ -43,7 +43,7 @@ export function Shell() {
   const path = useLocation().pathname;
   useEffect(() => { window.scrollTo(0, 0); }, [path]);
   const out = async () => { await signOut(); nav('/masuk', { replace: true }); };
-  const groups = GROUPS.map(([g, items]) => [g, items.filter(([to]) => (data.extra || to !== '/berulang') && (data.plus || to !== '/tabungan'))] as [string, [string, string][]]);
+  const groups = GROUPS.map(([g, items]) => [g, items.filter(([to]) => (data.extra || to !== '/berulang') && (data.plus || to !== '/tabungan') && (data.penitip || to !== '/titipan'))] as [string, [string, string][]]);
   const peran = peranOf(profile), admin: [string, string][] = !app.versi ? [['/admin', 'Pengguna'], ['/admin/pembayaran', 'Pembayaran']] : peran === 'petugas' ? [['/admin', 'Bukti transfer']] : [['/admin', 'Ringkasan'], ['/admin/pengguna', 'Pengguna'], ...(peran === 'super' ? [['/admin/paket', 'Paket'], ['/admin/tim', 'Tim']] as [string, string][] : [])];
   const side = peran ? [...groups, ['Admin', admin] as [string, [string, string][]]] : groups;
   const tab = (to: string, icon: string, text: string, on: boolean) => <Link to={to} aria-current={on ? 'page' : undefined} className={`flex min-h-[52px] flex-col items-center justify-center gap-1 text-xs ${on ? 'font-semibold text-link' : 'text-muted'}`}><Icon name={icon} />{text.length > 11 ? <span className="text-[11px] tracking-tight">{text}</span> : text}</Link>;

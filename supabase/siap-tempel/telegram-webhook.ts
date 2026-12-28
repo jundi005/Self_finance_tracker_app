@@ -226,7 +226,8 @@ async function answer(db2, u, now = /* @__PURE__ */ new Date()) {
     if (w2.error) return DOWN;
     const open2 = w2.data.filter((x) => !x.is_archived);
     if (!open2.length) return "Belum ada rekening. Buat dulu di aplikasi.";
-    return `Total saldo ${rp(open2.reduce((n, x) => n + Number(x.balance), 0))}.${left(await budgets())}
+    const t2 = await db2.from("penitip").select("sisa").eq("user_id", user).gt("sisa", 0), titipan = t2.error ? 0 : t2.data.reduce((n, x) => n + Number(x.sisa), 0);
+    return `Total saldo ${rp(open2.reduce((n, x) => n + Number(x.balance), 0) - titipan)}${titipan ? `, di luar titipan ${rp(titipan)}` : ""}.${left(await budgets())}
 
 ${open2.map((x) => `${x.name}: ${rp(Number(x.balance))}`).join("\n")}`;
   }

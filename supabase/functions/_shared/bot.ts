@@ -72,7 +72,8 @@ export async function answer(db: Db, u: Update, now = new Date()): Promise<strin
   if (p.kind === 'saldo') {
     const w = await db.from('wallet_accounts').select('name,balance,is_archived').eq('user_id', user).order('created_at'); if (w.error) return DOWN;
     const open = w.data.filter((x: { is_archived: boolean }) => !x.is_archived); if (!open.length) return 'Belum ada rekening. Buat dulu di aplikasi.';
-    return `Total saldo ${rp(open.reduce((n: number, x: { balance: number }) => n + Number(x.balance), 0))}.${left(await budgets())}\n\n${open.map((x: { name: string; balance: number }) => `${x.name}: ${rp(Number(x.balance))}`).join('\n')}`;
+    const t = await db.from('penitip').select('sisa').eq('user_id', user).gt('sisa', 0), titipan = t.error ? 0 : t.data.reduce((n: number, x: { sisa: number }) => n + Number(x.sisa), 0);
+    return `Total saldo ${rp(open.reduce((n: number, x: { balance: number }) => n + Number(x.balance), 0) - titipan)}${titipan ? `, di luar titipan ${rp(titipan)}` : ''}.${left(await budgets())}\n\n${open.map((x: { name: string; balance: number }) => `${x.name}: ${rp(Number(x.balance))}`).join('\n')}`;
   }
   if (!access.data) return EXPIRED;
   const id = await idOf(user, u.update_id);

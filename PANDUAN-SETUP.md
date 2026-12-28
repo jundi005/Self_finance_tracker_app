@@ -127,6 +127,11 @@ SQL Editor: jalankan seluruh isi `supabase/7_harga_promo.sql`. Harga dan tanggal
 
 Tim diatur dari **Admin > Tim**, paket dan promo dari **Admin > Paket**, dan rekening tujuan dari **Admin > Paket > Tujuan transfer**.
 
+### B6f. Titipan (28 Desember 2026)
+
+1. SQL Editor: jalankan seluruh isi `supabase/9_titipan.sql`, sesudah berkas 8. Baris 1 sampai 8 harus LOLOS dan baris 21 harus 0 rekening.
+2. Edge Functions: tempel ulang isi `telegram-webhook` dari folder `supabase/siap-tempel/`, lalu Deploy. Tanpa ini, perintah `saldo` di bot masih ikut menghitung titipan.
+
 ### B7. Bot Telegram (boleh menyusul)
 1. Di Telegram, buka **@BotFather**, kirim `/newbot`, lalu ikuti petunjuknya.
 2. Di Supabase, buka **Edge Functions > Secrets**, tambahkan `TELEGRAM_BOT_TOKEN` berisi token dari BotFather. Jangan kirim token itu ke siapa pun.

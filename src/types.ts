@@ -19,3 +19,7 @@ export interface GoalPlan { id: string; name: string; auto: 'weekly' | 'monthly'
 export interface Goal extends GoalPlan { target: number | null; saved: number; due_date: string | null; locked_until: string | null; lock_target: boolean; auto_anchor: number; created_at: string }
 export interface GoalMove { id: string; goal_id: string | null; goal_name: string; wallet_account_id: string; amount: number; date: string; source: 'manual' | 'otomatis' | 'gaji' | 'telegram' | 'tutup'; created_at: string }
 export interface PaymentRequest { id: string; user_id: string; plan: string; amount: number; path: string; status: 'menunggu' | 'disetujui' | 'ditolak' | 'diganti'; note: string | null; created_at: string }
+/** Nama yang uangnya sedang dipegang. Sisa di bawah nol berarti pengguna menalangi. */
+export interface Penitip { id: string; nama: string; kelompok: string; wa: string; arsip: boolean; terima: number; pakai: number; kembali: number; sisa: number; terakhir: string | null }
+export type JenisTitipan = 'terima' | 'pakai' | 'kembali';
+export interface Titipan { id: string; penitip_id: string; jenis: JenisTitipan; jumlah: number; wallet_account_id: string | null; date: string; catatan: string; created_at: string }

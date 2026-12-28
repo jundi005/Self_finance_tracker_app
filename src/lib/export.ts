@@ -25,7 +25,7 @@ export async function exportAll() {
   type R = Record<string, never>;
   // Tabel fitur baru boleh belum ada di server.
   const baru = <T,>(t: string) => all<T>(t).catch(() => [] as T[]);
-  const [w, tx, tr, de, pa, ro, to, id, re, go, gm] = await Promise.all([all<R>('wallet_accounts'), all<Transaction>('transactions'), all<R>('wallet_transfers'), all<R>('debts'), all<R>('debt_payments'), all<R>('routines', '*,routine_logs(count)'), all<R>('todos'), all<R>('ideas'), baru<R>('recurring'), baru<R>('goals'), baru<R>('goal_moves')]);
+  const [w, tx, tr, de, pa, ro, to, id, re, go, gm, pn, tt] = await Promise.all([all<R>('wallet_accounts'), all<Transaction>('transactions'), all<R>('wallet_transfers'), all<R>('debts'), all<R>('debt_payments'), all<R>('routines', '*,routine_logs(count)'), all<R>('todos'), all<R>('ideas'), baru<R>('recurring'), baru<R>('goals'), baru<R>('goal_moves'), baru<R>('penitip'), baru<R>('titipan')]);
   const wn = (x: string | null) => (w.find((y) => y.id === x)?.name as unknown as string) ?? '', pick = (rows: R[], keys: string[]) => rows.map((r) => keys.map((k) => { const v = r[k] as unknown; return typeof v === 'boolean' ? (v ? 'ya' : 'tidak') : Array.isArray(v) ? v.join(' ') : ((v as Cell) ?? null); }));
   await toExcel(`data-keuangan-${dateText(new Date().toISOString()).replace(/ /g, '-')}`, [
     transactionTable(tx, wn),
@@ -38,6 +38,7 @@ export async function exportAll() {
     { name: 'Berulang', head: ['Nama', 'Jenis', 'Jumlah', 'Kategori', 'Untuk', 'Berikutnya', 'Berjalan'], rows: re.map((r) => [r.name, (r.type as string) === 'income' ? 'Masuk' : 'Keluar', Number(r.amount), r.category, r.business ?? 'Pribadi', r.next_date, r.is_active ? 'ya' : 'tidak']) },
     { name: 'Tabungan', head: ['Nama', 'Terkumpul', 'Target', 'Ingin tercapai pada'], rows: go.map((r) => [r.name, Number(r.saved), r.target === null ? null : Number(r.target), r.due_date]) },
     { name: 'Riwayat tabungan', head: ['Tanggal', 'Tabungan', 'Rekening', 'Setor', 'Diambil'], rows: gm.map((r) => [r.date, r.goal_name, wn(r.wallet_account_id), Number(r.amount) > 0 ? Number(r.amount) : null, Number(r.amount) < 0 ? -Number(r.amount) : null]) },
+    ...(tt.length ? [{ name: 'Titipan', head: ['Tanggal', 'Nama', 'Kelompok', 'Catatan', 'Rekening', 'Diterima', 'Terpakai', 'Dikembalikan'], rows: tt.map((r) => { const p = pn.find((x) => x.id === r.penitip_id), n = (j: string) => ((r.jenis as string) === j ? Number(r.jumlah) : null); return [r.date, p?.nama ?? '', p?.kelompok ?? '', r.catatan, wn(r.wallet_account_id), n('terima'), n('pakai'), n('kembali')] as Cell[]; }) }] : []),
     { name: 'Ide', head: ['Judul', 'Keterangan', 'Selesai'], rows: pick(id, ['title', 'description', 'is_checked']) },
   ]);
 }

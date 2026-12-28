@@ -19,6 +19,7 @@ React, TypeScript, Vite, Tailwind, Supabase. Cara memasang ada di [PANDUAN-SETUP
 - `supabase/1c_matikan_sistem_lama.sql` hanya untuk database lama yang masih punya pemicu saldo versi sebelumnya, sekaligus menguji semua fungsi. `0c_lihat_sistem_lama.sql` menampilkan sisa kode lama itu
 - `supabase/functions` bot Telegram, pengingat dan email langganan, hapus akun, dan hapus pengguna oleh super admin
 - `supabase/8_admin_paket_widget.sql` tim admin, paket, ringkasan pendapatan, dan rutinitas berjumlah di widget
+- `supabase/9_titipan.sql` titipan: uang orang lain yang dipegang pengguna
 - `supabase/email` template email akun untuk Supabase
 
 Aturan penting: saldo hanya berubah lewat fungsi database (`save_transaction`, `move_balance`, `pay_debt`, dan lainnya). Jangan mengubah kolom `balance` langsung dari aplikasi.

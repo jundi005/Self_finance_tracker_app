@@ -84,3 +84,11 @@ describe('impor', async () => {
     expect(olah(b, 0, p.peta).baris.map((x) => [x.t, x.a, x.n])).toEqual([['expense', 15000, 'Beli; roti'], ['income', 200000, 'Transfer']]);
   });
 });
+
+import { pecahNama, rincian } from '../src/lib/titipan.ts';
+it('titipan: daftar nama tempelan dirapikan', () => { expect(pecahNama('1. Ahmad\n2) Dewi, Fajar\n\nahmad\n')).toEqual(['Ahmad', 'Dewi', 'Fajar']); });
+it('titipan: rincian meringkas catatan lama dan menyebut talangan', () => {
+  const p = { id: 'x', nama: 'Ahmad', kelompok: '', wa: '', arsip: false, terima: 500000, pakai: 550000, kembali: 0, sisa: -50000, terakhir: null };
+  const t = rincian(p, [{ id: '1', penitip_id: 'x', jenis: 'pakai', jumlah: 50000, wallet_account_id: null, date: '2026-12-28', catatan: 'beli buku', created_at: '' }], (d) => d.slice(8) + ' Des', '28 Desember 2026');
+  expect(t).toContain('*Diterima*\nSebelumnya: Rp500.000'); expect(t).toContain('Sebelumnya: Rp500.000\n28 Des, beli buku: Rp50.000'); expect(t).toContain('*Kurang: Rp50.000*');
+});

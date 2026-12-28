@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { errorText, fetchAll, rpc, supabase } from '../lib/supabase.ts';
 import { newId, rp } from '../lib/format.ts';
 import { today } from '../lib/dates.ts';
@@ -44,6 +44,7 @@ const OpenLink = ({ form, children }: { form: string; children: ReactNode }) => 
 /** Pilihan yang sudah diarsipkan atau dihapus tetap tampil saat mengubah data lama. */
 const withCurrent = (list: string[], cur?: string | null) => (cur && !list.includes(cur) ? [cur, ...list] : list);
 
+const FormTitipan = lazy(() => import('../pages/titipan.tsx').then((m) => ({ default: m.FormTitipan })));
 export function Forms() {
   const f = useForm();
   if (!f.name) return null;
@@ -55,6 +56,7 @@ export function Forms() {
     case 'berulang': return <RecurringForm key={k} />;
     case 'tabungan': return f.id ? <Load key={k} id={f.id} table="goals" render={(g: Goal) => <GoalForm old={g} />} /> : <GoalForm key={k} />;
     case 'tabungan-isi': return <Load key={k} id={f.id!} table="goals" render={(g: Goal) => <GoalFill goal={g} />} />;
+    case 'titipan': case 'titipan-ubah': case 'titipan-banyak': case 'penitip': case 'penitip-banyak': return <Suspense fallback={null}><FormTitipan key={k} /></Suspense>;
     case 'hutang': return <DebtForm key={k} />;
     case 'bayar': return <PayForm key={k} />;
     case 'tugas': return f.get('arah') ? <Load key={k + f.get('arah')} id={f.get('arah')!} table="ideas" render={(i: Idea) => <TaskForm dari={i} />} /> : <TaskForm key={k} />;

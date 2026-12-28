@@ -46,11 +46,11 @@ export function Lainnya() {
     <Page title="Lainnya">
       <Grid>
         <section><h2 className="mb-1.5 px-1 text-sm text-muted">Keuangan</h2><div className="card">
-          {item('/rekening', 'Rekening', d.open.length ? `${d.open.length} rekening, ${rp(sum(d.open, (w) => Number(w.balance)))}` : 'Belum ada rekening')}
+          {item('/rekening', 'Rekening', d.open.length ? `${d.open.length} rekening, ${rp(d.saldo)}` : 'Belum ada rekening')}
           {item('/hutang', 'Hutang dan piutang', soon ? `${soon} perlu diperhatikan` : live.length ? `${live.length} masih berjalan` : 'Tidak ada yang berjalan')}
           {item('/laporan', 'Laporan', 'Ringkasan dan ekspor')}
           {item('/budget', 'Budget dan kategori', budget ? `${rp(budget)} untuk ${d.period.label}` : 'Belum diatur')}
-          {d.extra && <>{item('/berulang', 'Transaksi berulang', d.recurring.length ? `${d.recurring.filter((x) => x.is_active).length} aktif` : 'Gaji, kos, dan langganan')}{d.plus && item('/tabungan', 'Tabungan', 'Terpisah dari saldo harian')}{item('/impor', 'Impor dari Excel', 'Pindahkan catatan lama')}</>}
+          {d.extra && <>{item('/berulang', 'Transaksi berulang', d.recurring.length ? `${d.recurring.filter((x) => x.is_active).length} aktif` : 'Gaji, kos, dan langganan')}{d.plus && item('/tabungan', 'Tabungan', 'Terpisah dari saldo harian')}{d.penitip && item('/titipan', 'Titipan', d.titipan > 0 ? `${rp(d.titipan)} milik orang lain` : 'Uang orang lain yang Anda pegang')}{item('/impor', 'Impor dari Excel', 'Pindahkan catatan lama')}</>}
           {item('/bisnis', 'Bisnis', d.businesses.length ? d.businesses.slice(0, 3).map((b) => b.name).join(', ') : 'Belum ada bisnis')}
         </div></section>
         <section><h2 className="mb-1.5 px-1 text-sm text-muted">Akun</h2><div className="card">

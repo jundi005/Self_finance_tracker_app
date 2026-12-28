@@ -22,7 +22,7 @@ export function PeriodPicker({ period, onChange, future }: { period: Period; onC
 }
 
 export function Beranda() {
-  const { profile, settings } = useAuth(), d = useData(), form = useForm(), alerts = useAlerts(), tasks = useTasks();
+  const { profile, settings } = useAuth(), d = useData(), form = useForm(), alerts = useAlerts().filter((a) => a.key !== 'titipan'), tasks = useTasks();
   const q = useQuery(() => loadTransactions(d.period.start, d.period.end), [d.period.start, d.period.end]);
   const latest = useQuery(async () => { const { data, error } = await supabase.from('transactions').select('*').order('date', { ascending: false }).order('created_at', { ascending: false }).limit(5); if (error) throw error; return data as Transaction[]; }, []);
   const rows = q.data ?? [], t = totals(rows), lines = budgetLines(d.categories, d.budgets, rows).filter((l) => l.budget > 0);
@@ -37,7 +37,8 @@ export function Beranda() {
       <Grid>
         <section className="rounded-[20px] bg-hero px-[18px] py-4 lg:p-[22px]">
           <div className="text-sm text-[#ede9fe]">Total saldo dari {d.open.length} rekening</div>
-          <div className="text-[34px] font-bold leading-[42px] tracking-tight lg:text-[40px] lg:leading-[50px]">{rp(sum(d.open, (w) => Number(w.balance)))}</div>
+          <div className="text-[34px] font-bold leading-[42px] tracking-tight lg:text-[40px] lg:leading-[50px]">{rp(d.saldo)}</div>
+          {d.titipan > 0 && <Link to="/titipan" className="-my-1 inline-flex min-h-[32px] items-center text-[13px] text-[#ded5fb]">Di luar titipan {rp(d.titipan)}</Link>}
           <dl className="mt-2.5 flex flex-wrap gap-x-6 gap-y-2 text-sm"><div><dt className="text-[#ede9fe]">Masuk bulan ini</dt><dd className="font-bold">{q.data ? signed(t.masuk) : '…'}</dd></div><div><dt className="text-[#ede9fe]">Keluar bulan ini</dt><dd className="font-bold">{q.data ? signed(-t.keluar) : '…'}</dd></div></dl>
           {d.open.length > 0 && <dl className="mt-4 hidden flex-wrap gap-x-7 gap-y-2 border-t border-[#8b5cf6] pt-3.5 text-sm lg:flex">{d.open.slice(0, 5).map((w) => <div key={w.id}><dt>{w.name}</dt><dd className="font-bold">{rp(w.balance)}</dd></div>)}</dl>}
         </section>
@@ -104,16 +105,16 @@ export function bizLines(rows: Transaction[], names: string[] = []) {
 export function Rekening() {
   const d = useData(), form = useForm(), { settings } = useAuth(), [nm, setNm] = useState(10);
   const moves = useQuery(async () => { const { data, error } = await supabase.from('wallet_transfers').select('*').order('created_at', { ascending: false }).limit(nm + 1); if (error) throw error; return data as { id: string; from_account_id: string; to_account_id: string; amount: number; date: string | null; created_at: string }[]; }, [nm]);
-  const total = sum(d.open, (w) => Number(w.balance)), debt = (t: Debt['type']) => sum(d.debts.filter((x) => x.type === t), (x) => Number(x.remaining_amount)), archived = d.wallets.filter((w) => w.is_archived);
+  const total = d.saldo, debt = (t: Debt['type']) => sum(d.debts.filter((x) => x.type === t), (x) => Number(x.remaining_amount)), archived = d.wallets.filter((w) => w.is_archived);
   const acts = <><button type="button" className="btn" onClick={() => form.open('pindah')}>Pindah saldo</button><button type="button" className="btn-2" onClick={() => form.open('rekening')}>Tambah rekening</button></>;
   const toast = useToast();
   return (
-    <Page title="Rekening" sub={`Total saldo ${rp(total)}`} back="/lainnya" actions={acts}>
+    <Page title="Rekening" sub={`Total saldo ${rp(total)}${d.titipan > 0 ? `, di luar titipan ${rp(d.titipan)}` : ''}`} back="/lainnya" actions={acts}>
       {!d.open.length && <Card><Empty>Belum ada rekening. Tambahkan tempat uang Anda disimpan, misalnya Tunai atau Bank.</Empty></Card>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">{d.open.map((w) => <Link key={w.id} to={`/rekening/${w.id}`} className="card flex items-center justify-between gap-3 text-ink lg:block"><div><div className="font-semibold [overflow-wrap:anywhere]">{w.name}</div><div className="muted">{KINDS.find((k) => k[0] === w.kind)?.[1] ?? 'Rekening'}</div></div><div className={`whitespace-nowrap text-lg font-bold lg:mt-3 lg:text-[25px] lg:leading-8 ${w.balance < 0 ? 'text-down' : ''}`}>{rp(w.balance)}</div></Link>)}</div>
       <Mobile>{acts}</Mobile>
       <Grid>
-        <Card title={`Kekayaan bersih ${rp(total + debt('receivable') - debt('payable'))}`}><Row title="Total saldo" sub="Semua rekening aktif" right={rp(total)} /><Row title="Piutang" sub="Akan diterima" right={<Money n={debt('receivable')} />} /><Row title="Hutang" sub="Harus dibayar" right={<Money n={-debt('payable')} />} /></Card>
+        <Card title={`Kekayaan bersih ${rp(total + debt('receivable') - debt('payable'))}`}><Row title="Total saldo" sub={d.titipan > 0 ? 'Semua rekening aktif, di luar titipan' : 'Semua rekening aktif'} right={rp(total)} /><Row title="Piutang" sub="Akan diterima" right={<Money n={debt('receivable')} />} /><Row title="Hutang" sub="Harus dibayar" right={<Money n={-debt('payable')} />} /></Card>
         <Card title="Riwayat pindah saldo">{moves.failed ? <Failed retry={moves.retry} /> : !moves.data ? <Loading /> : moves.data.length ? <>{moves.data.slice(0, nm).map((m) => <Row key={m.id} title={`${d.walletName(m.from_account_id)} ke ${d.walletName(m.to_account_id)}`} sub={dateText(m.date ?? m.created_at, settings.calendar)} right={<span className="flex items-center gap-3">{rp(m.amount)}<Do className="btn-text text-sm font-normal text-down" confirm="Batalkan pindah saldo ini? Saldo kedua rekening dikembalikan." run={async () => { try { await rpc('delete_transfer', { p_id: m.id }); await d.reload(); toast('Pindah saldo dibatalkan.'); } catch (e) { toast(errorText(e), true); } }}>Batalkan</Do></span>} />)}{moves.data.length > nm && <button type="button" className="btn-2 mt-2 w-full" onClick={() => setNm(nm + 50)}>Tampilkan lebih banyak</button>}</> : <Empty>Belum ada.</Empty>}</Card>
       </Grid>
       {archived.length > 0 && <Card title="Rekening diarsipkan">{archived.map((w) => <Link key={w.id} to={`/rekening/${w.id}`} className="block text-ink"><Row title={w.name} right={rp(w.balance)} /></Link>)}</Card>}
@@ -136,7 +137,7 @@ export function DetailRekening() {
     <Page title={w.name} sub={w.is_archived ? 'Diarsipkan' : KINDS.find((k) => k[0] === w.kind)?.[1]} back="/rekening" actions={<>{!w.is_archived && acts}<Do className="btn-2" run={archive} confirm={ask}>{w.is_archived ? 'Aktifkan lagi' : 'Arsipkan'}</Do></>}>
       <Trio main={{ label: 'Saldo', value: rp(w.balance) }} a={{ label: 'Masuk bulan ini', value: month.data ? rp(sum(month.data.filter((x) => x.amount > 0), (x) => Number(x.amount))) : '…', tone: 'up' }} b={{ label: 'Keluar bulan ini', value: month.data ? rp(-sum(month.data.filter((x) => x.amount < 0), (x) => Number(x.amount))) : '…', tone: 'down' }} />
       {!w.is_archived && <Mobile>{acts}</Mobile>}
-      <Card title="Mutasi terakhir">{q.failed ? <Failed retry={q.retry} /> : !q.data ? <Loading /> : list.length ? list.map((m) => <Row key={m.id + m.amount} title={m.title} sub={[dayLabel(m.date, settings.calendar), m.source === 'transaksi' && m.detail !== m.title ? (m.detail === 'Debt' ? 'Hutang piutang' : m.detail) : ''].filter(Boolean).join(', ')} right={m.source === 'tabungan' ? <span className="text-muted"><span aria-hidden="true">•••</span><span className="sr-only">Jumlah disembunyikan</span></span> : <Money n={Number(m.amount)} />} onClick={m.source === 'tabungan' ? () => nav('/tabungan') : m.source === 'transaksi' ? () => form.open('transaksi', { id: m.id }) : undefined} />) : <Empty>Belum ada mutasi.</Empty>}
+      <Card title="Mutasi terakhir">{q.failed ? <Failed retry={q.retry} /> : !q.data ? <Loading /> : list.length ? list.map((m) => <Row key={m.id + m.amount} title={m.title} sub={[dayLabel(m.date, settings.calendar), ['transaksi', 'titipan'].includes(m.source) && m.detail !== m.title ? (m.detail === 'Debt' ? 'Hutang piutang' : m.detail) : ''].filter(Boolean).join(', ')} right={m.source === 'tabungan' ? <span className="text-muted"><span aria-hidden="true">•••</span><span className="sr-only">Jumlah disembunyikan</span></span> : <Money n={Number(m.amount)} />} onClick={m.source === 'tabungan' ? () => nav('/tabungan') : m.source === 'transaksi' ? () => form.open('transaksi', { id: m.id }) : m.source === 'titipan' ? () => form.open('titipan-ubah', { id: m.id }) : undefined} />) : <Empty>Belum ada mutasi.</Empty>}
         {(q.data?.length ?? 0) > n && <button type="button" className="btn-2 mt-2 w-full" onClick={() => setN(n + 50)}>Tampilkan lebih banyak</button>}</Card>
       <Do className="btn-danger lg:hidden" run={archive} confirm={ask}>{w.is_archived ? 'Aktifkan lagi' : 'Arsipkan rekening'}</Do>
     </Page>
