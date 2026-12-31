@@ -7,12 +7,12 @@ android {
         applicationId = 'id.kashari.app'
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = '1.4'
+        versionCode = 6
+        versionName = '1.5'
         manifestPlaceholders = [situs: situs]
         resValue 'string', 'situs', 'https://' + situs
-        resValue 'string', 'url_catat', 'https://' + situs + '/beranda?form=transaksi&apk=5'
-        resValue 'string', 'url_tugas', 'https://' + situs + '/produktivitas?apk=5'
+        resValue 'string', 'url_catat', 'https://' + situs + '/beranda?form=transaksi&apk=6'
+        resValue 'string', 'url_tugas', 'https://' + situs + '/produktivitas?apk=6'
         resValue 'string', 'asset_statements', '[{ \\"relation\\": [\\"delegate_permission/common.handle_all_urls\\"], \\"target\\": { \\"namespace\\": \\"web\\", \\"site\\": \\"https://' + situs + '\\" } }]'
     }
     buildFeatures { buildConfig = true; resValues = true }

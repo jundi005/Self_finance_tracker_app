@@ -1,4 +1,4 @@
-import { dateText } from './dates.ts';
+import { dateText, HARI_PENDEK } from './dates.ts';
 import { fetchAll, supabase } from './supabase.ts';
 import type { Transaction } from '../types.ts';
 
@@ -25,7 +25,7 @@ export async function exportAll() {
   type R = Record<string, never>;
   // Tabel fitur baru boleh belum ada di server.
   const baru = <T,>(t: string) => all<T>(t).catch(() => [] as T[]);
-  const [w, tx, tr, de, pa, ro, to, id, re, go, gm, pn, tt] = await Promise.all([all<R>('wallet_accounts'), all<Transaction>('transactions'), all<R>('wallet_transfers'), all<R>('debts'), all<R>('debt_payments'), all<R>('routines', '*,routine_logs(count)'), all<R>('todos'), all<R>('ideas'), baru<R>('recurring'), baru<R>('goals'), baru<R>('goal_moves'), baru<R>('penitip'), baru<R>('titipan')]);
+  const [w, tx, tr, de, pa, ro, to, id, re, go, gm, pn, tt, bw, fo] = await Promise.all([all<R>('wallet_accounts'), all<Transaction>('transactions'), all<R>('wallet_transfers'), all<R>('debts'), all<R>('debt_payments'), all<R>('routines', '*,routine_logs(count)'), all<R>('todos'), all<R>('ideas'), baru<R>('recurring'), baru<R>('goals'), baru<R>('goal_moves'), baru<R>('penitip'), baru<R>('titipan'), baru<R>('blok_waktu'), baru<R>('fokus')]);
   const wn = (x: string | null) => (w.find((y) => y.id === x)?.name as unknown as string) ?? '', pick = (rows: R[], keys: string[]) => rows.map((r) => keys.map((k) => { const v = r[k] as unknown; return typeof v === 'boolean' ? (v ? 'ya' : 'tidak') : Array.isArray(v) ? v.join(' ') : ((v as Cell) ?? null); }));
   await toExcel(`data-keuangan-${dateText(new Date().toISOString()).replace(/ /g, '-')}`, [
     transactionTable(tx, wn),
@@ -39,6 +39,8 @@ export async function exportAll() {
     { name: 'Tabungan', head: ['Nama', 'Terkumpul', 'Target', 'Ingin tercapai pada'], rows: go.map((r) => [r.name, Number(r.saved), r.target === null ? null : Number(r.target), r.due_date]) },
     { name: 'Riwayat tabungan', head: ['Tanggal', 'Tabungan', 'Rekening', 'Setor', 'Diambil'], rows: gm.map((r) => [r.date, r.goal_name, wn(r.wallet_account_id), Number(r.amount) > 0 ? Number(r.amount) : null, Number(r.amount) < 0 ? -Number(r.amount) : null]) },
     ...(tt.length ? [{ name: 'Titipan', head: ['Tanggal', 'Nama', 'Kelompok', 'Catatan', 'Rekening', 'Diterima', 'Terpakai', 'Dikembalikan'], rows: tt.map((r) => { const p = pn.find((x) => x.id === r.penitip_id), n = (j: string) => ((r.jenis as string) === j ? Number(r.jumlah) : null); return [r.date, p?.nama ?? '', p?.kelompok ?? '', r.catatan, wn(r.wallet_account_id), n('terima'), n('pakai'), n('kembali')] as Cell[]; }) }] : []),
+    ...(bw.length ? [{ name: 'Blok waktu', head: ['Kegiatan', 'Mulai', 'Selesai', 'Hari', 'Tanggal'], rows: bw.map((r) => [r.nama, String(r.mulai).slice(0, 5), String(r.selesai).slice(0, 5), ((r.hari as number[] | null) ?? []).map((h) => HARI_PENDEK[h]).join(' '), r.tanggal] as Cell[]) }] : []),
+    ...(fo.length ? [{ name: 'Fokus', head: ['Tanggal', 'Kegiatan', 'Menit'], rows: fo.map((r) => [r.hari, r.nama, Number(r.menit)] as Cell[]) }] : []),
     { name: 'Ide', head: ['Judul', 'Keterangan', 'Selesai'], rows: pick(id, ['title', 'description', 'is_checked']) },
   ]);
 }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/w_latar" android:clipToOutline="true">
+<LinearLayout android:id="@+id/latar" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="12dp" android:paddingEnd="10dp">
+  <ImageView android:layout_width="34dp" android:layout_height="34dp" android:src="@drawable/logo" android:importantForAccessibility="no" />
+  <TextView android:id="@+id/isi" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp" android:text="Tulis ide…" android:textColor="@color/redup" android:textSize="16sp" android:maxLines="1" android:ellipsize="end" />
+  <ImageView android:id="@+id/tambah" android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/w_tombol" android:src="@drawable/i_tambah" android:padding="11dp" android:tint="@color/putih" android:importantForAccessibility="no" android:layout_marginStart="8dp" />
+</LinearLayout>
+</LinearLayout>

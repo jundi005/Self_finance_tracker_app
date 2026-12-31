@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/w_latar" android:clipToOutline="true">
+<LinearLayout android:id="@+id/latar" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="14dp" android:paddingTop="12dp" android:paddingBottom="10dp">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+    <ImageView android:layout_width="34dp" android:layout_height="34dp" android:src="@drawable/logo" android:importantForAccessibility="no" />
+    <LinearLayout android:id="@+id/judul" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="10dp">
+      <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Ide" android:textColor="@color/tinta" android:textSize="16sp" android:fontFamily="sans-serif-medium" android:maxLines="1" />
+      <TextView android:id="@+id/ringkas" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/redup" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+    <ImageView android:id="@+id/segarkan" android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/w_tombol_lembut" android:src="@drawable/i_segarkan" android:padding="11dp" android:tint="@color/tinta" android:contentDescription="Segarkan ide" android:layout_marginStart="8dp" />
+  </LinearLayout>
+  <LinearLayout android:id="@+id/tulis" android:layout_width="match_parent" android:layout_height="50dp" android:layout_marginTop="10dp" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/w_kotak" android:paddingStart="14dp" android:paddingEnd="5dp">
+    <TextView android:id="@+id/isi" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Tulis ide…" android:textColor="@color/redup" android:textSize="15sp" android:maxLines="1" />
+    <ImageView android:id="@+id/tambah" android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/w_tombol" android:src="@drawable/i_tambah" android:padding="11dp" android:tint="@color/putih" android:importantForAccessibility="no" android:layout_marginStart="8dp" />
+  </LinearLayout>
+  <ListView android:id="@+id/daftar" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="4dp" android:divider="@null" android:dividerHeight="0dp" android:listSelector="@android:color/transparent" android:cacheColorHint="@android:color/transparent" android:scrollbars="vertical" android:scrollbarSize="3dp" android:scrollbarStyle="outsideOverlay" />
+  <TextView android:id="@+id/kosong" android:visibility="gone" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center" android:textColor="@color/redup" android:textSize="14sp" />
+</LinearLayout>
+</LinearLayout>

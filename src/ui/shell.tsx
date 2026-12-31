@@ -7,6 +7,7 @@ import { useData } from '../state/data.tsx';
 import { useAlerts, useLocalReminders } from '../state/alerts.ts';
 import { Brand, Failed, Icon, Loading, Stat } from './kit.tsx';
 import { Forms } from './forms.tsx';
+import { useJagaFokus } from '../pages/fokus.tsx';
 
 /** Formulir dibuka lewat alamat (?form=...), jadi tombol Back menutupnya. */
 export function useForm() {
@@ -38,6 +39,7 @@ export function Shell() {
   const { signOut, session, profile, state, reload, active, app } = useAuth();
   const data = useData(); const form = useForm(); const nav = useNavigate();
   useLocalReminders();
+  useJagaFokus();
   const uid = session?.user.id;
   useEffect(() => { if (uid) void syncPush(uid).catch(() => {}); }, [uid]);
   const path = useLocation().pathname;

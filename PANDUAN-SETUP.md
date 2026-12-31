@@ -132,6 +132,12 @@ Tim diatur dari **Admin > Tim**, paket dan promo dari **Admin > Paket**, dan rek
 1. SQL Editor: jalankan seluruh isi `supabase/9_titipan.sql`, sesudah berkas 8. Baris 1 sampai 8 harus LOLOS dan baris 21 harus 0 rekening.
 2. Edge Functions: tempel ulang isi `telegram-webhook` dari folder `supabase/siap-tempel/`, lalu Deploy. Tanpa ini, perintah `saldo` di bot masih ikut menghitung titipan.
 
+### B6g. Blok waktu, fokus, ide, dan laporan baru (31 Desember 2026)
+
+1. SQL Editor: jalankan seluruh isi `supabase/10_produktivitas_laporan.sql`, sesudah berkas 9. Baris 1 sampai 8 harus LOLOS dan baris 20 harus 0 rekening.
+2. Edge Functions tidak perlu diubah.
+3. Widget Tulis ide butuh APK 1.5. Pasang di atas versi lama.
+
 ### B7. Bot Telegram (boleh menyusul)
 1. Di Telegram, buka **@BotFather**, kirim `/newbot`, lalu ikuti petunjuknya.
 2. Di Supabase, buka **Edge Functions > Secrets**, tambahkan `TELEGRAM_BOT_TOKEN` berisi token dari BotFather. Jangan kirim token itu ke siapa pun.

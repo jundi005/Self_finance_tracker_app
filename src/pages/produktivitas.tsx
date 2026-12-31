@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { supabase, errorText, fetchAll, rpc } from '../lib/supabase.ts';
-import { rp } from '../lib/format.ts';
+import { newId, rp } from '../lib/format.ts';
 import { addDays, clock, dateText, dayNumber, diffDays, dueText, HARI_PENDEK, monday, shortDate, today, weekday } from '../lib/dates.ts';
-import { isDue, logDate, scheduleText, WAKTU, waktuOf, type Routine } from '../lib/routines.ts';
-import type { Idea, Todo } from '../types.ts';
+import { isDue, logDate, scheduleText, type Routine } from '../lib/routines.ts';
+import { lalu, pecahIde } from '../lib/ide.ts';
+import { blokBerlaku, blokKini, useKini } from '../lib/fokus.ts';
+import type { Blok, Idea, Todo } from '../types.ts';
 import { useAuth } from '../state/auth.tsx';
 import { useData, useQuery } from '../state/data.tsx';
 import { useToast } from '../state/toast.tsx';
 import { Bar, Card, Centang, Check, Empty, Failed, Icon, Loading, Seg } from '../ui/kit.tsx';
 import { Lembar } from '../ui/lembar.tsx';
 import { Page, useForm } from '../ui/shell.tsx';
+import { KartuKini } from './fokus.tsx';
 
 interface Item { key: string; title: string; right: string; sub: string; on: boolean; late?: boolean; skipped?: boolean; step?: () => void; toggle: () => void; open: () => void }
 interface Isi { routines: Routine[]; todos: Todo[]; ideas: Idea[]; logs: Set<string>; part: Map<string, { amount: number; skipped: boolean }> }
@@ -56,6 +60,26 @@ export function useTasks() {
     const t = table === 'todos' && to ? now.todos.find((x) => x.id === id) : undefined;
     if (t?.amount) form.open('catat-tugas', { id }); else if (to) toast('Selesai', false, { text: 'Urungkan', run: () => void flip(table, id, false) });
   };
+  /** Tampil dulu, lalu dikirim. Bila gagal, barisnya ditarik kembali dan teksnya dikembalikan ke kotak. */
+  const catatIde = async (judul: string[]) => {
+    const now = cur.current; if (!now || !judul.length) return false; const t0 = Date.now(), rows = judul.map((title, i) => ({ id: newId(), title, description: null, is_checked: false, created_at: new Date(t0 + i).toISOString() }));
+    put({ ...now, ideas: [...[...rows].reverse(), ...now.ideas] });
+    const { error } = await supabase.from('ideas').insert(rows.map((x) => ({ ...x, user_id: session!.user.id })));
+    if (error) { const c = cur.current!; put({ ...c, ideas: c.ideas.filter((x) => !rows.some((y) => y.id === x.id)) }); toast(errorText(error), true); return false; }
+    return true;
+  };
+  const kembalikanIde = async (i: Idea) => { const { error } = await supabase.from('ideas').insert({ ...i, user_id: session!.user.id }); if (error) toast(errorText(error), true); q.retry(); };
+  const hapusIde = async (i: Idea) => {
+    const now = cur.current; if (!now) return; put({ ...now, ideas: now.ideas.filter((x) => x.id !== i.id) });
+    const { data: res, error } = await supabase.from('ideas').delete().eq('id', i.id).select(); if (error || !res?.length) { fail(error ?? { code: '42501' }); return; }
+    toast('Ide dihapus', false, { text: 'Urungkan', run: () => void kembalikanIde(res[0] as Idea) });
+  };
+  const jadikanTugas = async (i: Idea, date: string | null) => {
+    const id = newId(), { error } = await supabase.from('todos').insert({ id, text: i.title, due_date: date, user_id: session!.user.id }); if (error) { toast(errorText(error), true); return false; }
+    await supabase.from('ideas').update({ is_checked: true }).eq('id', i.id); q.retry();
+    toast(`Masuk ke Tugas, ${date ? (diffDays(date, day) > 7 ? shortDate(date, settings.calendar) : dueText(date)) : 'belum dijadwalkan'}`, false, { text: 'Urungkan', run: () => void (async () => { await supabase.from('todos').delete().eq('id', id); await supabase.from('ideas').update({ is_checked: false }).eq('id', i.id); q.retry(); })() });
+    return true;
+  };
   const done = (r: Routine, date: string) => !!data?.logs.has(r.id + logDate(r, date)), skipped = (r: Routine, date: string) => !!data?.part.get(r.id + logDate(r, date))?.skipped, amount = (r: Routine, date: string) => data?.part.get(r.id + logDate(r, date))?.amount ?? 0;
   const jumlah = (r: Routine, date: string) => (r.target ? `${done(r, date) ? r.target : amount(r, date)} dari ${r.target}${r.unit ? ` ${r.unit}` : ''}` : '');
   const rItem = (r: Routine, right: string, date = day): Item => ({ key: r.id + date, title: r.name, right: skipped(r, date) ? 'Libur' : jumlah(r, date) || right, sub: [right, skipped(r, date) ? 'libur hari ini' : jumlah(r, date)].filter(Boolean).join(', ').replace(/^l/, 'L'), on: done(r, date), skipped: skipped(r, date), step: r.target && !done(r, date) && !skipped(r, date) ? () => void step(r, date) : undefined, toggle: () => void mark(r, date), open: () => form.open('rutinitas-ubah', { id: r.id }) });
@@ -74,7 +98,7 @@ export function useTasks() {
     return n ? `${ok} dari ${n}` : '';
   };
   const tunda = async (ids: string[], date: string) => { const { data: res, error } = await supabase.from('todos').update({ due_date: date }).in('id', ids).select(); if (error || !res?.length) { fail(error ?? { code: '42501' }); return false; } q.retry(); toast(`Dipindah ke ${diffDays(date, day) > 1 ? shortDate(date, settings.calendar) : dueText(date)}.`); return true; };
-  return { ...q, routines, freeWeek: free[0], freeMonth: free[1], todos, ideas, fresh, day, mon, done, skipped, mark, tunda, bulan, rItem, tItem, iItem, dueR, dueT, today: [...dueR.filter((r) => !skipped(r, day)).map((r) => rItem(r, clock(r.time))), ...dueT.map(tItem)] };
+  return { ...q, catatIde, hapusIde, jadikanTugas, flip, routines, freeWeek: free[0], freeMonth: free[1], todos, ideas, fresh, day, mon, done, skipped, mark, tunda, bulan, rItem, tItem, iItem, dueR, dueT, today: [...dueR.filter((r) => !skipped(r, day)).map((r) => rItem(r, clock(r.time))), ...dueT.map(tItem)] };
 }
 const iso10 = (s: string) => { const d = new Date(s); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -112,6 +136,41 @@ function Free({ title, items }: { title: string; items: Item[] }) {
   return <Card title={title} action={<span className="muted">{items.filter((x) => x.on).length} dari {items.length} selesai</span>}><List items={all ? items : items.slice(0, 4)} />{items.length > 4 && <button type="button" aria-expanded={all} aria-label={`${all ? 'Ringkas' : 'Lihat semua'}: ${title}`} className="btn-text text-sm" onClick={() => setAll(!all)}>{all ? 'Ringkas' : `Lihat semua (${items.length})`}</button>}</Card>;
 }
 
+/** Blok waktu di dalam jadwal. Garis ungu berarti sedang berjalan. */
+function BarisBlok({ b, kini, buka }: { b: Blok; kini: Date; buka: () => void }) {
+  const hm = `${String(kini.getHours()).padStart(2, '0')}:${String(kini.getMinutes()).padStart(2, '0')}`, lewat = b.selesai.slice(0, 5) <= hm, jalan = !lewat && b.mulai.slice(0, 5) <= hm;
+  return <div className="flex min-h-[64px] items-center border-t border-line py-1.5 first:border-t-0 lg:min-h-[52px]"><span aria-hidden="true" className={`mr-3.5 h-10 w-1 shrink-0 rounded-full ${jalan ? 'bg-accent' : 'bg-edge'}`} /><button type="button" aria-label={`Ubah ${b.nama}`} onClick={buka} className="min-h-[44px] min-w-0 flex-1 text-left"><span className={`block [overflow-wrap:anywhere] ${lewat ? 'text-muted' : ''}`}>{b.nama}</span><span className="block text-sm text-muted">{clock(b.mulai)}–{clock(b.selesai)}, blok waktu</span></button>{jalan && <span className="ml-2 rounded-lg bg-active px-2.5 py-1 text-[13px] font-semibold text-link">Berjalan</span>}{lewat && <span className="muted ml-2">Lewat</span>}</div>;
+}
+/** Checklist pekan atau bulan: hitungannya selalu terlihat, isinya bisa dilipat. */
+function Hitungan({ title, items }: { title: string; items: Item[] }) {
+  const [open, setOpen] = useState(true), ok = items.filter((x) => x.on).length; if (!items.length) return null;
+  return <div className="flex flex-col gap-2.5"><Judul right={<button type="button" aria-expanded={open} aria-label={`${open ? 'Lipat' : 'Buka'} ${title}`} onClick={() => setOpen(!open)} className="muted flex min-h-[44px] items-center gap-1.5">{ok} dari {items.length}<span className={open ? 'rotate-180' : ''}><Icon name="down" size={16} /></span></button>}>{title}</Judul><Kartu><div className="py-2"><Bar thick pct={(ok * 100) / items.length} /></div>{open && items.map((x) => <Baris key={x.key} x={x} />)}</Kartu></div>;
+}
+/** Tempat tercepat mencatat ide: ketik, Enter, langsung kosong lagi. Beberapa baris menjadi beberapa ide. */
+function KotakIde({ simpan }: { simpan: (judul: string[]) => Promise<boolean> }) {
+  const [t, setT] = useState(''), ref = useRef<HTMLTextAreaElement>(null), daftar = pecahIde(t), banyak = t.includes('\n');
+  useEffect(() => { const e = ref.current; if (e) { e.style.height = '0'; e.style.height = `${Math.min(240, e.scrollHeight)}px`; } }, [t]);
+  const kirim = async () => { if (!daftar.length) return; const lama = t; setT(''); ref.current?.focus(); if (!(await simpan(daftar))) setT((x) => (x ? `${lama}\n${x}` : lama)); };
+  return <form onSubmit={(e) => { e.preventDefault(); void kirim(); }}><div className={`rounded-[18px] border-2 border-edge bg-card p-1.5 focus-within:border-accent ${banyak ? '' : 'flex items-end gap-2'}`}>
+    <textarea ref={ref} rows={1} aria-label="Tulis ide" placeholder="Tulis ide…" enterKeyHint={banyak ? 'enter' : 'done'} value={t} maxLength={20000} onChange={(e) => setT(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !banyak && !e.nativeEvent.isComposing) { e.preventDefault(); void kirim(); } }} className="block min-h-[46px] w-full min-w-0 flex-1 resize-none bg-transparent px-2.5 py-[11px] text-base leading-6 text-ink outline-none placeholder:text-muted" />
+    <button type="submit" disabled={!daftar.length} className={`btn min-h-[46px] shrink-0 px-4 text-[15px] ${banyak ? 'ml-auto flex' : ''}`}>{daftar.length > 1 ? `Simpan ${daftar.length} ide` : 'Simpan'}</button></div>
+    <p className="muted mt-1.5 px-0.5">{banyak ? 'Satu baris menjadi satu ide.' : 'Tekan Enter untuk menyimpan, lalu langsung tulis ide berikutnya.'}</p></form>;
+}
+const BarisIde = ({ x, sub, tekan, pilih, jadikan }: { x: Idea; sub: string; tekan: () => void; pilih: () => void; jadikan: () => void }) => (
+  <div className="flex min-h-[64px] items-center gap-1 border-t border-line py-1.5 first:border-t-0"><Centang on={!!x.is_checked} title={x.title} onToggle={tekan} />
+    <div className="min-w-0 flex-1"><button type="button" aria-label={`Pilihan untuk ${x.title}`} onClick={pilih} className={`block min-h-[30px] w-full text-left [overflow-wrap:anywhere] ${x.is_checked ? 'text-muted line-through' : ''}`}>{x.title}{x.description && <span className="muted block">{x.description}</span>}</button><div className="flex min-h-[26px] items-center justify-between gap-3"><span className="muted">{sub}</span>{!x.is_checked && <button type="button" aria-label={`Jadikan tugas: ${x.title}`} onClick={jadikan} className="-my-1.5 min-h-[40px] px-1 text-sm font-semibold text-link">Jadikan tugas</button>}</div></div></div>
+);
+/** Pilihan untuk satu ide, lalu kapan dikerjakan bila dijadikan tugas. */
+function PilihIde({ ide, kapan: awal, t, onClose }: { ide: Idea; kapan: boolean; t: ReturnType<typeof useTasks>; onClose: () => void }) {
+  const { settings } = useAuth(), form = useForm(), [kapan, setKapan] = useState(awal), [pick, setPick] = useState(false), [date, setDate] = useState(addDays(t.day, 2)), [busy, setBusy] = useState(false), besok = addDays(t.day, 1);
+  const jadi = async (d: string | null) => { setBusy(true); if (await t.jadikanTugas(ide, d)) onClose(); else setBusy(false); };
+  return <Lembar title={ide.title} sub={kapan ? 'Kapan mau dikerjakan?' : `Dicatat ${lalu(ide.created_at, settings.calendar).replace(/^[BKH]/, (c) => c.toLowerCase())}`} onClose={onClose}>
+    {!kapan ? <>{!ide.is_checked && <button type="button" className="btn" onClick={() => setKapan(true)}>Jadikan tugas</button>}<button type="button" className="btn-2" onClick={() => { onClose(); form.open('ide-ubah', { id: ide.id }); }}>Ubah</button><button type="button" className="btn-2" onClick={() => { void t.flip('ideas', ide.id, !ide.is_checked); onClose(); }}>{ide.is_checked ? 'Kembalikan ke daftar' : 'Tandai selesai'}</button><button type="button" className="btn-danger" onClick={() => { void t.hapusIde(ide); onClose(); }}>Hapus</button></>
+      : pick ? <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (date) void jadi(date); }}><input type="date" aria-label="Tanggal tugas" autoFocus className="field" min={t.day} value={date} onChange={(e) => setDate(e.target.value)} /><button type="submit" disabled={busy || !date} className="btn">Jadikan tugas</button></form>
+      : <><button type="button" disabled={busy} className="btn" onClick={() => void jadi(t.day)}>Hari ini</button><button type="button" disabled={busy} className="btn-2" onClick={() => void jadi(besok)}>Besok, {dateText(besok, settings.calendar, true).replace(/ \d{4}( H)?$/, '').replace(',', '')}</button><button type="button" disabled={busy} className="btn-2" onClick={() => setPick(true)}>Pilih tanggal</button><button type="button" disabled={busy} className="btn-2" onClick={() => void jadi(null)}>Belum tahu, masukkan ke tugas dulu</button></>}
+  </Lembar>;
+}
+
 function Tunda({ title, onPick, onClose }: { title: string; onPick: (d: string) => Promise<boolean>; onClose: () => void }) {
   const { settings } = useAuth(), [pick, setPick] = useState(false), [date, setDate] = useState(addDays(today(), 2)), [busy, setBusy] = useState(false), day = today();
   const go = async (d: string) => { setBusy(true); if (await onPick(d)) onClose(); else setBusy(false); };
@@ -124,28 +183,31 @@ function Tunda({ title, onPick, onClose }: { title: string; onPick: (d: string) 
   );
 }
 
+type Tab = 'hari' | 'rutin' | 'tugas' | 'ide';
 export function Produktivitas() {
-  const t = useTasks(), form = useForm(), lebar = useLebar(), { settings } = useAuth(); const [tab, setTab] = useState<'hari' | 'rutin' | 'tugas'>('hari'), [all, setAll] = useState(false), [allIde, setAllIde] = useState(false), [pindah, setPindah] = useState<{ ids: string[]; title: string } | null>(null);
+  const t = useTasks(), d = useData(), form = useForm(), lebar = useLebar(), { settings } = useAuth(), [params, setParams] = useSearchParams(), kini = new Date(useKini(30000)); const [all, setAll] = useState(false), [allIde, setAllIde] = useState(false), [pindah, setPindah] = useState<{ ids: string[]; title: string } | null>(null), [ide, setIde] = useState<{ x: Idea; kapan: boolean } | null>(null);
+  const minta = params.get('tab'), tab: Tab = minta === 'rutin' || minta === 'tugas' || minta === 'ide' ? minta : 'hari', setTab = (v: Tab) => setParams(v === 'hari' ? {} : { tab: v }, { replace: true });
   if (t.failed) return <Page title="Produktivitas"><Failed retry={t.retry} /></Page>;
   if (!t.data) return <Page title="Produktivitas"><Loading /></Page>;
   const openTodos = t.todos.filter((x) => !x.is_completed || t.fresh(x.id)), doneTodos = t.todos.filter((x) => x.is_completed && !t.fresh(x.id)), openIdeas = t.ideas.filter((x) => !x.is_checked || t.fresh(x.id)), doneIdeas = t.ideas.filter((x) => x.is_checked && !t.fresh(x.id));
-  const add = (jenis: string) => form.open('tugas', { jenis });
+  const add = (jenis: string) => form.open('tugas', { jenis }), blok = (d.blok ?? []).filter((b) => blokBerlaku(b, t.day)), sekarang = blokKini(blok, t.day, kini);
   const week = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(t.mon, n));
   const tundaBtn = (x: Todo, text = 'Tunda'): [string, () => void] => [text, () => setPindah({ ids: [x.id], title: `${text} ${x.text}` })];
-  const jadikan = (x: Idea) => !x.is_checked && <button type="button" aria-label={`Jadikan tugas: ${x.title}`} className="btn-text text-sm" onClick={() => form.open('tugas', { jenis: 'tugas', arah: x.id })}>Jadikan tugas</button>;
+  const barisIde = (x: Idea) => <BarisIde key={x.id} x={x} sub={lalu(x.created_at, settings.calendar)} tekan={() => void t.flip('ideas', x.id, !x.is_checked)} pilih={() => setIde({ x, kapan: false })} jadikan={() => setIde({ x, kapan: true })} />;
   const lihat = (n: number, on: boolean, set: (v: boolean) => void, apa: string) => n > 0 && <button type="button" aria-expanded={on} aria-label={`${on ? 'Sembunyikan' : 'Lihat'} ${apa} yang selesai`} className="btn-text self-start" onClick={() => set(!on)}>{on ? 'Sembunyikan' : 'Lihat'} yang selesai ({n >= 100 ? '100 terakhir' : n})</button>;
   const kosong = <Card><Empty>Belum ada rutinitas atau tugas untuk hari ini.</Empty></Card>;
 
+  /** Rutinitas dan blok waktu urut jam, lalu yang tanpa jam. */
+  const jadwal = () => {
+    const urut = [...t.dueR.map((r) => ({ jam: r.time?.slice(0, 5) ?? '99', el: <Baris key={r.id} x={t.rItem(r, clock(r.time))} /> })), ...blok.map((b) => ({ jam: b.mulai.slice(0, 5), el: <BarisBlok key={b.id} b={b} kini={kini} buka={() => form.open('blok-ubah', { id: b.id })} /> }))];
+    return urut.sort((a, b) => a.jam.localeCompare(b.jam)).map((x) => x.el);
+  };
   const hariIni = () => {
-    const jam = new Date().getHours(), now = waktuOf(`${String(jam).padStart(2, '0')}:00`), n = t.today.length, ok = t.today.filter((x) => x.on).length, undated = t.todos.filter((x) => !x.due_date && (!x.is_completed || t.fresh(x.id))), left = t.dueT.filter((x) => !x.is_completed).length;
-    const grup = (title: string, list: Routine[], open: boolean) => { const live = list.filter((r) => !t.skipped(r, t.day)), ok = live.filter((r) => t.done(r, t.day)).length; return list.length > 0 && <Lipat key={title} title={title} open={open} sub={`${list.length} rutinitas`} right={`${ok} dari ${live.length}`}>{list.map((r) => <Baris key={r.id} x={t.rItem(r, clock(r.time))} />)}</Lipat>; };
-    const bebas = (title: string, items: Item[]) => items.length > 0 && <Lipat title={title} sub={`${items.filter((x) => x.on).length} dari ${items.length} selesai`}>{items.map((x) => <Baris key={x.key} x={x} />)}</Lipat>;
+    const n = t.today.length, ok = t.today.filter((x) => x.on).length, undated = t.todos.filter((x) => !x.due_date && (!x.is_completed || t.fresh(x.id))), ada = n > 0 || blok.length > 0 || t.dueR.length > 0;
     return <>
-      {n > 0 ? <section className="card !py-4"><div className="flex items-baseline justify-between gap-3"><span className="font-semibold">{ok} dari {n} selesai</span><span className="muted">Hari ini</span></div><Bar thick pct={(ok * 100) / n} /></section> : !undated.length && !t.dueR.length && !t.freeWeek.length && !t.freeMonth.length && kosong}
-      {WAKTU.map((w, i) => grup(w, t.dueR.filter((r) => waktuOf(r.time) === i), i <= now))}
-      {grup(t.dueR.some((r) => r.time) ? 'Kapan saja' : 'Rutinitas', t.dueR.filter((r) => !r.time), true)}
-      {bebas('Pekan ini', t.freeWeek)}{bebas('Bulan ini', t.freeMonth)}
-      {t.dueT.length > 0 && <><Judul right={left ? `${left} belum selesai` : 'Semua selesai'}>Tugas</Judul><Kartu>{t.dueT.map((x) => { const it = t.tItem(x); return <Baris key={x.id} x={it} tunda={it.late ? tundaBtn(x) : undefined} />; })}</Kartu></>}
+      <KartuKini blok={sekarang} />
+      {ada ? <><Judul right={n ? `${ok} dari ${n} selesai` : undefined}>Jadwal hari ini</Judul><Kartu>{jadwal()}{t.dueT.map((x) => { const it = t.tItem(x); return <Baris key={x.id} x={it.late ? it : { ...it, sub: ['Tugas hari ini', x.amount && rp(x.amount), x.agenda].filter(Boolean).join(', ') }} tunda={it.late ? tundaBtn(x) : undefined} />; })}</Kartu></> : !undated.length && !t.freeWeek.length && !t.freeMonth.length && kosong}
+      <Hitungan title="Pekan ini" items={t.freeWeek} /><Hitungan title="Bulan ini" items={t.freeMonth} />
       {undated.length > 0 && <Lipat title="Belum dijadwalkan" sub={`${undated.length} tugas`}>{undated.map((x) => <Baris key={x.id} x={{ ...t.tItem(x), sub: t.tItem(x).sub.replace(/^Belum dijadwalkan(, )?/, '') }} tunda={tundaBtn(x, 'Jadwalkan')} />)}</Lipat>}
       <button type="button" className="btn-2 mt-1" onClick={() => add('rutinitas')}>Tambah</button>
     </>;
@@ -169,21 +231,25 @@ export function Produktivitas() {
       {now.length > 0 && <><Judul>Hari ini</Judul><Kartu>{now.map((x) => <Baris key={x.id} x={{ ...t.tItem(x), sub: t.tItem(x).sub.replace(/^Hari ini(, )?/, '') }} />)}</Kartu></>}
       {later.length > 0 && <><Judul>Nanti</Judul><Kartu>{later.map((x) => <Baris key={x.id} x={t.tItem(x)} />)}</Kartu></>}
       {lihat(tua.length, all, setAll, 'tugas')}{all && tua.length > 0 && <Kartu>{tua.map((x) => <Baris key={x.id} x={t.tItem(x)} />)}</Kartu>}
-      <Judul>Ide</Judul>{openIdeas.length ? <Kartu>{openIdeas.map((x) => <Baris key={x.id} x={t.iItem(x)}>{jadikan(x)}</Baris>)}</Kartu> : <Card><Empty>Belum ada ide yang dicatat.</Empty></Card>}
-      {lihat(doneIdeas.length, allIde, setAllIde, 'ide')}{allIde && doneIdeas.length > 0 && <Kartu>{doneIdeas.map((x) => <Baris key={x.id} x={t.iItem(x)} />)}</Kartu>}
-      <button type="button" className="btn-2 mt-1" onClick={() => add('tugas')}>Tambah tugas atau ide</button>
+      <button type="button" className="btn-2 mt-1" onClick={() => add('tugas')}>Tambah tugas</button>
     </>;
   };
+  const daftarIde = () => <>
+    <KotakIde simpan={t.catatIde} />
+    {openIdeas.length ? <><Judul right={`${openIdeas.filter((x) => !x.is_checked).length} ide`}>Belum diolah</Judul><Kartu>{openIdeas.map(barisIde)}</Kartu></> : <Card><Empty>Belum ada ide yang dicatat. Bisa juga dari Telegram: kirim “ide” lalu isinya.</Empty></Card>}
+    {lihat(doneIdeas.length, allIde, setAllIde, 'ide')}{allIde && doneIdeas.length > 0 && <Kartu>{doneIdeas.map(barisIde)}</Kartu>}
+  </>;
   const laptop = () => {
     const groups = [...new Set(openTodos.map((x) => x.agenda || ''))].sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b))), table = t.routines.filter((r) => r.frequency !== 'monthly' && (r.frequency === 'daily' || r.days?.length)), telat = openTodos.filter((x) => !x.is_completed && x.due_date && x.due_date < t.day);
     const baris = (list: Todo[]) => list.map((x) => { const it = t.tItem(x); return <Check key={x.id} on={it.on} title={it.title} right={<span className="flex items-center gap-2">{[x.amount && rp(x.amount), it.right].filter(Boolean).join(', ')}{it.late && <button type="button" aria-label={`Tunda ${x.text}`} className="btn-text text-sm" onClick={tundaBtn(x)[1]}>Tunda</button>}</span>} onToggle={it.toggle} onOpen={it.open} />; });
     return <>
+      <KartuKini blok={sekarang} />
       <div className="grid grid-cols-3 items-start gap-5">
-        <Card title="Rutinitas hari ini">{t.dueR.length ? <List items={t.dueR.map((r) => t.rItem(r, clock(r.time)))} /> : <Empty>Tidak ada rutinitas hari ini.</Empty>}</Card>
+        <Card title={d.blok ? 'Jadwal hari ini' : 'Rutinitas hari ini'}>{t.dueR.length || blok.length ? jadwal() : <Empty>Tidak ada jadwal hari ini.</Empty>}</Card>
         <div className="flex flex-col gap-3">{openTodos.length ? groups.map((g, i) => <Card key={g} title={g || 'Tugas'} action={!i && telat.length > 1 ? <button type="button" className="btn-text text-sm" onClick={() => setPindah({ ids: telat.map((x) => x.id), title: `Pindahkan ${telat.length} tugas` })}>Pindahkan {telat.length} yang terlambat</button> : undefined}>{baris(openTodos.filter((x) => (x.agenda || '') === g))}</Card>) : <Card title="Tugas"><Empty>Semua tugas sudah selesai.</Empty></Card>}
           {lihat(doneTodos.length, all, setAll, 'tugas')}{all && doneTodos.length > 0 && <Card>{baris(doneTodos)}</Card>}
           <div className="mt-2 flex flex-col gap-5"><Free title="Pekan ini" items={t.freeWeek} /><Free title="Bulan ini" items={t.freeMonth} /></div></div>
-        <div className="flex flex-col gap-3"><Card title="Ide">{openIdeas.length ? openIdeas.map((x) => <div key={x.id} className="border-t border-line pt-2"><List items={[t.iItem(x)]} /><div className="pl-9">{x.description && <p className="muted pb-0.5 [overflow-wrap:anywhere]">{x.description}</p>}{jadikan(x)}</div></div>) : <Empty>Belum ada ide yang dicatat.</Empty>}</Card>{lihat(doneIdeas.length, allIde, setAllIde, 'ide')}{allIde && doneIdeas.length > 0 && <Card><List items={doneIdeas.map(t.iItem)} /></Card>}</div>
+        <div className="flex flex-col gap-2.5"><h2 className="h2">Ide</h2>{daftarIde()}</div>
       </div>
       <Card title="Jadwal pekan ini" className="overflow-x-auto"><p className="muted mb-3">{shortDate(week[0], settings.calendar)} sampai {dateText(week[6], settings.calendar)}</p>
         {table.length ? <table className="t"><thead><tr><th scope="col">Rutinitas</th><th scope="col">Jam</th>{week.map((d) => <th key={d} scope="col" className={d === t.day ? '!text-link' : ''}>{HARI_PENDEK[weekday(d)]} {dayNumber(d, settings.calendar)}</th>)}<th scope="col">30 hari</th></tr></thead>
@@ -193,7 +259,8 @@ export function Produktivitas() {
   };
   return (
     <Page title="Produktivitas" sub={dateText(t.day, settings.calendar, true)} actions={<button type="button" className="btn" onClick={() => add('rutinitas')}>Tambah</button>}>
-      {lebar ? laptop() : <><Seg label="Bagian" value={tab} onChange={setTab} options={[['hari', 'Hari ini'], ['rutin', 'Rutinitas'], ['tugas', 'Tugas']]} /><div key={tab} className="flex flex-col gap-2.5">{tab === 'hari' ? hariIni() : tab === 'rutin' ? rutinitas() : tugas()}</div></>}
+      {lebar ? laptop() : <><Seg label="Bagian" value={tab} onChange={setTab} options={[['hari', 'Hari ini'], ['rutin', 'Rutinitas'], ['tugas', 'Tugas'], ['ide', 'Ide']]} /><div key={tab} className="flex flex-col gap-2.5">{tab === 'hari' ? hariIni() : tab === 'rutin' ? rutinitas() : tab === 'tugas' ? tugas() : daftarIde()}</div></>}
+      {ide && <PilihIde key={ide.x.id + ide.kapan} ide={ide.x} kapan={ide.kapan} t={t} onClose={() => setIde(null)} />}
       {pindah && <Tunda title={pindah.title} onPick={(d) => t.tunda(pindah.ids, d)} onClose={() => setPindah(null)} />}
     </Page>
   );

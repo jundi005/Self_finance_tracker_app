@@ -227,7 +227,25 @@ select pg_temp.tolak('hapus nama yang masih bersisa', $$select hapus_penitip('77
 select pg_temp.tolak('sisa tidak bisa ditulis langsung', $$update penitip set terima = 1$$, 'permission denied'); select pg_temp.tolak('titipan tidak bisa ditulis langsung', $$delete from titipan$$, 'permission denied');
 select pg_temp.jadi(:V); select pg_temp.sama('titipan orang lain tidak terlihat', (select count(*) from penitip) + (select count(*) from titipan), 0::bigint); select pg_temp.tolak('menghapus milik orang lain', $$select hapus_titipan('77777777-7777-7777-7777-7777777777b1')$$, 'tidak ditemukan'); select pg_temp.tolak('memakai rekening orang lain', $$select catat_titipan('[{"id":"77777777-7777-7777-7777-7777777777b3","nama":"X"}]', 'terima', 1, '77777777-7777-7777-7777-7777777777a1', current_date)$$, 'Rekening tidak ditemukan');
 reset role; insert into widget_devices (user_id, token_hash) values (:T, _sidik('titip')); select pg_temp.sama('saldo widget di luar titipan', widget_saldo('titip'), 75000::numeric);
+-- Blok waktu, fokus, tanggal tugas selesai, ide dari widget, dan kekayaan bersih.
+set local role authenticated; select pg_temp.jadi(:T);
+insert into blok_waktu (id, user_id, nama, mulai, selesai, hari) values ('88888888-8888-8888-8888-888888888801', :T, 'Belajar', '08:00', '10:00', '{1,3}');
+insert into fokus (user_id, blok_id, nama, hari, menit) values (:T, '88888888-8888-8888-8888-888888888801', 'Belajar', current_date, 50);
+select pg_temp.tolak('selesai sebelum mulai', $$insert into blok_waktu (user_id, nama, mulai, selesai, hari) values (auth.uid(), 'x', '10:00', '09:00', '{1}')$$, '');
+select pg_temp.tolak('blok tanpa hari dan tanggal', $$insert into blok_waktu (user_id, nama, mulai, selesai) values (auth.uid(), 'x', '08:00', '09:00')$$, '');
+select pg_temp.tolak('fokus nol menit', $$insert into fokus (user_id, nama, hari, menit) values (auth.uid(), 'x', current_date, 0)$$, '');
+select pg_temp.sama('kekayaan sama dengan saldo sendiri', (select jumlah from laporan_kekayaan(array[current_date + 1])), (select sum(balance) from wallet_accounts where not coalesce(is_archived, false)) - (select sum(greatest(sisa, 0)) from penitip));
+select pg_temp.sama('sebelum ada catatan tidak dikarang', (select count(*) from laporan_kekayaan(array['2020-01-31'::date])), 0::bigint);
+select pg_temp.jadi(:A); select pg_temp.sama('blok dan fokus orang lain tidak terlihat', (select count(*) from blok_waktu) + (select count(*) from fokus), 0::bigint);
+select pg_temp.tolak('menitip blok ke akun lain', format('insert into blok_waktu (user_id, nama, mulai, selesai, hari) values (%L, %L, %L, %L, %L)', :T, 'x', '08:00', '09:00', '{1}'), '');
+reset role; insert into telegram_links (user_id, chat_id) values (:T, '55') on conflict do nothing;
+select pg_temp.sama('pengingat blok hari Rabu', (select message from _due_reminders('2026-12-23 08:03+07') where user_id = :T and key like 'blok:%'), 'Waktunya: Belajar, 08.00 sampai 10.00.');
+select pg_temp.sama('pengingat blok bukan harinya', (select count(*) from _due_reminders('2026-12-24 08:03+07') where user_id = :T and key like 'blok:%'), 0::bigint);
+insert into reminder_log (user_id, key) select user_id, key from _due_reminders('2026-12-23 10:03+07') where user_id = :T and key like 'blok:%'; select pg_temp.sama('pengingat blok tidak dobel', (select count(*) from _due_reminders('2026-12-23 10:08+07') where user_id = :T and key like 'blok:%'), 0::bigint);
+select pg_temp.sama('widget ide', widget_ide('titip', '[{"id":"99999999-9999-9999-9999-999999999901","judul":"Satu"},{"id":"99999999-9999-9999-9999-999999999902","judul":"  "},{"id":"rusak","judul":"x"}]'), 'ok');
+select pg_temp.sama('ide kosong dan rusak dibuang', (select count(*) from ideas where user_id = :T), 1::bigint); select pg_temp.sama('widget ide kunci salah', widget_ide('salah', '[]'), 'putus');
+insert into todos (id, user_id, text, is_completed, selesai_pada) values ('99999999-9999-9999-9999-999999999903', :T, 'Lama', true, '2020-01-01'); select pg_temp.sama('tanggal selesai tidak bisa dikarang', (select selesai_pada > now() - interval '1 minute' from todos where id = '99999999-9999-9999-9999-999999999903'), true);
 update profiles set trial_ends_at = now() - interval '1 day' where id = :T; set local role authenticated; select pg_temp.jadi(:T); select pg_temp.tolak('masa aktif habis', $$select hapus_titipan('77777777-7777-7777-7777-7777777777b1')$$, 'LANGGANAN_HABIS'); reset role;
-select _delete_user_data(:T); select pg_temp.sama('hapus akun menghapus titipan', (select count(*) from penitip where user_id = :T) + (select count(*) from titipan where user_id = :T), 0::bigint);
+select _delete_user_data(:T); select pg_temp.sama('hapus akun menghapus titipan', (select count(*) from penitip where user_id = :T) + (select count(*) from titipan where user_id = :T) + (select count(*) from blok_waktu where user_id = :T) + (select count(*) from fokus where user_id = :T), 0::bigint);
 select _delete_user_data(:A); select pg_temp.sama('hapus akun bersih', (select count(*) from transactions where user_id = :A) + (select count(*) from wallet_accounts where user_id = :A), 0::bigint);
 rollback;

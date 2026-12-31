@@ -20,7 +20,7 @@ public class Aksi extends BroadcastReceiver {
         new Thread(() -> {
             try {
                 switch (u.getHost()) {
-                    case "segarkan": if (!(Sinkron.kirim(c) && Sinkron.ambil(c))) { Widget.gambarSemua(c); pesan(c, "Belum bisa diperbarui. Periksa internet."); } break;
+                    case "segarkan": Sinkron.kirimIde(c); if (!(Sinkron.kirim(c) && Sinkron.ambil(c))) { Widget.gambarSemua(c); pesan(c, "Belum bisa diperbarui. Periksa internet."); } break;
                     case "centang": ubah(c, u.getPathSegments().get(0), u.getPathSegments().get(1), "1".equals(u.getLastPathSegment()), false); break;
                     case "tambah": ubah(c, "rutinitas", u.getLastPathSegment(), true, true); break;
                     case "saldo": saldo(c); break;
@@ -42,6 +42,7 @@ public class Aksi extends BroadcastReceiver {
                 if (tambah) { jumlah = Math.min(x.optInt("jumlah") + 1, x.optInt("target")); x.put("jumlah", jumlah); if (jumlah < x.optInt("target")) continue; }
                 else if (x.optInt("target") > 1 && !selesai) x.put("jumlah", 0);
                 x.put("selesai", selesai);
+                if (jenis.equals("ide")) d.put("jumlah_ide", Math.max(0, d.optInt("jumlah_ide") + (selesai ? -1 : 1)));
                 if (jenis.equals("tugas")) {
                     int n = selesai ? -1 : 1; d.put("jumlah", d.getInt("jumlah") + n);
                     if (!x.isNull("sisa") && x.getInt("sisa") < 0) d.put("terlambat", d.getInt("terlambat") + n);
@@ -57,6 +58,7 @@ public class Aksi extends BroadcastReceiver {
         } catch (JSONException e) { return; }
         }
         Widget.gambarSemua(c); // tampil dulu, kirim kemudian
+        if (jenis.equals("ide")) Sinkron.kirimIde(c); // idenya harus sampai lebih dulu daripada centangnya
         if (Sinkron.kirim(c)) { s.p.edit().putBoolean("gagal", false).commit(); Sinkron.nanti(c, "rapikan", 120); } else Sinkron.nanti(c, "kirim", 5);
         Widget.gambarSemua(c);
     }

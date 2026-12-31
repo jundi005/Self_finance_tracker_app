@@ -6,7 +6,10 @@ export interface Budget { category_id: string; amount: number; month: number; ye
 export interface Transaction { id: string; kind: 'personal' | 'business'; date: string; type: 'income' | 'expense'; category: string; business: string | null; amount: number; notes: string; wallet_account_id: string | null; created_at: string; is_debt: boolean }
 export interface Debt { id: string; type: 'payable' | 'receivable'; person_name: string; amount: number; remaining_amount: number; due_date: string | null; notes: string | null; wallet_account_id: string | null; start_date: string | null; remind: boolean; created_at: string }
 export interface Payment { id: string; debt_id: string; amount: number; date: string; wallet_account_id: string | null; created_at: string }
-export interface Todo { id: string; text: string; is_completed: boolean | null; due_date: string | null; agenda: string | null; amount?: number | null; created_at: string }
+export interface Todo { id: string; text: string; is_completed: boolean | null; due_date: string | null; agenda: string | null; amount?: number | null; selesai_pada?: string | null; created_at: string }
+/** Waktu yang disisihkan: berulang di "hari" (0 Ahad sampai 6 Sabtu), atau sekali pada "tanggal". */
+export interface Blok { id: string; nama: string; mulai: string; selesai: string; hari: number[] | null; tanggal: string | null; ingat_mulai: boolean; ingat_selesai: boolean }
+export interface Fokus { id: string; blok_id: string | null; nama: string; hari: string; menit: number }
 export interface Idea { id: string; title: string; description: string | null; is_checked: boolean | null; created_at: string }
 export interface Profile { id: string; email: string; full_name: string | null; avatar_url?: string | null; role: string; peran?: Peran | null; nonaktif_sejak?: string | null; terakhir_dibuka?: string | null; status: string; trial_ends_at: string | null; premium_ends_at: string | null; created_at: string }
 export interface Settings { calendar: Calendar; timezone: string; remind_budget: boolean; remind_routine: boolean; remind_debt: boolean; remind_task?: boolean; weekly_summary: boolean; onboarded: boolean }

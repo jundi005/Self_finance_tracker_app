@@ -1,17 +1,19 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { errorText, fetchAll, rpc, supabase } from '../lib/supabase.ts';
 import { newId, rp } from '../lib/format.ts';
-import { today } from '../lib/dates.ts';
+import { clock, today } from '../lib/dates.ts';
+import { jamBerikut, lamaTeks, menitAntara } from '../lib/fokus.ts';
 import { isLocked } from '../lib/tabungan.ts';
 import { isDue, logDate, type Routine } from '../lib/routines.ts';
 import { kirimFoto, lihatFoto } from '../lib/gambar.ts';
-import type { Debt, Goal, Idea, Recurring, Todo, Transaction } from '../types.ts';
+import type { Blok, Debt, Goal, Idea, Recurring, Todo, Transaction } from '../types.ts';
 import { useAuth } from '../state/auth.tsx';
 import { useData } from '../state/data.tsx';
 import { useToast } from '../state/toast.tsx';
 import { Amount, Field, Icon, Loading, MoneyField, Pick, Row, Seg, Toggle, Two } from './kit.tsx';
 import { Lembar } from './lembar.tsx';
 import { useForm } from './shell.tsx';
+import { FokusLayar } from '../pages/fokus.tsx';
 
 export function Sheet({ title, submit, onSubmit, onClose, danger, children }: { title: string; submit: string; onSubmit: () => Promise<string | void>; onClose: () => void; danger?: { text: string; ask: string; run: () => Promise<string | void> }; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -57,6 +59,8 @@ export function Forms() {
     case 'tabungan': return f.id ? <Load key={k} id={f.id} table="goals" render={(g: Goal) => <GoalForm old={g} />} /> : <GoalForm key={k} />;
     case 'tabungan-isi': return <Load key={k} id={f.id!} table="goals" render={(g: Goal) => <GoalFill goal={g} />} />;
     case 'titipan': case 'titipan-ubah': case 'titipan-banyak': case 'penitip': case 'penitip-banyak': return <Suspense fallback={null}><FormTitipan key={k} /></Suspense>;
+    case 'fokus': return <FokusLayar key={k} />;
+    case 'blok-ubah': return <Load key={k} id={f.id!} table="blok_waktu" render={(b: Blok) => <TaskForm blok={b} />} />;
     case 'hutang': return <DebtForm key={k} />;
     case 'bayar': return <PayForm key={k} />;
     case 'tugas': return f.get('arah') ? <Load key={k + f.get('arah')} id={f.get('arah')!} table="ideas" render={(i: Idea) => <TaskForm dari={i} />} /> : <TaskForm key={k} />;
@@ -341,28 +345,31 @@ function CatatTugas({ todo }: { todo: Todo }) {
   );
 }
 
-function TaskForm({ routine, todo, idea, dari }: { routine?: Routine; todo?: Todo; idea?: Idea; dari?: Idea }) {
+function TaskForm({ routine, todo, idea, dari, blok }: { routine?: Routine; todo?: Todo; idea?: Idea; dari?: Idea; blok?: Blok }) {
   const f = useForm(), d = useData(), { session } = useAuth();
   const [target, setTarget] = useState(routine?.target ? String(routine.target) : ''), [unit, setUnit] = useState(routine?.unit ?? ''), [nominal, setNominal] = useState(todo?.amount ? String(todo.amount) : '');
   // Kemajuan hari ini hanya untuk rutinitas yang memang berlaku hari ini.
   const kini = !!routine && d.plus && isDue(routine, today()), [awal, setAwal] = useState<{ n: number; off: boolean } | null>(null), [n, setN] = useState(0), [off, setOff] = useState(false);
   useEffect(() => { if (!kini) return; const ld = logDate(routine!, today()); Promise.all([supabase.from('routine_logs').select('log_date').eq('routine_id', routine!.id).eq('log_date', ld).maybeSingle(), supabase.from('routine_progress').select('amount,skipped').eq('routine_id', routine!.id).eq('log_date', ld).maybeSingle()]).then(([l, p]) => { if (l.error || p.error) return; const a = l.data ? routine!.target ?? 1 : p.data?.amount ?? 0, b = !!p.data?.skipped; setAwal({ n: a, off: b }); setN(a); setOff(b); }, () => {}); }, []); // eslint-disable-line
-  const old = routine ?? todo ?? idea;
-  const start = (f.get('jenis') ?? 'rutinitas') as 'rutinitas' | 'tugas' | 'ide';
-  const [kind, setKind] = useState(routine ? 'rutinitas' : todo ? 'tugas' : idea ? 'ide' : start);
-  const [name, setName] = useState(routine?.name ?? todo?.text ?? idea?.title ?? dari?.title ?? '');
+  const old = routine ?? todo ?? idea ?? blok;
+  const minta = f.get('jenis') ?? 'rutinitas', start = (minta === 'blok' && !d.blok ? 'rutinitas' : minta) as 'rutinitas' | 'blok' | 'tugas' | 'ide';
+  const [kind, setKind] = useState(routine ? 'rutinitas' : todo ? 'tugas' : idea ? 'ide' : blok ? 'blok' : start);
+  const [bm, setBm] = useState(blok?.mulai.slice(0, 5) ?? jamBerikut(1)), [bs, setBs] = useState(blok?.selesai.slice(0, 5) ?? jamBerikut(2)), [bh, setBh] = useState<number[]>(blok?.hari ?? []), [bt, setBt] = useState(blok?.tanggal ?? today()), [im, setIm] = useState(blok?.ingat_mulai ?? true), [is, setIs] = useState(blok?.ingat_selesai ?? true);
+  const lama = menitAntara(bm, bs), sebut = kind === 'blok' ? 'blok waktu' : kind;
+  const [name, setName] = useState(routine?.name ?? todo?.text ?? idea?.title ?? dari?.title ?? blok?.nama ?? '');
   const [freq, setFreq] = useState<Routine['frequency']>(routine?.frequency ?? 'daily');
   const [days, setDays] = useState<number[]>(routine?.days ?? []); const [dom, setDom] = useState(routine?.day_of_month ? String(routine.day_of_month) : '');
   const [time, setTime] = useState(routine?.time?.slice(0, 5) ?? ''); const [remind, setRemind] = useState(routine?.remind ?? true);
   const [due, setDue] = useState(todo?.due_date ?? ''); const [desc, setDesc] = useState(idea?.description ?? ''); const [agenda, setAgenda] = useState(todo?.agenda ?? '');
-  const table = kind === 'rutinitas' ? 'routines' : kind === 'tugas' ? 'todos' : 'ideas';
+  const table = kind === 'rutinitas' ? 'routines' : kind === 'tugas' ? 'todos' : kind === 'blok' ? 'blok_waktu' : 'ideas';
   return (
-    <Sheet title={`${old ? 'Ubah' : 'Tambah'} ${kind}`} submit="Simpan" onClose={f.close}
-      danger={old && { text: `Hapus ${kind}`, ask: kind === 'rutinitas' ? 'Hapus rutinitas ini beserta riwayat centangnya?' : `Hapus ${kind} ini?`, run: async () => { const { error } = await supabase.from(table).delete().eq('id', old.id); if (error) throw error; await d.reload(); return 'Dihapus.'; } }}
+    <Sheet title={`${old ? 'Ubah' : 'Tambah'} ${sebut}`} submit="Simpan" onClose={f.close}
+      danger={old && { text: `Hapus ${sebut}`, ask: kind === 'rutinitas' ? 'Hapus rutinitas ini beserta riwayat centangnya?' : kind === 'blok' ? 'Hapus blok waktu ini? Jam fokus yang sudah tercatat tetap tersimpan.' : `Hapus ${kind} ini?`, run: async () => { const { error } = await supabase.from(table).delete().eq('id', old.id); if (error) throw error; await d.reload(); return 'Dihapus.'; } }}
       onSubmit={async () => {
         need(name.trim(), 'Isi nama lebih dulu.');
+        if (kind === 'blok') { need(bm && bs, 'Isi jam mulai dan selesai.'); need(lama > 0, 'Jam selesai harus sesudah jam mulai.'); need(bh.length || bt, 'Pilih hari atau tanggalnya.'); }
         const user_id = session!.user.id;
-        const row = kind === 'rutinitas' ? { name: name.trim(), frequency: freq, days: freq === 'monthly' || !days.length || days.length === 7 ? null : days, day_of_month: freq === 'monthly' && dom ? Math.min(31, Math.max(1, Number(dom))) : null, time: time || null, remind, is_active: true, ...(d.plus ? { target: Number(target) > 1 ? Math.min(1000, Number(target)) : null, unit: Number(target) > 1 && unit.trim() ? unit.trim() : null } : {}) }
+        const row = kind === 'blok' ? { nama: name.trim().slice(0, 120), mulai: bm, selesai: bs, hari: bh.length ? bh : null, tanggal: bh.length ? null : bt, ingat_mulai: im, ingat_selesai: is } : kind === 'rutinitas' ? { name: name.trim(), frequency: freq, days: freq === 'monthly' || !days.length || days.length === 7 ? null : days, day_of_month: freq === 'monthly' && dom ? Math.min(31, Math.max(1, Number(dom))) : null, time: time || null, remind, is_active: true, ...(d.plus ? { target: Number(target) > 1 ? Math.min(1000, Number(target)) : null, unit: Number(target) > 1 && unit.trim() ? unit.trim() : null } : {}) }
           : kind === 'tugas' ? { text: name.trim(), due_date: due || null, agenda: agenda.trim() || null, ...(d.plus ? { amount: Number(nominal) || null } : {}) } : { title: name.trim(), description: desc.trim() || null };
         const { error } = old ? await supabase.from(table).update(row).eq('id', old.id).select().single() : await supabase.from(table).insert({ ...row, user_id });
         if (error) throw error;
@@ -375,8 +382,8 @@ function TaskForm({ routine, todo, idea, dari }: { routine?: Routine; todo?: Tod
         if (!old && kind === 'tugas' && f.get('arah')) await supabase.from('ideas').update({ is_checked: true }).eq('id', f.get('arah')!);
         await d.reload(); return 'Tersimpan.';
       }}>
-      {!old && <Seg label="Jenis" value={kind} onChange={setKind} options={[['rutinitas', 'Rutinitas'], ['tugas', 'Tugas'], ['ide', 'Ide']]} />}
-      <Field label="Nama" value={name} maxLength={200} autoFocus={!old} onChange={(e) => setName(e.target.value)} />
+      {!old && <Seg label="Jenis" value={kind} onChange={setKind} options={[['rutinitas', 'Rutinitas'], ...(d.blok ? [['blok', 'Blok waktu'] as const] : []), ['tugas', 'Tugas'], ...(start === 'ide' ? [['ide', 'Ide'] as const] : [])]} />}
+      <Field label={kind === 'blok' ? 'Kegiatan' : 'Nama'} value={name} maxLength={kind === 'blok' ? 120 : 200} autoFocus={!old} onChange={(e) => setName(e.target.value)} />
       {dari?.description && <Note>Keterangan ide: {dari.description}</Note>}
       {kind === 'rutinitas' && <>
         <Seg label="Seberapa sering" value={freq} onChange={setFreq} options={[['daily', 'Harian'], ['weekly', 'Mingguan'], ['monthly', 'Bulanan']]} />
@@ -387,6 +394,12 @@ function TaskForm({ routine, todo, idea, dari }: { routine?: Routine; todo?: Tod
         {kini && awal && <div className="rounded-2xl bg-inset px-4 py-1.5">
           {!!routine!.target && !off && <div className="flex min-h-[60px] items-center justify-between gap-3"><span>Hari ini<span className="muted block">{n} dari {routine!.target} {routine!.unit}</span></span><span className="flex gap-2">{([[-1, 'Kurangi satu', '−'], [1, 'Tambah satu', '+']] as const).map(([x, l, s]) => <button key={x} type="button" aria-label={l} disabled={n + x < 0 || n + x > routine!.target!} onClick={() => setN(n + x)} className="grid h-11 w-11 place-items-center rounded-xl bg-line text-xl font-semibold disabled:opacity-40">{s}</button>)}</span></div>}
           <Toggle title="Libur hari ini" sub="Tidak diingatkan dan tidak mengurangi hasil" on={off} onChange={setOff} /></div>}
+      </>}
+      {kind === 'blok' && <>
+        <div><Two><Field label="Mulai" type="time" value={bm} onChange={(e) => setBm(e.target.value)} /><Field label="Selesai" type="time" value={bs} onChange={(e) => setBs(e.target.value)} /></Two><p className="muted mt-1.5">{!bm || !bs ? 'Isi kedua jamnya.' : lama > 0 ? `Lamanya ${lamaTeks(lama)}.` : 'Jam selesai harus sesudah jam mulai.'}</p></div>
+        <fieldset><legend className="mb-1.5 text-sm">Berulang di hari</legend><div className="grid grid-cols-7 gap-1.5">{DAYS.map(([n, t]) => { const on = bh.includes(n); return <button key={n} type="button" aria-pressed={on} onClick={() => setBh(on ? bh.filter((x) => x !== n) : [...bh, n])} className={`min-h-[44px] rounded-xl text-sm font-semibold ${on ? 'bg-brand text-white' : 'border border-edge text-body'}`}>{t}</button>; })}</div><p className="muted mt-1.5">Kosongkan bila hanya untuk satu hari.</p></fieldset>
+        {!bh.length && <Field label="Tanggal" type="date" value={bt} min={blok ? undefined : today()} onChange={(e) => setBt(e.target.value)} />}
+        <div className="rounded-2xl bg-inset px-4"><Toggle title="Ingatkan saat mulai" sub={bm ? `Jam ${clock(bm)}` : undefined} on={im} onChange={setIm} /><div className="border-t border-line"><Toggle title="Ingatkan saat selesai" sub={bs ? `Jam ${clock(bs)}` : undefined} on={is} onChange={setIs} /></div></div>
       </>}
       {kind === 'tugas' && <Two><Field label="Tenggat" type="date" value={due} onChange={(e) => setDue(e.target.value)} /><Field label="Kelompok" value={agenda} maxLength={60} placeholder="Opsional" onChange={(e) => setAgenda(e.target.value)} /></Two>}
       {kind === 'tugas' && d.plus && <div className="flex flex-col gap-1.5"><MoneyField label="Nominal, boleh dikosongkan" value={nominal} onChange={setNominal} /><Note>Bila diisi, pengeluarannya bisa langsung dicatat saat tugas ini dicentang.</Note></div>}

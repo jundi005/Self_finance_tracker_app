@@ -20,6 +20,7 @@ React, TypeScript, Vite, Tailwind, Supabase. Cara memasang ada di [PANDUAN-SETUP
 - `supabase/functions` bot Telegram, pengingat dan email langganan, hapus akun, dan hapus pengguna oleh super admin
 - `supabase/8_admin_paket_widget.sql` tim admin, paket, ringkasan pendapatan, dan rutinitas berjumlah di widget
 - `supabase/9_titipan.sql` titipan: uang orang lain yang dipegang pengguna
+- `supabase/10_produktivitas_laporan.sql` blok waktu, sesi fokus, ide dari widget, dan data laporan
 - `supabase/email` template email akun untuk Supabase
 
 Aturan penting: saldo hanya berubah lewat fungsi database (`save_transaction`, `move_balance`, `pay_debt`, dan lainnya). Jangan mengubah kolom `balance` langsung dari aplikasi.

@@ -63,10 +63,15 @@ export function FormTitipan() {
 const TEMPAT = { terima: 'Masuk ke', pakai: 'Dibayar dari', kembali: 'Diambil dari' };
 /** Rekening terakhir dipakai terpilih sendiri, sama seperti saat mencatat transaksi. */
 function useRekening(awal?: string | null) { const d = useData(), last = localStorage.getItem('sft_rekening'); return useState(awal ?? d.open.find((w) => w.id === last)?.id ?? d.open[0]?.id ?? ''); }
-const Uangnya = ({ ada, set }: { ada: boolean; set: (v: boolean) => void }) => <div className="flex flex-col gap-1.5"><Seg title="Uangnya" label="Uangnya" value={ada ? 'ada' : 'baru'} onChange={(v) => set(v === 'ada')} options={[['baru', 'Baru masuk'], ['ada', 'Sudah ada di saldo']]} />{ada && <p className="muted">Saldo rekening tidak bertambah. Sebagian saldo Anda hanya ditandai sebagai titipan.</p>}</div>;
+const Uangnya = ({ ada, set }: { ada: boolean; set: (v: boolean) => void }) => <div className="flex flex-col gap-1.5"><Seg title="Uangnya" label="Uangnya" value={ada ? 'ada' : 'baru'} onChange={(v) => set(v === 'ada')} options={[['baru', 'Baru masuk'], ['ada', 'Sudah ada di saldo']]} /><p className="muted">{ada ? 'Uangnya sudah terhitung di salah satu rekening Anda.' : 'Uangnya belum tercatat di rekening mana pun.'}</p></div>;
 function Saran({ label, value, onChange, daftar, ...p }: { label: string; value: string; onChange: (v: string) => void; daftar: string[]; placeholder?: string; hint?: string; maxLength?: number; autoFocus?: boolean }) { const id = useId(); return <><Field label={label} value={value} onChange={(e) => onChange(e.target.value)} list={id} autoComplete="off" {...p} /><datalist id={id}>{daftar.map((x) => <option key={x} value={x} />)}</datalist></>; }
 const TanpaRekening = () => { const f = useForm(); return <div className="rounded-2xl bg-inset px-4 py-3"><p className="mb-1">Anda belum punya rekening. Buat dulu tempat uang Anda disimpan, misalnya Tunai.</p><button type="button" className="btn-text" onClick={() => f.open('rekening')}>Buat rekening</button></div>; };
 
+/** Hitungan sebelum disimpan: isi rekening dan uang sendiri, supaya pengaruh pilihannya terlihat. */
+function Hitungan({ ada, wallet, masuk, titipan }: { ada: boolean; wallet: string; masuk: number; titipan: number }) {
+  const d = useData(), rek = d.open.find((w) => w.id === wallet), milik = d.saldo + (ada ? 0 : masuk) - titipan;
+  return <>{ada ? <Row title="Isi semua rekening" sub="Tidak berubah" right={rp(d.saldo + d.titipan)} /> : rek && <Row title={`Isi ${rek.name}`} sub={`Sebelumnya ${rp(Number(rek.balance))}`} right={rp(Number(rek.balance) + masuk)} />}<Row title="Uang Anda sendiri" sub={milik === d.saldo ? 'Tidak berubah' : `Sebelumnya ${rp(d.saldo)}`} right={<span className={milik < 0 ? 'text-warn' : ''}>{rp(milik)}</span>} /></>;
+}
 function Catat() {
   const f = useForm(), d = useData(), semua = useNama(), tetap = d.penitip!.find((p) => p.id === f.id), arah = f.get('arah') as JenisTitipan | null; const [id] = useState(newId), [baru] = useState(newId);
   const [jenis, setJenis] = useState<JenisTitipan>(arah && arah in JENIS ? arah : 'terima'), [nama, setNama] = useState(''), [kelompok, setKelompok] = useState(''), [jumlah, setJumlah] = useState(jenis === 'kembali' && tetap ? String(Math.max(0, Number(tetap.sisa))) : ''), [ada, setAda] = useState(false), [wallet, setWallet] = useRekening(), [catatan, setCatatan] = useState(''), [date, setDate] = useState(today());
@@ -85,7 +90,7 @@ function Catat() {
       {!d.open.length && !tanpa && <TanpaRekening />}
       <Two>{!tanpa && <Pick label={TEMPAT[jenis]} value={wallet} onChange={setWallet} options={d.open.map((w) => [w.id, w.name])} />}<Field label="Tanggal" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Two>
       <Field label={jenis === 'pakai' ? 'Untuk apa, boleh dikosongkan' : 'Catatan, boleh dikosongkan'} value={catatan} maxLength={200} placeholder={jenis === 'pakai' ? 'Contoh: beli buku' : undefined} onChange={(e) => setCatatan(e.target.value)} />
-      {n > 0 && (p || nama.trim()) && <div role="status" className="rounded-2xl bg-inset px-4 py-1"><Row title={nanti < 0 ? 'Anda menalangi' : `Sisa titipan ${p?.nama ?? nama.trim()}`} sub={kini ? `Sebelumnya ${kini < 0 ? `ditalangi ${rp(-kini)}` : rp(kini)}` : undefined} right={<span className={nanti < 0 ? 'text-warn' : ''}>{rp(Math.abs(nanti))}</span>} /></div>}
+      {n > 0 && (p || nama.trim()) && <div role="status" className="rounded-2xl bg-inset px-4 py-1">{jenis === 'terima' && <Hitungan ada={ada} wallet={wallet} masuk={n} titipan={Math.max(0, nanti) - Math.max(0, kini)} />}<Row title={nanti < 0 ? 'Anda menalangi' : `Sisa titipan ${p?.nama ?? nama.trim()}`} sub={kini ? `Sebelumnya ${kini < 0 ? `ditalangi ${rp(-kini)}` : rp(kini)}` : undefined} right={<span className={nanti < 0 ? 'text-warn' : ''}>{rp(Math.abs(nanti))}</span>} /></div>}
     </Sheet>
   );
 }
@@ -124,6 +129,7 @@ function Sekaligus() {
       <Saring list={kel} value={k} onChange={setK} />
       <section className="card !py-1 lg:bg-inset"><div className="flex items-center justify-between"><span className="text-sm text-muted">{pilih.length} dari {semua.length} dipilih</span><button type="button" className="btn-text text-sm" onClick={semuaList}>{penuh ? 'Kosongkan' : 'Pilih semua'}</button></div>
         {list.map((p) => { const s = Number(p.sisa); return <div key={p.id} className="flex min-h-[50px] items-center gap-1 border-t border-line"><Centang on={on.has(p.id)} title={sebutan(p, semua)} onToggle={() => ubah(p.id)} /><button type="button" tabIndex={-1} aria-hidden="true" onClick={() => ubah(p.id)} className="min-h-[44px] min-w-0 flex-1 text-left [overflow-wrap:anywhere]">{sebutan(p, semua)}</button><span className={`muted shrink-0 ${s < 0 ? '!text-warn' : ''}`}>{s < 0 ? `ditalangi ${rp(-s)}` : `sisa ${rp(s)}`}</span></div>; })}</section>
+      {jenis === 'terima' && n > 0 && pilih.length > 0 && <div role="status" className="rounded-2xl bg-inset px-4 py-1"><Hitungan ada={ada} wallet={wallet} masuk={n * pilih.length} titipan={pilih.reduce((a, p) => a + Math.max(0, Number(p.sisa) + n) - Math.max(0, Number(p.sisa)), 0)} /></div>}
     </Sheet>
   );
 }

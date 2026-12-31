@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { fetchAll, supabase } from '../lib/supabase.ts';
-import { periodOf, today, type Period } from '../lib/dates.ts';
-import type { Budget, Business, Category, Debt, GoalPlan, Penitip, Recurring, Transaction, Wallet } from '../types.ts';
+import { addDays, periodOf, today, type Period } from '../lib/dates.ts';
+import type { Blok, Budget, Business, Category, Debt, GoalPlan, Penitip, Recurring, Transaction, Wallet } from '../types.ts';
 import { useAuth } from './auth.tsx';
 
 interface Data {
@@ -12,6 +12,8 @@ interface Data {
   goals: GoalPlan[]; plus: boolean;
   /** Titipan orang lain. Kosong (null) bila belum dipasang di server. "saldo" adalah uang sendiri: isi rekening aktif di luar titipan. */
   penitip: Penitip[] | null; titipan: number; saldo: number;
+  /** Blok waktu. Kosong (null) bila pembaruan produktivitas belum dipasang di server. */
+  blok: Blok[] | null;
   status: 'memuat' | 'gagal' | 'siap'; rev: number; reload: () => Promise<void>; walletName: (id: string | null) => string;
 }
 const Ctx = createContext<Data>(null!);
@@ -21,7 +23,7 @@ const budgetsOf = (p: Period) => supabase.from('monthly_budgets').select('catego
 
 export function DataProvider({ children }: { children: ReactNode }) {
   const { settings, active } = useAuth();
-  const [d, setD] = useState<Pick<Data, 'wallets' | 'categories' | 'businesses' | 'debts' | 'budgets' | 'recurring' | 'extra' | 'goals' | 'plus' | 'penitip'>>({ wallets: [], categories: [], businesses: [], debts: [], budgets: [], recurring: [], extra: false, goals: [], plus: false, penitip: null });
+  const [d, setD] = useState<Pick<Data, 'wallets' | 'categories' | 'businesses' | 'debts' | 'budgets' | 'recurring' | 'extra' | 'goals' | 'plus' | 'penitip' | 'blok'>>({ wallets: [], categories: [], businesses: [], debts: [], budgets: [], recurring: [], extra: false, goals: [], plus: false, penitip: null, blok: null });
   const [status, setStatus] = useState<Data['status']>('memuat');
   const [rev, setRev] = useState(0);
   const carried = useRef(''), ran = useRef('');
@@ -38,9 +40,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       supabase.from('recurring').select('id,name,type,amount,category,business,wallet_account_id,frequency,next_date,anchor,auto,is_active').order('next_date'),
       supabase.from('goals').select('id,name,auto,auto_amount,auto_percent,auto_next,auto_wallet').order('created_at'),
       supabase.from('penitip').select('id,nama,kelompok,wa,arsip,terima,pakai,kembali,sisa,terakhir').order('nama').limit(1000),
+      supabase.from('blok_waktu').select('id,nama,mulai,selesai,hari,tanggal,ingat_mulai,ingat_selesai').or(`tanggal.is.null,tanggal.gte.${addDays(today(), -1)}`).order('mulai'),
     ]).catch(() => null);
     if (!r || r.slice(0, 5).some((x) => x.error)) { setStatus((s) => (s === 'siap' ? s : 'gagal')); return; }
-    setD({ wallets: r[0].data as Wallet[], categories: r[1].data as Category[], businesses: r[2].data as Business[], debts: r[3].data as Debt[], budgets: r[4].data as Budget[], recurring: (r[5].data ?? []) as Recurring[], extra: !r[5].error, goals: (r[6].data ?? []) as GoalPlan[], plus: !r[6].error, penitip: r[7].error ? null : (r[7].data as Penitip[]) });
+    setD({ wallets: r[0].data as Wallet[], categories: r[1].data as Category[], businesses: r[2].data as Business[], debts: r[3].data as Debt[], budgets: r[4].data as Budget[], recurring: (r[5].data ?? []) as Recurring[], extra: !r[5].error, goals: (r[6].data ?? []) as GoalPlan[], plus: !r[6].error, penitip: r[7].error ? null : (r[7].data as Penitip[]), blok: r[8].error ? null : (r[8].data as Blok[]) });
     setStatus('siap'); setRev((n) => n + 1);
   }, [period]);
   useEffect(() => { void reload(); }, [reload]);

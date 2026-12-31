@@ -55,7 +55,7 @@ export function Lainnya() {
         </div></section>
         <section><h2 className="mb-1.5 px-1 text-sm text-muted">Akun</h2><div className="card">
           {item('/telegram', 'Telegram', tg.data ? (tg.data.link ? 'Terhubung' : 'Belum terhubung') : 'Catat lewat chat')}
-          {item('/widget', 'Widget HP', 'Tugas dan saldo di layar utama')}
+          {item('/widget', 'Widget HP', 'Tugas, ide, dan saldo di layar utama')}
           {item('/langganan', 'Langganan', status)}
           {item('/profil', 'Profil dan keamanan', 'Kata sandi, PIN, kalender Hijriah')}
           {item('/panduan', 'Panduan', 'Cara memakai, dengan gambar')}
@@ -130,7 +130,7 @@ export function Widget() {
   return (
     <Page title="Widget HP" back="/lainnya">
       <Grid>
-        {asked ? <Card title="Hubungkan widget"><p className="mb-3 text-body">Widget di HP ini akan menampilkan tugas, rutinitas, dan saldo akun {profile?.email}. Siapa pun yang memegang HP ini bisa melihat dan mencentang tugas Anda.</p><Do run={connect} className="btn w-full">Hubungkan widget</Do>{link && <p className="mt-3 text-body">Kalau aplikasi tidak terbuka sendiri, <a href={link} className="underline">buka aplikasi Kashari</a>. Kodenya berlaku 5 menit.</p>}</Card>
+        {asked ? <Card title="Hubungkan widget"><p className="mb-3 text-body">Widget di HP ini akan menampilkan tugas, rutinitas, ide, dan saldo akun {profile?.email}. Siapa pun yang memegang HP ini bisa melihat dan mencentang tugas Anda, serta menambah ide.</p><Do run={connect} className="btn w-full">Hubungkan widget</Do>{link && <p className="mt-3 text-body">Kalau aplikasi tidak terbuka sendiri, <a href={link} className="underline">buka aplikasi Kashari</a>. Kodenya berlaku 5 menit.</p>}</Card>
           : <Card title="Cara memasang"><ol className="list-inside list-decimal text-body [&>li]:py-0.5"><li>Pasang aplikasi Android dari <Link to="/unduh">halaman unduhan</Link></li><li>Tekan lama layar utama HP, lalu pilih Widget</li><li>Cari Kashari dan pilih ukurannya</li><li>Tekan Hubungkan akun di widget itu</li></ol></Card>}
         <Card title="HP yang terhubung">{q.failed ? <Failed retry={q.retry} /> : !q.data ? <Loading /> : q.data.length ? q.data.map((d) => <Row key={d.id} title={d.name} sub={`Terhubung ${dateText(localDate(d.created_at), settings.calendar)}`} right={<Do className="btn-text text-sm font-normal text-down" confirm={`Putuskan widget di ${d.name}?`} run={async () => { const { error } = await supabase.from('widget_devices').delete().eq('id', d.id); if (error) toast(errorText(error), true); else { q.set(q.data!.filter((x) => x.id !== d.id)); toast('Widget diputuskan.'); } }}>Putuskan</Do>} />) : <Empty>Belum ada widget yang terhubung.</Empty>}</Card>
       </Grid>

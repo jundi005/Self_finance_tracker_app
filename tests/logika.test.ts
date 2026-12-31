@@ -92,3 +92,35 @@ it('titipan: rincian meringkas catatan lama dan menyebut talangan', () => {
   const t = rincian(p, [{ id: '1', penitip_id: 'x', jenis: 'pakai', jumlah: 50000, wallet_account_id: null, date: '2026-12-28', catatan: 'beli buku', created_at: '' }], (d) => d.slice(8) + ' Des', '28 Desember 2026');
   expect(t).toContain('*Diterima*\nSebelumnya: Rp500.000'); expect(t).toContain('Sebelumnya: Rp500.000\n28 Des, beli buku: Rp50.000'); expect(t).toContain('*Kurang: Rp50.000*');
 });
+
+import { hariRajin, konsistensi, kotak, lajuBudget, perHari, perKegiatan, terbesar, tugasPekan } from '../src/lib/analitik.ts';
+import { blokKini, hitungMundur, jamAngka, jamBerikut, lamaTeks, menitAntara, menitJalan, sisaJalan, type Jalan } from '../src/lib/fokus.ts';
+import { pecahIde } from '../src/lib/ide.ts';
+describe('laporan dan fokus', () => {
+  const D = periodOf('2026-12-19', 'gregorian'), tx = (date: string, amount: number, x = {}) => ({ id: date + amount, kind: 'personal' as const, date, type: 'expense' as const, category: 'Jajan', business: null, amount, notes: 'n' + amount, wallet_account_id: null, created_at: '', is_debt: false, ...x });
+  it('laju budget', () => {
+    expect(lajuBudget(2600000, 1850000, D, '2026-12-19')).toEqual({ pct: 71, jalan: 61, sisa: 750000, sisaHari: 12, perHari: 62000, status: 'cepat' });
+    expect(lajuBudget(100, 50, D, '2026-12-19')!.status).toBe('aman'); expect(lajuBudget(100, 150, D, '2026-12-31')).toMatchObject({ status: 'lewat', sisaHari: 0, perHari: 0 }); expect(lajuBudget(0, 5, D, '2026-12-19')).toBeNull();
+  });
+  it('pengeluaran per hari tidak menghitung hutang dan pemasukan', () => {
+    const r = [tx('2026-12-01', 10), tx('2026-12-01', 30), tx('2026-12-02', 200), tx('2026-12-02', 900, { is_debt: true }), tx('2026-12-03', 900, { type: 'income' })], h = perHari(r, D.start, D.end);
+    expect(h.hari.get('2026-12-01')).toMatchObject({ n: 40, banyak: 2, besar: 'n30' }); expect(h.hari.size).toBe(2); expect([h.tingkat('2026-12-01'), h.tingkat('2026-12-02'), h.tingkat('2026-12-03')]).toEqual([1, 3, 0]); expect(terbesar(r).map((x) => x.amount)).toEqual([200, 30, 10]);
+  });
+  it('konsistensi: libur, hari ini, dan sebelum dibuat tidak dianggap terlewat', () => {
+    const r: Routine = { id: 'r', name: 'x', frequency: 'daily', days: null, day_of_month: null, time: null, remind: false, is_active: true, created_at: '2026-12-15T05:00:00' }, x = { logs: new Set(['r2026-12-22', 'r2026-12-20', 'r2026-12-19']), libur: new Set(['r2026-12-21']) };
+    expect(['2026-12-23', '2026-12-22', '2026-12-21', '2026-12-18', '2026-12-10', '2026-12-24'].map((d) => kotak(r, d, x, T))).toEqual(['kosong', 'ya', 'kosong', 'tidak', 'kosong', 'kosong']);
+    const k = konsistensi(r, x, T); expect(k.beruntun).toBe(3); expect(k.persen).toBe(43); expect(k.sel.length).toBe(17 * 7 + 3); expect(hariRajin([k])).toBeNull();
+  });
+  it('tugas selesai per pekan memisahkan yang terlambat', () => {
+    const t = tugasPekan([{ due_date: '2026-12-21', selesai_pada: '2026-12-22T10:00:00' }, { due_date: '2026-12-22', selesai_pada: '2026-12-22T10:00:00' }, { due_date: null, selesai_pada: '2026-12-15T10:00:00' }, { due_date: null, selesai_pada: null }], T); expect(t.at(-1)).toEqual({ dari: '2026-12-21', tepat: 1, lambat: 1 }); expect(t[3].tepat).toBe(1); expect(t.length).toBe(5);
+  });
+  it('fokus: jeda tidak dihitung', () => {
+    const j: Jalan = { id: 'a', uid: 'u', blok: null, nama: 'x', hari: T, total: 7200000, awal: 3600000, sisa: 3600000, sejak: 1000 }; expect(sisaJalan(j, 601000)).toBe(3000000); expect(menitJalan(j, 601000)).toBe(10); expect(menitJalan(j, 40000)).toBe(0); expect(menitJalan({ ...j, sisa: 3000000, sejak: null }, 9e9)).toBe(10); expect(sisaJalan(j, 9e9)).toBe(0); expect(menitJalan(j, 9e9)).toBe(60); expect(sisaJalan(j, 0)).toBe(3600000);
+    expect([hitungMundur(4800000), hitungMundur(59001), hitungMundur(0)]).toEqual(['1:20:00', '01:00', '00:00']); expect([lamaTeks(80), lamaTeks(120), lamaTeks(0), jamAngka(90), jamAngka(20)]).toEqual(['1 jam 20 menit', '2 jam', '0 menit', '1,5', '0,3']);
+    expect(menitAntara('08:00', '10:30')).toBe(150); expect(jamBerikut(1, new Date(2026, 0, 1, 23, 5))).toBe('23:00'); expect(jamBerikut(1, new Date(2026, 0, 1, 7, 5))).toBe('08:00');
+    const b = (id: string, mulai: string, selesai: string, x = {}) => ({ id, nama: id, mulai, selesai, hari: [3], tanggal: null, ingat_mulai: true, ingat_selesai: true, ...x }), kini = new Date(2026, 11, 23, 9, 30);
+    expect(blokKini([b('a', '08:00:00', '10:00:00'), b('b', '09:00:00', '10:00:00'), b('c', '09:10:00', '10:00:00', { hari: [4] })], T, kini)!.id).toBe('b'); expect(blokKini([b('a', '08:00:00', '09:30:00')], T, kini)).toBeUndefined();
+    expect(perKegiatan([{ id: '1', blok_id: null, nama: 'Skripsi', hari: T, menit: 30 }, { id: '2', blok_id: null, nama: 'skripsi ', hari: T, menit: 30 }, { id: '3', blok_id: null, nama: 'Jualan', hari: T, menit: 40 }])).toEqual([['Skripsi', 60], ['Jualan', 40]]);
+  });
+  it('ide dipecah per baris', () => { expect(pecahIde('- satu\n2. dua\n\n  tiga  \n3 cara hemat')).toEqual(['satu', 'dua', 'tiga', '3 cara hemat']); });
+});
