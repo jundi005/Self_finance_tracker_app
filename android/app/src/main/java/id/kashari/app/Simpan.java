@@ -18,5 +18,8 @@ final class Simpan {
     void data(JSONObject d) { p.edit().putString("data", d.toString()).commit(); }
     JSONArray antrean() { try { return new JSONArray(p.getString("antrean", "[]")); } catch (JSONException e) { return new JSONArray(); } }
     void antrean(JSONArray a) { p.edit().putString("antrean", a.toString()).commit(); }
+    /** Ide yang belum sampai ke server. */
+    JSONArray ide() { try { return new JSONArray(p.getString("ide", "[]")); } catch (JSONException e) { return new JSONArray(); } }
+    void ide(JSONArray a) { p.edit().putString("ide", a.toString()).commit(); }
     void putus() { p.edit().clear().commit(); }
 }

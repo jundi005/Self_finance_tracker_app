@@ -16,7 +16,7 @@ import android.widget.LinearLayout;
 import java.util.ArrayList;
 import java.util.Collections;
 
-/** Layar utama tiruan yang memasang keempat widget sungguhan. */
+/** Layar utama tiruan yang memasang semua widget sungguhan. */
 public class Uji extends Activity {
     private AppWidgetHost host;
     @Override protected void onCreate(Bundle b) { super.onCreate(b); host = new AppWidgetHost(getApplicationContext(), 77); tampil(getIntent()); }
@@ -28,6 +28,7 @@ public class Uji extends Activity {
         if (i.hasExtra("diam")) return; // widget yang sudah terpasang dibiarkan, seperti di layar utama HP
         LinearLayout v = new LinearLayout(this); v.setOrientation(LinearLayout.VERTICAL); v.setBackgroundColor(Color.rgb(102, 119, 79)); v.setPadding(dp(16), dp(48), dp(16), 0);
         if (i.getIntExtra("hal", 1) == 1) v.addView(pasang(Widget.Besar.class, 358, i.getIntExtra("t", 420)));
+        else if (i.getIntExtra("hal", 1) == 3) { v.addView(pasang(Widget.Ide.class, 358, 72)); v.addView(pasang(Widget.DaftarIde.class, 358, i.getIntExtra("t", 260))); }
         else { v.addView(pasang(Widget.Sedang.class, 358, 190)); LinearLayout h = new LinearLayout(this); h.addView(pasang(Widget.Kecil.class, 171, 171)); h.addView(pasang(Widget.Saldo.class, 171, 171)); v.addView(h); }
         setContentView(v);
     }

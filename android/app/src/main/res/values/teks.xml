@@ -3,5 +3,6 @@
   <string name="nama">Kashari</string>
   <string name="w_besar">Tugas dan rutinitas</string><string name="w_sedang">Tugas terdekat</string><string name="w_kecil">Jumlah tugas</string><string name="w_saldo">Saldo</string>
   <string name="k_besar">Semua tugas dan rutinitas hari ini, bisa digulir</string><string name="k_sedang">Daftar tugas yang bisa digulir</string><string name="k_kecil">Tugas yang belum selesai</string><string name="k_saldo">Tersembunyi sampai tombol mata ditekan</string>
+  <string name="w_ide">Tulis ide</string><string name="w_daftar_ide">Daftar ide</string><string name="k_ide">Catat ide langsung dari layar utama</string><string name="k_daftar_ide">Tulis ide dan lihat yang belum diolah</string><string name="p_ide">Tulis ide</string>
   <string name="p_catat">Catat transaksi</string><string name="p_tugas">Tugas hari ini</string>
 </resources>

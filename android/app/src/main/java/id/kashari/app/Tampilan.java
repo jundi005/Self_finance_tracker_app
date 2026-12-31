@@ -23,7 +23,7 @@ final class Tampilan {
     private final Context c; private final Class<?> jenis; private final int id; private final Simpan s; private final JSONObject d; private final String situs, paket;
     Tampilan(Context c, Class<?> jenis, int id) { this.c = c; this.jenis = jenis; this.id = id; s = new Simpan(c); d = s.data(); situs = c.getString(R.string.situs); paket = c.getPackageName(); }
 
-    RemoteViews buat(float tinggi) { return jenis == Widget.Kecil.class ? kecil() : jenis == Widget.Saldo.class ? saldo() : daftar(tinggi, jenis == Widget.Besar.class); }
+    RemoteViews buat(float tinggi) { return jenis == Widget.Kecil.class ? kecil() : jenis == Widget.Saldo.class ? saldo() : jenis == Widget.Ide.class ? ide() : jenis == Widget.DaftarIde.class ? daftarIde() : daftar(tinggi, jenis == Widget.Besar.class); }
 
     private PendingIntent buka(String alamat) {
         Intent i = new Intent(c, Buka.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse(situs + alamat)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -90,8 +90,8 @@ final class Tampilan {
     /** Baris di dalam daftar hanya boleh menitipkan alamat; yang menjalankannya adalah Tekan. */
     private static Intent titip(String u) { return new Intent().setData(Uri.parse(u)); }
     private RemoteViews baris(JSONObject x, String macam) {
-        boolean on = x.optBoolean("selesai"); String nama = x.optString("nama"), id = x.optString("id"), kanan = macam.equals("tugas") ? (on ? "Selesai" : tenggat(x)) : x.isNull("jam") ? "" : x.optString("jam");
-        Intent ubah = titip(situs + "/produktivitas?form=" + macam + "-ubah&id=" + Uri.encode(id));
+        boolean on = x.optBoolean("selesai"); String nama = x.optString("nama"), id = x.optString("id"), kanan = macam.equals("tugas") ? (on ? "Selesai" : tenggat(x)) : macam.equals("ide") ? (on ? "Selesai" : kapan(x)) : x.isNull("jam") ? "" : x.optString("jam");
+        Intent ubah = titip(situs + "/produktivitas?" + (macam.equals("ide") ? "tab=ide&" : "") + "form=" + macam + "-ubah&id=" + Uri.encode(id));
         int target = x.optInt("target");
         if (!on && target > 1) { // rutinitas berjumlah: ditambah satu per satu
             RemoteViews v = new RemoteViews(paket, R.layout.w_hitung);
@@ -108,6 +108,32 @@ final class Tampilan {
         v.setOnClickFillInIntent(R.id.kotak, titip("w://centang/" + macam + "/" + id + "/" + (on ? "0" : "1"))); v.setOnClickFillInIntent(R.id.nama, ubah);
         return v;
     }
+
+    private PendingIntent tulis() { return s.terhubung() ? PendingIntent.getActivity(c, 0, new Intent(c, Tulis.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT) : hubungkan(); }
+    /** Satu baris: menekan di mana saja langsung membuka kotak tulis. */
+    private RemoteViews ide() {
+        RemoteViews v = new RemoteViews(paket, R.layout.w_ide); boolean ada = s.terhubung();
+        v.setTextViewText(R.id.isi, ada ? "Tulis ide…" : "Hubungkan akun"); v.setViewVisibility(R.id.tambah, ada ? View.VISIBLE : View.GONE);
+        v.setContentDescription(R.id.latar, ada ? "Tulis ide" : "Hubungkan akun"); v.setOnClickPendingIntent(R.id.latar, tulis());
+        return v;
+    }
+    private RemoteViews daftarIde() {
+        RemoteViews v = new RemoteViews(paket, R.layout.w_daftar_ide); boolean ada = s.terhubung(); int n = d == null ? 0 : d.optInt("jumlah_ide");
+        v.setTextViewText(R.id.ringkas, !ada ? "Belum terhubung" : d == null ? "Memuat…" : !d.optBoolean("aktif", true) ? "Masa aktif habis" : n == 0 ? "Belum ada ide" : n + " belum diolah");
+        v.setTextViewText(R.id.isi, ada ? "Tulis ide…" : "Hubungkan akun"); v.setOnClickPendingIntent(R.id.tulis, tulis()); v.setContentDescription(R.id.tulis, ada ? "Tulis ide" : "Hubungkan akun");
+        v.setOnClickPendingIntent(R.id.judul, ada ? buka("/produktivitas?tab=ide") : hubungkan()); v.setOnClickPendingIntent(R.id.latar, ada ? buka("/produktivitas?tab=ide") : hubungkan());
+        v.setViewVisibility(R.id.segarkan, ada ? View.VISIBLE : View.GONE); v.setOnClickPendingIntent(R.id.segarkan, aksi("segarkan"));
+        boolean isi = ada && !isi("ide").isEmpty(); v.setViewVisibility(R.id.daftar, isi ? View.VISIBLE : View.GONE); v.setViewVisibility(R.id.kosong, isi ? View.GONE : View.VISIBLE);
+        v.setTextViewText(R.id.kosong, ada ? "Ide yang Anda tulis tampil di sini" : "Agar ide Anda tampil di sini");
+        v.setRemoteAdapter(R.id.daftar, new Intent(c, Daftar.class).setData(Uri.parse("daftar://ide/" + id)));
+        v.setPendingIntentTemplate(R.id.daftar, PendingIntent.getActivity(c, 0, new Intent(c, Tekan.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0)));
+        return v;
+    }
+    static List<RemoteViews> semuaIde(Context c) { Tampilan t = new Tampilan(c, Widget.DaftarIde.class, 0); List<RemoteViews> l = new ArrayList<>(); for (JSONObject x : t.isi("ide")) l.add(t.baris(x, "ide")); return l; }
+    private static String kapan(JSONObject x) {
+        try { LocalDate t = LocalDate.parse(x.optString("tgl")); long n = ChronoUnit.DAYS.between(t, LocalDate.now()); return n <= 0 ? x.optString("jam") : n == 1 ? "Kemarin" : t.getDayOfMonth() + " " + BULAN[t.getMonthValue() - 1]; } catch (RuntimeException e) { return ""; }
+    }
+    private static final String[] BULAN = { "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des" };
 
     private RemoteViews kecil() {
         RemoteViews v = new RemoteViews(paket, R.layout.w_kecil); boolean ada = s.terhubung();

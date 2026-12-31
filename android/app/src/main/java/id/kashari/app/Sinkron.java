@@ -25,7 +25,8 @@ public class Sinkron extends Worker {
 
     @NonNull @Override public Result doWork() {
         if (getTags().contains("tutup-saldo")) { Widget.gambarSemua(getApplicationContext()); return Result.success(); }
-        boolean ok = kirim(getApplicationContext()) && ambil(getApplicationContext());
+        // Ide yang belum terkirim tidak menahan pembaruan tugas.
+        boolean ide = kirimIde(getApplicationContext()), ok = kirim(getApplicationContext()) && ambil(getApplicationContext()) && ide;
         return ok || getRunAttemptCount() > 4 ? Result.success() : Result.retry();
     }
 
@@ -56,6 +57,30 @@ public class Sinkron extends Worker {
             return true;
         } finally { GILIR.unlock(); }
     }
+    /** Mengirim ide yang tertunda. Tiap ide punya nomor sendiri, jadi kiriman yang terulang tidak dobel. */
+    static boolean kirimIde(Context c) {
+        GILIR.lock();
+        try {
+            Simpan s = new Simpan(c); if (!s.terhubung()) return true;
+            while (true) {
+                JSONArray a = s.ide(), kirim = new JSONArray(); if (a.length() == 0) return true;
+                try {
+                    for (int i = 0; i < a.length() && i < 50; i++) kirim.put(new JSONObject().put("id", a.getJSONObject(i).getString("id")).put("judul", a.getJSONObject(i).getString("judul")));
+                    String h = Server.panggil(s.p.getString("url", ""), s.p.getString("kunci", ""), "widget_ide", new JSONObject().put("p_token", s.p.getString("token", "")).put("p_items", kirim));
+                    if (h.contains("putus")) { s.putus(); Widget.gambarSemua(c); return true; }
+                    if (!h.contains("ok")) return false; // masa aktif habis atau daftar penuh: tetap disimpan di HP
+                } catch (IOException | JSONException e) { return false; }
+                synchronized (Simpan.UBAH) { JSONArray kini = s.ide(), sisa = new JSONArray(); for (int i = kirim.length(); i < kini.length(); i++) sisa.put(kini.optJSONObject(i)); s.ide(sisa); }
+            }
+        } finally { GILIR.unlock(); }
+    }
+    /** Ide yang masih menunggu ikut ditampilkan, yang terbaru di atas. */
+    static void selipkan(JSONObject d, JSONArray tunggu) throws JSONException {
+        JSONArray lama = d.optJSONArray("ide"), baru = new JSONArray(); if (lama == null) lama = new JSONArray(); int tambah = 0;
+        for (int i = tunggu.length() - 1; i >= 0; i--) { JSONObject x = tunggu.getJSONObject(i); boolean ada = false; for (int k = 0; k < lama.length(); k++) if (lama.getJSONObject(k).optString("id").equals(x.getString("id"))) ada = true; if (!ada) { baru.put(new JSONObject().put("id", x.getString("id")).put("nama", x.getString("judul")).put("tgl", x.optString("tgl")).put("jam", x.optString("jam"))); tambah++; } }
+        for (int k = 0; k < lama.length(); k++) baru.put(lama.getJSONObject(k));
+        d.put("ide", baru).put("jumlah_ide", d.optInt("jumlah_ide") + tambah);
+    }
     static boolean ambil(Context c) {
         GILIR.lock();
         try {
@@ -64,7 +89,7 @@ public class Sinkron extends Worker {
             try {
                 String h = Server.panggil(s.p.getString("url", ""), s.p.getString("kunci", ""), "widget_data", new JSONObject().put("p_token", s.p.getString("token", "")));
                 if (h.isEmpty() || h.equals("null")) s.putus();
-                else { JSONObject d = new JSONObject(h); synchronized (Simpan.UBAH) { if (s.antrean().length() == 0) s.data(d); } s.p.edit().putLong("waktu", System.currentTimeMillis()).putBoolean("gagal", false).commit(); }
+                else { JSONObject d = new JSONObject(h); synchronized (Simpan.UBAH) { if (s.antrean().length() == 0) { selipkan(d, s.ide()); s.data(d); } } s.p.edit().putLong("waktu", System.currentTimeMillis()).putBoolean("gagal", false).commit(); }
                 ok = true;
             } catch (IOException | JSONException e) { s.p.edit().putBoolean("gagal", true).commit(); }
             Widget.gambarSemua(c); return ok;

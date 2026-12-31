@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="180dp" android:minHeight="40dp" android:targetCellWidth="4" android:targetCellHeight="1" android:updatePeriodMillis="0" android:initialLayout="@layout/w_memuat" android:previewImage="@drawable/pratinjau_ide" android:description="@string/k_ide" android:resizeMode="horizontal" android:minResizeWidth="110dp" android:widgetCategory="home_screen" />

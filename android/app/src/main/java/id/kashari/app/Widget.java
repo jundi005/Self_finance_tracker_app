@@ -12,13 +12,15 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Empat widget dengan sumber data yang sama. */
+/** Enam widget dengan sumber data yang sama. */
 public abstract class Widget extends AppWidgetProvider {
     public static class Besar extends Widget { }
     public static class Sedang extends Widget { }
     public static class Kecil extends Widget { }
     public static class Saldo extends Widget { }
-    private static final Class<?>[] SEMUA = { Besar.class, Sedang.class, Kecil.class, Saldo.class };
+    public static class Ide extends Widget { }
+    public static class DaftarIde extends Widget { }
+    private static final Class<?>[] SEMUA = { Besar.class, Sedang.class, Kecil.class, Saldo.class, Ide.class, DaftarIde.class };
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { for (int id : ids) gambar(c, m, id, getClass()); Sinkron.berkala(c); }
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle b) { gambar(c, m, id, getClass()); }
@@ -35,7 +37,7 @@ public abstract class Widget extends AppWidgetProvider {
     }
     private static void gambar(Context c, AppWidgetManager m, int id, Class<?> k) {
         pasang(c, m, id, k);
-        if (k == Besar.class || k == Sedang.class) m.notifyAppWidgetViewDataChanged(id, R.id.daftar);
+        if (k == Besar.class || k == Sedang.class || k == DaftarIde.class) m.notifyAppWidgetViewDataChanged(id, R.id.daftar);
     }
     private static void pasang(Context c, AppWidgetManager m, int id, Class<?> k) {
         Bundle o = m.getAppWidgetOptions(id); Tampilan t = new Tampilan(c, k, id);
