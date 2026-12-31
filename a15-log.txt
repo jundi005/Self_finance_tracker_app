@@ -1,0 +1,6 @@
+12-31 04:27:37.296  4097  4097 I UJI     : Besar terpasang true
+12-31 04:27:44.185  4097  4097 I UJI     : Sedang terpasang true
+12-31 04:27:44.191  4097  4097 I UJI     : Kecil terpasang true
+12-31 04:27:44.195  4097  4097 I UJI     : Saldo terpasang true
+12-31 04:32:56.959  4097  4097 I UJI     : Ide terpasang true
+12-31 04:32:56.996  4097  4097 I UJI     : DaftarIde terpasang true

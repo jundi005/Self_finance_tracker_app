@@ -1,0 +1,6 @@
+12-31 04:38:02.088  6464  6464 I UJI     : Besar terpasang true
+12-31 04:38:07.486  6464  6464 I UJI     : Sedang terpasang true
+12-31 04:38:07.491  6464  6464 I UJI     : Kecil terpasang true
+12-31 04:38:07.494  6464  6464 I UJI     : Saldo terpasang true
+12-31 04:42:43.405  6464  6464 I UJI     : Ide terpasang true
+12-31 04:42:43.410  6464  6464 I UJI     : DaftarIde terpasang true

@@ -1,0 +1,121 @@
+a15 LOLOS tampilan belum terhubung
+a15 LOLOS alamat halaman memuat sidik, bukan rahasia
+a15 LOLOS tanda yang salah ditolak
+a15 LOLOS server tidak dihubungi saat tanda salah
+a15 LOLOS widget lama ikut berubah setelah terhubung
+a15 LOLOS isi widget lama tampil
+a15 LOLOS widget terhubung dan berisi
+a15 LOLOS tenggat terlambat
+a15 LOLOS rutinitas tampil
+a15 LOLOS jumlah tugas
+a15 LOLOS centang terkirim
+a15 LOLOS tercoret dan jumlah berkurang
+a15 LOLOS batal centang
+a15 LOLOS centang rutinitas
+a15 LOLOS saldo tampil
+a15 LOLOS saldo tertutup lagi
+a15 LOLOS keterangan saat putus
+a15 LOLOS centang tetap tampil saat putus
+a15 LOLOS centang tertunda terkirim setelah tersambung
+a15 LOLOS tugas selesai hilang setelah disegarkan
+a15 LOLOS masa aktif habis
+a15 LOLOS tidak bisa mencentang saat habis
+a15 LOLOS tugas ke-12 belum terlihat sebelum digulir
+a15 LOLOS digulir sampai tugas terakhir
+a15 LOLOS rutinitas berjumlah tampil
+a15 LOLOS rutinitas terakhir tampil
+a15 LOLOS tombol tambah menjadi 3 dari 4
+a15 LOLOS jumlah terkirim
+a15 LOLOS posisi gulir tetap setelah menekan
+a15 LOLOS penuh langsung tercentang
+a15 LOLOS centang tugas di bawah
+a15 LOLOS widget sedang bisa digulir
+a15 LOLOS menekan nama membuka aplikasi
+a15 LOLOS semua selesai
+a15 LOLOS tanpa tugas, rutinitas tetap tampil
+a15 LOLOS tugas baru muncul setelah kosong
+a15 LOLOS widget ide berisi
+a15 LOLOS jam ide
+a15 LOLOS kotak tulis muncul
+a15 LOLOS papan ketik langsung muncul
+a15 LOLOS dua ide terkirim
+a15 LOLOS ide baru tampil
+a15 LOLOS kembali ke layar utama
+a15 LOLOS ide dicentang
+a15 LOLOS hitungan ide berkurang
+a15 LOLOS tulisan tidak hilang saat tertutup
+a15 LOLOS batal mengosongkan
+a15 LOLOS ide tetap tampil saat putus
+a15 LOLOS ide tertunda terkirim
+a15 LOLOS ide tidak dobel
+a15 LOLOS server lama: ide menunggu, tidak hilang
+a15 LOLOS server lama: tugas tetap diperbarui
+a15 LOLOS terkirim setelah server diperbarui
+a15 LOLOS diputus dari website
+a15 LOLOS widget ide minta dihubungkan
+    topResumedActivity=ActivityRecord{470f9ed u0 com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity t8}
+  ResumedActivity: ActivityRecord{470f9ed u0 com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity t8}
+a15 LOLOS pintasan ikon terdaftar
+a15 LOLOS pintasan membuka aplikasi
+a15 LOLOS tidak ada yang berhenti mendadak
+a10 LOLOS tampilan belum terhubung
+a10 LOLOS alamat halaman memuat sidik, bukan rahasia
+a10 LOLOS tanda yang salah ditolak
+a10 LOLOS server tidak dihubungi saat tanda salah
+a10 LOLOS widget lama ikut berubah setelah terhubung
+a10 LOLOS isi widget lama tampil
+a10 LOLOS widget terhubung dan berisi
+a10 LOLOS tenggat terlambat
+a10 LOLOS rutinitas tampil
+a10 LOLOS jumlah tugas
+a10 LOLOS centang terkirim
+a10 LOLOS tercoret dan jumlah berkurang
+a10 LOLOS batal centang
+a10 LOLOS centang rutinitas
+a10 LOLOS saldo tampil
+a10 LOLOS saldo tertutup lagi
+a10 LOLOS keterangan saat putus
+a10 LOLOS centang tetap tampil saat putus
+a10 LOLOS centang tertunda terkirim setelah tersambung
+a10 LOLOS tugas selesai hilang setelah disegarkan
+a10 LOLOS masa aktif habis
+a10 LOLOS tidak bisa mencentang saat habis
+a10 LOLOS tugas ke-12 belum terlihat sebelum digulir
+a10 LOLOS digulir sampai tugas terakhir
+a10 LOLOS rutinitas berjumlah tampil
+a10 LOLOS rutinitas terakhir tampil
+a10 LOLOS tombol tambah menjadi 3 dari 4
+a10 LOLOS jumlah terkirim
+a10 LOLOS posisi gulir tetap setelah menekan
+a10 LOLOS penuh langsung tercentang
+a10 LOLOS centang tugas di bawah
+a10 LOLOS widget sedang bisa digulir
+a10 LOLOS menekan nama membuka aplikasi
+a10 LOLOS semua selesai
+a10 LOLOS tanpa tugas, rutinitas tetap tampil
+a10 LOLOS tugas baru muncul setelah kosong
+a10 LOLOS widget ide berisi
+a10 LOLOS jam ide
+a10 LOLOS kotak tulis muncul
+a10 LOLOS papan ketik langsung muncul
+a10 GAGAL dua ide terkirim
+a10 LOLOS ide baru tampil
+a10 LOLOS kembali ke layar utama
+a10 LOLOS ide dicentang
+a10 LOLOS hitungan ide berkurang
+a10 LOLOS tulisan tidak hilang saat tertutup
+a10 LOLOS batal mengosongkan
+a10 LOLOS ide tetap tampil saat putus
+a10 LOLOS ide tertunda terkirim
+a10 LOLOS ide tidak dobel
+a10 LOLOS server lama: ide menunggu, tidak hilang
+a10 LOLOS server lama: tugas tetap diperbarui
+a10 LOLOS terkirim setelah server diperbarui
+a10 LOLOS diputus dari website
+a10 LOLOS widget ide minta dihubungkan
+    mResumedActivity: ActivityRecord{4d34867 u0 com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity t6}
+ ResumedActivity:ActivityRecord{4d34867 u0 com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity t6}
+  ResumedActivity: ActivityRecord{4d34867 u0 com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity t6}
+a10 LOLOS pintasan ikon terdaftar
+a10 LOLOS pintasan membuka aplikasi
+a10 LOLOS tidak ada yang berhenti mendadak
